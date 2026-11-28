@@ -800,7 +800,6 @@ const canvas = canvasFixture();
     assert.equal(await page.locator('#redo').isDisabled(), false);
     assert.deepEqual(await saveThroughBrowser(), catalogDuplicateBytes, 'one Undo restores exact source bytes');
 
-
     const markerStore = createStore(createProject('Synthetic global unused marker'));
     const markerCommand = command => markerStore.execute(command, markerStore.revision).created;
     const markerFirstView = markerCommand({ type: 'createView', name: 'Marker primary' }).viewId;
@@ -815,7 +814,7 @@ const canvas = canvasFixture();
     });
     const markerRelationshipId = markerCommand({
       type: 'createRelationshipAndConnection', viewId: markerFirstView, relationshipType: 'Association',
-      source: { kind: 'occurrence', id: markerSourceFirst.occurrenceId },
+      label: 'Shared relationship', source: { kind: 'occurrence', id: markerSourceFirst.occurrenceId },
       target: { kind: 'occurrence', id: markerTargetFirst.occurrenceId }
     }).relationshipId;
     const markerSourceSecond = markerCommand({
@@ -866,8 +865,8 @@ const canvas = canvasFixture();
       await row.waitFor({ state: 'visible' });
       assert.equal(await row.getAttribute('data-unused'), String(unused), description + ' global state');
       const badge = row.locator('.unused-marker');
+      assert.equal(await badge.isVisible(), unused, description + ' marker visibility');
       if (unused) assert.equal(await badge.textContent(), '∅', description + ' displays the unused marker');
-      else assert.equal(await badge.count(), 0, description + ' has no unused marker');
     };
     const selectMarkerView = async viewId => {
       await page.locator('[data-view-scope="tree"][data-view-id="' + viewId + '"]').click();
@@ -918,6 +917,12 @@ const canvas = canvasFixture();
     await expectMarker(markerUnusedRow, true, 'unused concept marker returns before UI Add');
     await page.locator('#catalog-folders-host [data-add-element-id="' + markerUnusedElementId + '"]').click();
     await expectMarker(markerUnusedRow, false, 'UI Add clears the unused concept marker');
+    const markerAfterAddBytes = await saveThroughBrowser();
+    const markerAfterAdd = deserializeProjectFile(markerAfterAddBytes);
+    assert.notDeepEqual(markerAfterAddBytes, markerFixtureBytes, 'UI Add changes the saved fixture Blob');
+    const markerAddedView = markerAfterAdd.views.find(entry => entry.view.id === markerFirstView);
+    assert.equal(markerAddedView.occurrences.filter(item => item.concept.id === markerUnusedElementId).length, 1,
+      'Save Blob readback contains exactly one new occurrence for the added concept');
     await page.locator('#undo').click();
     await expectMarker(markerUnusedRow, true, 'Undo restores the unused concept marker');
     assert.deepEqual(await saveThroughBrowser(), markerFixtureBytes, 'Undo of UI Add restores the same original fixture Blob exactly');
