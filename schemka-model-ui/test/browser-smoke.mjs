@@ -476,12 +476,27 @@ async function run() {
     await page.locator('#open-all-views').click();
     await page.locator('#open-views-dialog [data-confirm]').click();
     await page.locator('#open-views-dialog').waitFor({ state: 'hidden' });
+    const readCenterPixel = async locator => {
+      const screenshot = await locator.screenshot();
+      return page.evaluate(async encoded => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${encoded}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context.drawImage(image, 0, 0);
+        return Array.from(context.getImageData(Math.floor(image.naturalWidth / 2), Math.floor(image.naturalHeight / 2), 1, 1).data);
+      }, screenshot.toString('base64'));
+    };
     for (const { viewId, drawingId } of sharedDrawings) {
       await page.locator(`#tab-${viewId}`).click();
       const renderedImage = page.locator(`#canvas [data-id="${drawingId}"] image.drawing-image`);
       await renderedImage.waitFor({ state: 'visible' });
       assert.equal(await renderedImage.isVisible(), true, `image drawing ${drawingId} is visible in view ${viewId}`);
       assert.equal(await renderedImage.getAttribute('href'), `data:image/svg+xml;base64,${replacementData}`, `image drawing ${drawingId} in view ${viewId} renders the replacement SVG`);
+      assert.deepEqual(await readCenterPixel(renderedImage), [171, 205, 239, 255], `rendered center pixel in view ${viewId} matches replacement SVG color #abcdef`);
     }
 
     const replacedBytes = await saveThroughBrowser();
