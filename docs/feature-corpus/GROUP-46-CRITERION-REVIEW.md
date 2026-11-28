@@ -18,7 +18,7 @@ This is a source and evidence map, not a release acceptance. All 16 criteria rem
 | A-EDITOR-019 | `schemka-model-core/src/store.js`, `schemka-model-ui/src/view-actions.js`; `test/duplicate-view.test.js`, `test/duplicate-order-app.test.js` | Shared concepts and independent view/drawing duplication have implementation and tests. Criterion-level acceptance is not recorded. |
 | A-EDITOR-020 | `schemka-model-core/src/store.js`, `schemka-model-ui/src/catalog-folders.js`; `test/catalog-selection.test.js`, `test/catalog-folders.test.js` | Group type-change impact checks exist. Criterion-level acceptance of the complete affected graph remains unrecorded. |
 | A-EDITOR-021 | `schemka-model-ui/src/object-properties.js`, `metadata-ui.js`, `app.js`; `test/object-properties-app.test.js`, `test/context-properties-app.test.js` | Tree/context inspector routes and explicit owner scope have tests. Criterion-level acceptance is not recorded. |
-| A-EDITOR-022 | `schemka-model-ui/src/catalog-folders.js`; `test/unused-tree-app.test.js` | The unused marker is derived from stored drawings and has add/undo coverage. Criterion-level acceptance is not recorded. |
+| A-EDITOR-022 | `schemka-model-ui/src/catalog-folders.js`; `test/unused-tree-app.test.js`, `test/browser-smoke.mjs` | Renderer scope accepted on the exact tested tree in merged PR #171; the two criterion bullets are recorded in program.json. Installed Windows/native acceptance remains `UNRUN`. |
 | A-EDITOR-023 | `schemka-model-ui/src/catalog-selection.js`, `catalog-folders.js`; `test/catalog-selection.test.js`, `test/catalog-selection-app.test.js` | Linked tree/view selection routes have tests. Criterion-level acceptance is not recorded. |
 | A-EDITOR-024 | `schemka-model-ui/src/catalog-folders.js`; `test/catalog-folders.test.js`, `test/catalog-tree-app.test.js` | Saved Chromium receipts in PR [#68](https://github.com/smart-tinker/arkita/pull/68) cover navigation, selection, and moved/deleted-folder recovery on historical main `3a4a58a`. Receipt hashes and scope are recorded below. Current-main renderer re-review and installed Windows/native acceptance remain UNRUN. |
 | A-EDITOR-098 | `schemka-model-core/src/format.js`, `native-v4-commands.js`; `schemka-model-ui/src/metadata-ui.js`, `documentation-editor.js`, `visual-drawings.js`, `catalog-folders.js`; `test/context-properties-app.test.js`, `test/catalog-folders.test.js`, `test/catalog-tree-app.test.js` | PR #48 is merged in `main` as `62aa163`. Folder documentation and persisted child-label templates now have direct-edit, move, reopen, and bounded-render regressions. Required PR checks passed before merge. The source and CI evidence do not substitute for installed Windows acceptance; the criterion remains pending. |
@@ -73,3 +73,28 @@ GitHub compare from `3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b` to `9659f3ceff29d
 PR #8's checksum evidence remains tied to its historical snapshot; it retained no reproducible Chromium receipt and is not used as renderer evidence here. PRs #8 and #68 remain open drafts; this successor does not replace or close them pending independent verification.
 
 All 16 group-46 records remain `acceptance-pending`, with empty `closed_criteria`; issue #12 remains open. This criterion's current-main renderer re-review and installed Windows/native acceptance remain `UNRUN`. No corpus status, exclusion, alias, order, or count was changed.
+
+
+## Current-main evidence update — A-EDITOR-022 and PR #68 reconciliation — 28 Nov 2026
+
+Current public `main` is [`344e8000138c7c118beda9aaa25e4de18b1ff855`](https://github.com/smart-tinker/arkita/commit/344e8000138c7c118beda9aaa25e4de18b1ff855), tree `56b0d6d414781063133f06e7f4953d42eab9ecbb`. PR [#171](https://github.com/smart-tinker/arkita/pull/171) merged the renderer regression on exact head `c902f557ccf44df5271461b23ae832e8332e55e3`; the merge tree is byte-for-byte the same Git tree as that tested head. The independent read-only review found the test covers both A-EDITOR-022 bullets:
+
+- All-view use state across multiple element drawings and relationships; removing one use keeps the marker used, while removing the last use shows the unused marker.
+- Add from the tree creates one occurrence, verified by Save Blob readback; Undo restores the marker and original model bytes.
+
+Exact PR CI [46193431570](https://github.com/smart-tinker/arkita/actions/runs/46193431570), CodeQL [46193431571](https://github.com/smart-tinker/arkita/actions/runs/46193431571), and Dependency Review [46193431480](https://github.com/smart-tinker/arkita/actions/runs/46193431480) passed on the tested PR head. Post-merge main CI [46195686113](https://github.com/smart-tinker/arkita/actions/runs/46195686113) and CodeQL [46195686159](https://github.com/smart-tinker/arkita/actions/runs/46195686159) passed on the exact merge SHA. A-EDITOR-022 is accepted in renderer scope only; installed Windows/native acceptance remains `UNRUN`. Issue #12 stays open for its other 15 group-46 criteria.
+
+### Historical PR #68 evidence — current-main disposition
+
+PR #68's Chromium summaries/receipt hashes apply to historical main `3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b`; raw receipts were not available through GitHub for independent inspection. The exact-main transferability review supports only these scoped results, not full current acceptance:
+
+| Criterion | Transferability finding | Current status |
+| --- | --- | --- |
+| A-EDITOR-012 | Tree creation route remains, but the reported scenario does not cover the complete type/placement/cancel criteria; relevant catalog code changed. | Pending |
+| A-EDITOR-013 | The described specialization flow remains on unchanged relevant source paths; raw receipt and full current-main/native acceptance are unavailable. | Pending |
+| A-EDITOR-014 | Reported docked-tree folder operations transfer; detached-catalog behavior is outside that receipt. | Pending |
+| A-EDITOR-015 | Reported positive move/grouped-insert/cancel/no-op/Undo results transfer; required Windows drag/cut-paste and invalid-drop acceptance is unrun. | Pending |
+| A-EDITOR-024 | Folder route code is unchanged, but app.js selection/detached-catalog integration changed since the receipt; current renderer behavior is not established. | Pending |
+| A-EDITOR-098 | Child-label refresh result transfers; folder-owned documentation/properties and full template/inheritance scope are not established. | Pending |
+
+This refresh supersedes neither the dated historical receipts nor the 2026-11-27 A-EDITOR-024 note; it records the current-main decision and keeps unsupported claims pending.
