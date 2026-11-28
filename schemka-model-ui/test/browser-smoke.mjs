@@ -461,8 +461,28 @@ async function run() {
     await page.locator('#visual-apply').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#visual-apply').textContent(), 'Заменить для всех использований');
     await page.locator('#visual-apply').click();
+    const replacementData = Buffer.from(replacementSvg).toString('base64');
+    const replacementPreview = page.locator('#visual-assets li').filter({
+      has: page.locator(`#visual-replace-asset-${sharedAssetId}`)
+    }).locator('img');
+    await replacementPreview.waitFor({ state: 'visible' });
+    await replacementPreview.evaluate(image => image.decode());
+    assert.equal(await replacementPreview.isVisible(), true, 'replacement SVG is visible in the refreshed gallery');
+    assert.equal(await replacementPreview.getAttribute('src'), `data:image/svg+xml;base64,${replacementData}`, 'gallery preview uses the replacement SVG bytes');
+    assert.deepEqual(await replacementPreview.evaluate(image => [image.naturalWidth, image.naturalHeight]), [20, 20], 'gallery preview decodes at the replacement SVG dimensions');
     await page.locator('#visual-cancel').click();
     await page.locator('#visual-dialog').waitFor({ state: 'hidden' });
+
+    await page.locator('#open-all-views').click();
+    await page.locator('#open-views-dialog [data-confirm]').click();
+    await page.locator('#open-views-dialog').waitFor({ state: 'hidden' });
+    for (const { viewId, drawingId } of sharedDrawings) {
+      await page.locator(`#tab-${viewId}`).click();
+      const renderedImage = page.locator(`#canvas [data-id="${drawingId}"] image.drawing-image`);
+      await renderedImage.waitFor({ state: 'visible' });
+      assert.equal(await renderedImage.isVisible(), true, `image drawing ${drawingId} is visible in view ${viewId}`);
+      assert.equal(await renderedImage.getAttribute('href'), `data:image/svg+xml;base64,${replacementData}`, `image drawing ${drawingId} in view ${viewId} renders the replacement SVG`);
+    }
 
     const replacedBytes = await saveThroughBrowser();
     const replaced = deserializeProjectFile(replacedBytes), asset = replaced.assets.find(item => item.id === sharedAssetId);
