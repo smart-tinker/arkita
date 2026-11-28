@@ -800,9 +800,136 @@ const canvas = canvasFixture();
     assert.equal(await page.locator('#redo').isDisabled(), false);
     assert.deepEqual(await saveThroughBrowser(), catalogDuplicateBytes, 'one Undo restores exact source bytes');
 
+    const markerStore = createStore(createProject('Synthetic global unused marker'));
+    const markerCommand = command => markerStore.execute(command, markerStore.revision).created;
+    const markerFirstView = markerCommand({ type: 'createView', name: 'Marker primary' }).viewId;
+    const markerSecondView = markerCommand({ type: 'createView', name: 'Marker secondary' }).viewId;
+    const markerSourceFirst = markerCommand({
+      type: 'createElementAndOccurrence', viewId: markerFirstView, elementType: 'ApplicationComponent',
+      name: 'Shared marker source', bounds: { x: 80, y: 80, width: 180, height: 90 }
+    });
+    const markerTargetFirst = markerCommand({
+      type: 'createElementAndOccurrence', viewId: markerFirstView, elementType: 'ApplicationComponent',
+      name: 'Shared marker target', bounds: { x: 360, y: 80, width: 180, height: 90 }
+    });
+    const markerRelationshipId = markerCommand({
+      type: 'createRelationshipAndConnection', viewId: markerFirstView, relationshipType: 'Association',
+      label: 'Shared relationship', source: { kind: 'occurrence', id: markerSourceFirst.occurrenceId },
+      target: { kind: 'occurrence', id: markerTargetFirst.occurrenceId }
+    }).relationshipId;
+    const markerSourceSecond = markerCommand({
+      type: 'addOccurrence', viewId: markerSecondView,
+      concept: { kind: 'element', id: markerSourceFirst.elementId },
+      bounds: { x: 80, y: 80, width: 180, height: 90 }
+    });
+    const markerTargetSecond = markerCommand({
+      type: 'addOccurrence', viewId: markerSecondView,
+      concept: { kind: 'element', id: markerTargetFirst.elementId },
+      bounds: { x: 360, y: 80, width: 180, height: 90 }
+    });
+    markerCommand({
+      type: 'addConnection', viewId: markerSecondView, relationshipId: markerRelationshipId,
+      source: { kind: 'occurrence', id: markerSourceSecond.occurrenceId },
+      target: { kind: 'occurrence', id: markerTargetSecond.occurrenceId }
+    });
+    const markerUnusedElementId = markerCommand({
+      type: 'createElementInModel', elementType: 'Node', name: 'Unused marker concept'
+    }).elementId;
+    const markerFixtureBytes = Buffer.from(serializeProjectFile(markerStore.snapshot));
+    const markerFixture = deserializeProjectFile(markerFixtureBytes);
+    assert.equal(markerFixture.views.length, 2, 'global marker fixture has two views');
+    assert.deepEqual(markerFixture.views.map(entry =>
+      entry.occurrences.filter(item => item.concept.id === markerSourceFirst.elementId).length
+    ), [1, 1], 'shared concept has drawings in both views');
+    assert.deepEqual(markerFixture.views.map(entry =>
+      entry.connections.filter(item => item.relationshipId === markerRelationshipId).length
+    ), [1, 1], 'shared relationship has connections in both views');
+    assert.ok(!markerFixture.views.some(entry =>
+      entry.occurrences.some(item => item.concept.id === markerUnusedElementId)
+    ), 'unused concept has no drawing in either view');
+
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({
+      name: 'global-unused-marker.arkita', mimeType: 'application/json', buffer: markerFixtureBytes
+    });
+    await page.locator('#load-project').waitFor({ state: 'visible' });
+    await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#undo').isDisabled(), true, 'marker fixture opens with empty history');
+    assert.deepEqual(await saveThroughBrowser(), markerFixtureBytes, 'renderer Save preserves the original marker fixture Blob');
+
+    const markerElementRow = page.locator('#catalog-folders-host [data-element-id="' + markerSourceFirst.elementId + '"]');
+    const markerRelationshipRow = page.locator('#catalog-folders-host [data-relationship-id="' + markerRelationshipId + '"]');
+    const markerUnusedRow = page.locator('#catalog-folders-host [data-element-id="' + markerUnusedElementId + '"]');
+    const expectMarker = async (row, unused, description) => {
+      await row.waitFor({ state: 'visible' });
+      assert.equal(await row.getAttribute('data-unused'), String(unused), description + ' global state');
+      const badge = row.locator('.unused-marker');
+      assert.equal(await badge.isVisible(), unused, description + ' marker visibility');
+      if (unused) assert.equal(await badge.textContent(), '∅', description + ' displays the unused marker');
+    };
+    const selectMarkerView = async viewId => {
+      await page.locator('[data-view-scope="tree"][data-view-id="' + viewId + '"]').click();
+    };
+    const removeMarkerOccurrence = async (viewId, occurrenceId) => {
+      await selectMarkerView(viewId);
+      const drawing = page.locator('#canvas [data-kind="occurrence"][data-id="' + occurrenceId + '"] .node-box');
+      await drawing.waitFor({ state: 'visible' });
+      await drawing.click();
+      await page.keyboard.press('Delete');
+      const dialog = page.locator('#delete-dialog');
+      await dialog.waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#delete-title').textContent(), 'Убрать экземпляр из вида?');
+      await page.locator('#delete-confirm').click();
+      await dialog.waitFor({ state: 'hidden' });
+    };
+
+    await selectMarkerView(markerFirstView);
+    await expectMarker(markerElementRow, false, 'shared element starts used');
+    await expectMarker(markerRelationshipRow, false, 'shared relationship starts used');
+    await expectMarker(markerUnusedRow, true, 'separate concept starts unused');
+    await removeMarkerOccurrence(markerFirstView, markerSourceFirst.occurrenceId);
+    await expectMarker(markerElementRow, false, 'first drawing removal leaves the element used');
+    await expectMarker(markerRelationshipRow, false, 'first connection removal leaves the relationship used');
+    await selectMarkerView(markerSecondView);
+    await expectMarker(markerElementRow, false, 'element marker is global after switching views');
+    await expectMarker(markerRelationshipRow, false, 'relationship marker is global after switching views');
+    await removeMarkerOccurrence(markerSecondView, markerSourceSecond.occurrenceId);
+    await expectMarker(markerElementRow, true, 'last drawing removal marks the shared element unused');
+    await expectMarker(markerRelationshipRow, true, 'last connection removal marks the relationship unused');
+    await selectMarkerView(markerFirstView);
+    await expectMarker(markerElementRow, true, 'unused element marker persists in the first view');
+    await expectMarker(markerRelationshipRow, true, 'unused relationship marker persists in the first view');
+    await selectMarkerView(markerSecondView);
+    await expectMarker(markerElementRow, true, 'unused element marker persists in the second view');
+    await expectMarker(markerRelationshipRow, true, 'unused relationship marker persists in the second view');
+
+    await page.locator('#undo').click();
+    await expectMarker(markerElementRow, false, 'Undo restores the last shared element drawing');
+    await expectMarker(markerRelationshipRow, false, 'Undo restores its dependent relationship connection');
+    await page.locator('#undo').click();
+    await expectMarker(markerElementRow, false, 'second Undo restores the first shared element drawing');
+    await expectMarker(markerRelationshipRow, false, 'second Undo restores the first relationship connection');
+    assert.equal(await page.locator('#undo').isDisabled(), true, 'both deletion commands are undone');
+    assert.deepEqual(await saveThroughBrowser(), markerFixtureBytes, 'Undo of both Delete actions restores the original fixture Blob exactly');
+
+    await selectMarkerView(markerFirstView);
+    await expectMarker(markerUnusedRow, true, 'unused concept marker returns before UI Add');
+    await page.locator('#catalog-folders-host [data-add-element-id="' + markerUnusedElementId + '"]').click();
+    await expectMarker(markerUnusedRow, false, 'UI Add clears the unused concept marker');
+    const markerAfterAddBytes = await saveThroughBrowser();
+    const markerAfterAdd = deserializeProjectFile(markerAfterAddBytes);
+    assert.notDeepEqual(markerAfterAddBytes, markerFixtureBytes, 'UI Add changes the saved fixture Blob');
+    const markerAddedView = markerAfterAdd.views.find(entry => entry.view.id === markerFirstView);
+    assert.equal(markerAddedView.occurrences.filter(item => item.concept.id === markerUnusedElementId).length, 1,
+      'Save Blob readback contains exactly one new occurrence for the added concept');
+    await page.locator('#undo').click();
+    await expectMarker(markerUnusedRow, true, 'Undo restores the unused concept marker');
+    assert.deepEqual(await saveThroughBrowser(), markerFixtureBytes, 'Undo of UI Add restores the same original fixture Blob exactly');
+
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
-    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus`);
+    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo and UI Add/Undo`);
   } finally {
     await browser?.close();
     if (server.exitCode === null) {
