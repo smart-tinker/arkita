@@ -700,6 +700,91 @@ const canvas = canvasFixture();
     assert.deepEqual(await saveThroughBrowser(), canvas.bytes, 'Canvas hints and Undo leave portable model bytes intact');
     assert.deepEqual(deserializeProjectFile(canvas.bytes).views[0].visualNodes.find(item => item.id === canvas.block).instruction, '**Purpose**\n\n<script>window.canvasPwned = true</script>');
 
+
+    const catalogDuplicateStore = createStore(createProject('Synthetic catalog duplication'));
+    const addCatalogDuplicateCommand = command => catalogDuplicateStore.execute(command, catalogDuplicateStore.revision).created;
+    const catalogDuplicateViewId = addCatalogDuplicateCommand({ type: 'createView', name: 'Primary' }).viewId;
+    const catalogDuplicateSource = addCatalogDuplicateCommand({
+      type: 'createElementAndOccurrence', viewId: catalogDuplicateViewId, elementType: 'ApplicationComponent',
+      name: 'Source', documentation: 'Retained documentation', properties: [{ key: 'owner', value: 'Ops' }],
+      bounds: { x: 80, y: 80, width: 160, height: 80 }
+    });
+    const catalogDuplicateTarget = addCatalogDuplicateCommand({
+      type: 'createElementAndOccurrence', viewId: catalogDuplicateViewId, elementType: 'ApplicationComponent',
+      name: 'Target', bounds: { x: 320, y: 80, width: 160, height: 80 }
+    });
+    const catalogDuplicateSecondViewId = addCatalogDuplicateCommand({ type: 'createView', name: 'Secondary' }).viewId;
+    for (const concept of [catalogDuplicateSource, catalogDuplicateTarget]) {
+      addCatalogDuplicateCommand({
+        type: 'addOccurrence', viewId: catalogDuplicateSecondViewId,
+        concept: { kind: 'element', id: concept.elementId }, bounds: { x: 80, y: 80, width: 160, height: 80 }
+      });
+    }
+    addCatalogDuplicateCommand({
+      type: 'createRelationshipAndConnection', viewId: catalogDuplicateViewId, relationshipType: 'Association',
+      label: 'Uses', source: { kind: 'occurrence', id: catalogDuplicateSource.occurrenceId },
+      target: { kind: 'occurrence', id: catalogDuplicateTarget.occurrenceId }
+    });
+    const catalogDuplicateBytes = Buffer.from(serializeProjectFile(catalogDuplicateStore.snapshot));
+    const catalogDuplicateBaseline = deserializeProjectFile(catalogDuplicateBytes);
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({ name: 'catalog-duplicate.arkita', mimeType: 'application/json', buffer: catalogDuplicateBytes });
+    await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#undo').isDisabled(), true, 'loaded catalog fixture starts with empty history');
+    const catalogDuplicateHistory = await page.locator('#history-state').textContent();
+    const catalogDuplicateDialog = page.locator('#catalog-folder-dialog');
+    const openCatalogDuplicatePreview = async () => {
+      const sourceRow = page.locator('#catalog-folders-host [data-element-id="' + catalogDuplicateSource.elementId + '"]');
+      await sourceRow.waitFor({ state: 'visible' });
+      await sourceRow.click({ button: 'right' });
+      const duplicateAction = page.locator('#context-menu [data-context-action="duplicate-concept"]');
+      await duplicateAction.waitFor({ state: 'visible' });
+      await duplicateAction.click();
+      await catalogDuplicateDialog.waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#catalog-folder-title').textContent(), 'Дублировать объект');
+      const preview = page.locator('#catalog-folder-fields p');
+      await preview.waitFor({ state: 'visible' });
+      const previewBounds = await preview.boundingBox();
+      assert.ok(previewBounds && previewBounds.width > 0 && previewBounds.height > 0, 'duplicate preview has visible rendered bounds');
+      assert.match(await preview.textContent(), /Изображений: 2/i, 'preview counts drawings across both views');
+      assert.match(await preview.textContent(), /Отношений: 1/i, 'preview counts the retained relationship');
+      assert.match(await preview.textContent(), /останутся у исходного объекта/i, 'preview explains what stays with the source');
+      assert.equal(await page.locator('#catalog-folder-apply').textContent(), 'Создать копию');
+    };
+    await openCatalogDuplicatePreview();
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'opening preview does not dirty the file');
+    assert.deepEqual(await page.locator('#history-state').textContent(), catalogDuplicateHistory);
+    await catalogDuplicateDialog.getByRole('button', { name: 'Отмена', exact: true }).click();
+    await catalogDuplicateDialog.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#undo').isDisabled(), true, 'Cancel adds no undo entry');
+    assert.deepEqual(await page.locator('#history-state').textContent(), catalogDuplicateHistory);
+    assert.deepEqual(await saveThroughBrowser(), catalogDuplicateBytes, 'Cancel preserves exact source bytes');
+
+    await openCatalogDuplicatePreview();
+    await page.locator('#catalog-folder-apply').click();
+    await catalogDuplicateDialog.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#undo').isDisabled(), false, 'confirm creates one undoable command');
+    const catalogDuplicateResultBytes = await saveThroughBrowser();
+    const catalogDuplicateResult = deserializeProjectFile(catalogDuplicateResultBytes);
+    const catalogDuplicateCopies = catalogDuplicateResult.elements.filter(item =>
+      !catalogDuplicateBaseline.elements.some(original => original.id === item.id)
+    );
+    assert.equal(catalogDuplicateCopies.length, 1, 'confirm creates one independent concept');
+    const catalogDuplicateCopy = catalogDuplicateCopies[0];
+    assert.equal(catalogDuplicateCopy.name, 'Source — копия');
+    assert.equal(catalogDuplicateCopy.type, 'ApplicationComponent');
+    assert.equal(catalogDuplicateCopy.documentation, 'Retained documentation');
+    assert.deepEqual(catalogDuplicateCopy.properties, [{ key: 'owner', value: 'Ops' }]);
+    assert.deepEqual(catalogDuplicateResult.relationships, catalogDuplicateBaseline.relationships, 'existing relationship remains with source');
+    assert.equal(catalogDuplicateResult.views.reduce((count, entry) =>
+      count + entry.occurrences.filter(item => item.concept.id === catalogDuplicateCopy.id).length, 0
+    ), 0, 'duplicate starts without drawings');
+    await page.locator('#undo').click();
+    assert.equal(await page.locator('#undo').isDisabled(), true);
+    assert.equal(await page.locator('#redo').isDisabled(), false);
+    assert.deepEqual(await saveThroughBrowser(), catalogDuplicateBytes, 'one Undo restores exact source bytes');
+
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
     console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus`);
