@@ -40,7 +40,7 @@
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
     "docs/feature-corpus/program.json": "fb5343abfb205b5b7f7574f8159d68455d7d33029bfed45dbd7e3b7b3d564960",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
-    "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "38778b0c065d1fe6bd9565d5ba477b4a10515630c008ec28efa23a76b21963b2"
+    "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "43bf23fac29587e18219b723e340c4e830489b2fa928efd9f7221a3199147e10"
   },
   "documentation_update": {
     "updated_at": "2026-10-19",
@@ -60,7 +60,7 @@
   },
   "program_update": {
     "updated_at": "2026-11-28",
-    "program_issue": 46,
+    "program_issue": 39,
     "review_base": "344e8000138c7c118beda9aaa25e4de18b1ff855",
     "scope": "Documentation-only current-main evidence update for A-EDITOR-022 after PR #171 merged. The exact tested PR head and merge commit have identical trees; accept only the two renderer bullets. Reconcile historical PR #68 receipts separately and keep A-EDITOR-012/013/014/015/024/098 pending where full current-main or criterion scope is not established. Preserve all 339 record IDs/order and other statuses; installed Windows/native acceptance remains UNRUN.",
     "records": 339,
