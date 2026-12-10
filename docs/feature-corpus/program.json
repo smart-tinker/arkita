@@ -678,17 +678,21 @@
       "title": "Индикатор объектов без использования в представлениях",
       "family": "catalog",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/catalog-folders.js",
-        "schemka-model-ui/test/unused-tree-app.test.js"
+        "schemka-model-ui/test/unused-tree-app.test.js",
+        "schemka-model-ui/test/browser-smoke.mjs"
       ],
-      "remaining": "Записать проверку обновления индикатора для всех views, нескольких изображений, добавления/удаления и Undo на reviewed-кандидате.",
+      "remaining": "Установленная Windows/native acceptance остаётся UNRUN; issue #12 остаётся открытым для остальных 15 критериев group 46.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Индикатор учитывает все представления, несколько изображений и отношения, а не только активную диаграмму.",
+        "Добавление последнего/первого использования, удаление и Undo обновляют признак; отсутствие изображения не называется доказанной ненужностью."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Independent Chromium renderer scenario and read-only exact-head review passed on PR #171 head c902f557ccf44df5271461b23ae832e8332e55e3. PR #171 merged as 344e8000138c7c118beda9aaa25e4de18b1ff855; merge tree 56b0d6d414781063133f06e7f4953d42eab9ecbb equals the tested-head tree. Scenario covers all-view usage for multiple element drawings and relationships, first-versus-last use removal, visible unused marker, Add creating one occurrence with Save Blob readback, and Undo restoring marker and original bytes. Exact PR checks passed: CI https://github.com/smart-tinker/arkita/actions/runs/46193431570, CodeQL https://github.com/smart-tinker/arkita/actions/runs/46193431571, Dependency Review https://github.com/smart-tinker/arkita/actions/runs/46193431480. Post-merge main CI https://github.com/smart-tinker/arkita/actions/runs/46195686113 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/46195686159 passed on merge SHA 344e8000138c7c118beda9aaa25e4de18b1ff855. Accepted only the two renderer criteria bullets. Installed Windows/native acceptance remains UNRUN; issue #12 remains open for the other 15 group-46 criteria.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
