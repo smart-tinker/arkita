@@ -146,17 +146,22 @@
       "title": "Параллельная работа с несколькими моделями",
       "family": "documents",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "electron/document-registry.mjs",
         "electron/test/document-registry.test.mjs",
-        "electron/main.mjs"
+        "electron/main.mjs",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
       ],
-      "remaining": "Native edit/save/close isolation across two open model windows remains unverified.",
+      "remaining": "Installed verification on main remains UNRUN.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Две модели с одинаковым названием и пересекающимися локальными идентификаторами остаются независимыми.",
+        "Команда, начатая в одной модели, не применяется к другой после переключения; закрытие учитывает несохранённые изменения именно своей модели."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Two same-name models with shared local IDs kept distinct selections, confirmed through each window’s inspector. A draft started in A stayed in A after switching to B. Save, dirty close and final file bytes remained document-specific. Retained receipt SHA-256 a8bc8b2976f4baa8e75bed8955fed8c4b457977a41251a4918d87899bf01c16d. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main preserves the document registry, its tests, window guards and project session. Selection was verified in the installed RC6 follow-up.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -175,17 +180,24 @@
       "title": "Контекстные Undo и Redo",
       "family": "documents",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "schemka-model-ui/src/controller.js",
         "schemka-model-ui/test/controller.test.js",
-        "schemka-model-ui/test/workbench.test.js"
+        "schemka-model-ui/test/workbench.test.js",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461",
+        "https://github.com/smart-tinker/arkita/pull/92",
+        "https://github.com/smart-tinker/arkita/actions/runs/48642580296"
       ],
-      "remaining": "Windows focus and keyboard Undo/Redo behavior remain unverified.",
+      "remaining": "Installed verification on main remains UNRUN. Localized action names are covered by main source and CI for PR #92. Installed RC6 had generic captions.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "История не перескакивает на другую модель после смены вкладки или фокуса; Undo в редактируемом текстовом поле не отменяет неожиданно диаграмму.",
+        "Одно завершённое групповое действие отменяется целиком; отменённое и пустое действие не создают запись, новая команда корректно обрывает Redo."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. History stayed with the active model. Ctrl+Z in a text field undid text only. A grouped create undid concept and occurrence together. Cancel and a no-op rename made no history entry and retained Redo. A new command cut the redo branch, and Undo restored the baseline. Retained receipt SHA-256 29bff20e0344b6cbe797f7e095827f91d32ee9aa116854207b4d394f3f6364e3. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main retains the workbench and its tests. The controller delta adds a separate related-object command. Localized action-name feedback is main source/CI evidence from PR #92 (merge bf2171688e9d987b19187613ae92aa8e26febcdf, CI 48642580296). RC6 showed generic captions. Localized feedback on installed main is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4972,17 +4984,22 @@
       "title": "Открытие модели без дублирования сессии",
       "family": "documents",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "electron/document-registry.mjs",
         "electron/test/document-registry.test.mjs",
-        "electron/file-service.mjs"
+        "electron/file-service.mjs",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
       ],
-      "remaining": "Packaged Windows native-dialog and duplicate-file activation acceptance remains unverified.",
+      "remaining": "Installed verification on main remains UNRUN. Installed RC6 exercised case-equivalent paths. Other native alias types and file association were outside this scenario.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Ошибочный файл не заменяет текущую рабочую модель.",
+        "Для поддерживаемых путей эквивалентные обращения к одному файлу не создают независимые писатели."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. The native Open picker rejected a malformed file while preserving the draft, history and original bytes. A case-equivalent path activated the same window and retained the draft without creating a second writer. Retained receipt SHA-256 f421992906e1547168477559026aea7dbfad5b199bfbf4c538bb995a2fa7810b. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main preserves the document registry, file service, file actions and registry tests. Those tests cover invalid input and queued duplicate opens. Native alias coverage was limited to a case-equivalent path.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5077,19 +5094,26 @@
       "title": "Сохранение модели",
       "family": "documents",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "schemka-model-ui/src/file-actions.js",
         "electron/file-service.mjs",
         "electron/document-preferences.mjs",
         "electron/test/files.test.mjs",
-        "electron/test/document-preferences.test.mjs"
+        "electron/test/document-preferences.test.mjs",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461",
+        "https://github.com/smart-tinker/arkita/issues/176#issuecomment-7612488614",
+        "schemka-model-ui/test/project-session.test.js"
       ],
-      "remaining": "Installed Windows save, cancellation and external-conflict acceptance remains unverified.",
+      "remaining": "Installed verification on main remains UNRUN. A revision change during an in-flight save was covered by source tests.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Dirty сбрасывается только после подтверждённой записи нужной ревизии.",
+        "Ошибка, отмена и внешний конфликт сохраняют рабочие данные и доступный путь восстановления."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. First Save prompted for a path. Cancel retained the unbound dirty document and history. Retrying bound the written file, confirmed the expected contents on readback and cleared dirty. Companion RC6 conflict and EBUSY scenarios preserved the in-memory draft and on-disk data, with the EBUSY recovery directory retained. Retained receipt SHA-256 9aabd00a16cd1607f83dc6666e21e2b8cf5450ebd01877f974b6da6c1ab11762. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main preserves file actions, project-session revision handling and its tests, and the native file service and directory update code. Saving an older snapshot while newer edits remain dirty is source-test evidence. That race was not injected on userVM.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5116,18 +5140,23 @@
       "title": "Сохранение под другим именем",
       "family": "documents",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "schemka-model-ui/src/file-actions.js",
         "electron/file-service.mjs",
         "electron/test/export-native-guard.test.mjs",
-        "electron/test/files.test.mjs"
+        "electron/test/files.test.mjs",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
       ],
-      "remaining": "Installed Windows Save As and exact readback remain unverified.",
+      "remaining": "Installed verification on main remains UNRUN.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Исходный файл не меняется; отказ записи не переключает сессию на несуществующий результат.",
+        "Модель, вложения и идентификаторы проходят обратное чтение."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Cancel kept the source binding. Successful Save As switched to a byte-identical copy. A sharing violation preserved the active path, draft, undo item and all file hashes. In the attached-fixture follow-up, the source and copy matched byte for byte, including the embedded SVG and its payload and IDs. A fresh process reopened the copy with its image annotation. Retained receipt SHA-256 bfbc5cbd76044dd2754e0daaff49b3a8b049e492fcf097a97507c7959f159160. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main preserves file actions, project session, native file service and project file handling.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5196,17 +5225,22 @@
       "title": "Несколько открытых моделей",
       "family": "documents",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "electron/document-registry.mjs",
         "electron/test/document-registry.test.mjs",
-        "electron/main.mjs"
+        "electron/main.mjs",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
       ],
-      "remaining": "Native cross-window switching and closing one dirty model while retaining another remain unverified.",
+      "remaining": "Installed verification on main remains UNRUN.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Dirty, Undo, путь и сохранение изолированы по документу.",
+        "Переключение и закрытие одного документа не воздействуют на другой."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Two same-name models with shared local IDs kept separate drafts, dirty state, paths and history. Saving A and Undo/Redo in B affected only their own documents. Discard closed only B and preserved A and both final file hashes. Retained receipt SHA-256 a8bc8b2976f4baa8e75bed8955fed8c4b457977a41251a4918d87899bf01c16d. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main preserves the registry, window guards, file actions and project session. The Electron main/preload delta adds detached-catalog wiring, including cleanup on window close.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
