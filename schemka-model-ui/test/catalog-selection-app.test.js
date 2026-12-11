@@ -255,3 +255,60 @@ test(`${production ? 'production' : 'source'} Where-used Escape returns to indep
 
   assert.equal(restoredId, ids.A, 'Escape must restore catalogue A properties, not the selected canvas D');
 });
+
+
+test(`${production ? 'production' : 'source'} context-menu Where-used Escape restores catalogue properties after a canvas selection`, async t => {
+  const h = await setup(t), { state, ids, draws } = viewpointGraph();
+  const bytes = Buffer.from(serializeProjectFile(state));
+  const governed = state.views.find(entry => entry.view.name === 'Governed');
+  await h.load(bytes);
+  h.document.querySelector(`[data-view-scope="tree"][data-view-id="${governed.view.id}"]`).click();
+  for (const section of h.document.querySelectorAll('.catalog details')) section.open = true;
+
+  h.$('preferences-button').click();
+  h.$('preferences-behavior-linkedSelection').checked = false;
+  h.$('preferences-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(h.$('preferences-dialog').open, false);
+
+  const rowA = () => h.document.querySelector(`.catalog button[data-element-id="${ids.A}"]`);
+  const activeView = () => h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId;
+  const selectedDrawing = () => h.$('canvas').querySelector('[data-kind="occurrence"].selected');
+  const inspectorId = () => h.$('inspector-content').querySelector('.object-name').dataset.renameId;
+  const historyState = () => [h.$('history-state').textContent, h.$('undo').disabled, h.$('redo').disabled, h.$('file-state').dataset.dirty];
+
+  h.$('canvas').querySelector(`[data-id="${draws.D}"]`).dispatchEvent(new h.window.KeyboardEvent('keydown', {
+    key: 'Enter', bubbles: true, cancelable: true,
+  }));
+  assert.equal(selectedDrawing().dataset.id, draws.D);
+  assert.equal(rowA().getAttribute('aria-pressed'), 'false', 'Canvas selection must leave the catalogue row unselected');
+  const history = historyState();
+
+  rowA().dispatchEvent(new h.window.MouseEvent('contextmenu', {
+    bubbles: true, cancelable: true, button: 2, clientX: 90, clientY: 320,
+  }));
+  const properties = h.$('context-menu').querySelector('[data-context-action="properties"]');
+  assert.equal(properties.getAttribute('role'), 'menuitem');
+  properties.click();
+  assert.equal(h.$('inspector-panel').open, true);
+  assert.equal(inspectorId(), ids.A, 'Context-menu Properties opens catalogue A directly');
+
+  const action = h.$('inspector-content').querySelector('[data-inspector-action="where-used"]');
+  action.focus();
+  action.click();
+  const dialog = h.$('where-used-dialog');
+  assert.equal(dialog.open, true);
+  assert.equal(h.$('inspector-panel').open, false);
+  dialog.dispatchEvent(new h.window.Event('cancel', { cancelable: true }));
+
+  assert.equal(dialog.open, false);
+  assert.equal(h.$('inspector-panel').open, true);
+  const restoredId = inspectorId();
+  assert.equal(rowA().getAttribute('aria-pressed'), 'false');
+  assert.equal(selectedDrawing().dataset.id, draws.D);
+  assert.equal(activeView(), governed.view.id);
+  assert.deepEqual(historyState(), history);
+  h.$('inspector-close').click();
+  assert.deepEqual(await h.download(), bytes);
+
+  assert.equal(restoredId, ids.A, 'Escape must restore catalogue A, not the selected canvas D');
+});
