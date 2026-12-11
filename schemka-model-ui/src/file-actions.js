@@ -250,6 +250,7 @@ export function installFileActions({ document, window, model, session, inline, c
       if (current()) feedback(desktop
         ? (['saveDirectory', 'saveBoundDirectory'].includes(method) ? `Каталог «${savedName}» записан и проверен.${result.dirty ? ' Более новые изменения ещё не сохранены.' : ''}` : result.dirty ? 'Снимок записан на диск. Более новые изменения ещё не сохранены.' : `Модель «${savedName}» записана на диск.`) + (nativeResult.warning ? ` ${nativeResult.warning}` : '')
         : 'Файл передан браузеру; проверьте загрузку. Запись на диск не подтверждается приложением.');
+      return true;
     } catch (error) {
       if (current()) feedback(written ? `Файл записан, но открытая модель уже изменилась: ${error.message}`
         : `${desktop ? 'Сохранение' : 'Скачивание'} не выполнено: ${error.message}`, 'error');
@@ -368,10 +369,12 @@ export function installFileActions({ document, window, model, session, inline, c
   $('desktop-close-document')?.addEventListener('click', () => { if (desktop?.closeDocument && !saving && !pending?.busy) desktop.closeDocument(); });
   if ($('desktop-close-document')) $('desktop-close-document').hidden = !desktop?.closeDocument;
   const unsubscribeClose = desktop?.onSaveAndClose?.(async request => {
-    if (saving || initializing || pending?.busy || blocked()) return;
-    const token = session.documentToken;
-    await save();
-    if (token === session.documentToken && !session.dirty && !directoryWarning() && !saving && !pending) await desktop.finishSaveClose(request, token);
+    if (saving || initializing || copying || pending?.busy || blocked()) return;
+    const token = session.documentToken, generation = dialogGeneration;
+    if (!await save() || token !== session.documentToken || generation !== dialogGeneration ||
+        session.dirty || directoryWarning() || saving || initializing || pending || copying || blocked()) return;
+    if (dialog.open) dialog.close();
+    await desktop.finishSaveClose(request, token);
   });
   document.addEventListener('dragover', event => { if (desktop?.openDroppedFile && [...(event.dataTransfer?.types || [])].includes('Files')) event.preventDefault(); });
   document.addEventListener('drop', async event => {
