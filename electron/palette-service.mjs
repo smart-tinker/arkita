@@ -56,7 +56,13 @@ export function createPaletteService({ BrowserWindow, screen, session, root, loa
       const state = { owner: record, window, snapshot: null, signature: null }; owners.set(record, state);
       window.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); for (const name of ['will-navigate', 'will-frame-navigate', 'will-redirect', 'will-attach-webview']) window.webContents.on(name, event => event.preventDefault());
       window.once('close', () => { lastBounds = window.getBounds(); void saveBounds(lastBounds).catch(() => {}); });
-      window.once('closed', () => { if (owners.get(record) === state) owners.delete(record); if (!record.window.isDestroyed()) record.window.webContents.send('schemka:palette-docked'); });
+      window.once('closed', () => {
+        if (owners.get(record) !== state) return;
+        owners.delete(record);
+        if (record.window.isDestroyed()) return;
+        const contents = record.window.webContents;
+        if (contents && !contents.isDestroyed()) contents.send('schemka:palette-docked');
+      });
       try { update(record, snapshot); await window.loadURL(PALETTE_URL); return { status: 'detached' }; } catch (error) { if (!window.isDestroyed()) window.destroy(); throw error; }
       }
   return {
@@ -66,6 +72,10 @@ export function createPaletteService({ BrowserWindow, screen, session, root, loa
     activate(event, data) { const state = child(event); if (!state) fail('IPC_SENDER', 'Недопустимое окно палитры.'); const item = command(state, data); state.owner.window.webContents.send('schemka:palette-command', item); state.owner.window.focus(); return { status: 'ok' }; },
     childDock(event) { const state = child(event); if (!state) fail('IPC_SENDER', 'Недопустимое окно палитры.'); return dock(state.owner); },
     resolveDrop(record, data) { return { status: 'ok', ...command(owners.get(record), data) }; },
-    closed(record) { const state = owners.get(record); if (state && !state.window.isDestroyed()) state.window.destroy(); owners.delete(record); },
+    closed(record) {
+      const state = owners.get(record);
+      owners.delete(record);
+      if (state && !state.window.isDestroyed()) state.window.destroy();
+    },
   };
 }

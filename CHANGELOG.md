@@ -2,6 +2,7 @@
 
 ## 0.7.1-rc.8 — candidate
 
+- Close a model with a detached palette without notifying a destroyed renderer.
 - Explain whether a drawing is missing from the active view or hidden by its viewpoint when selecting a catalogue object.
 - No model-format change; exact Windows GUI acceptance and release publication remain pending.
 
