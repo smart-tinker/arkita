@@ -9,6 +9,8 @@ const filename = (name, extension) => `Arkita-${name.replace(/[<>:"/\\|?*\u0000-
 const bytes = text => new TextEncoder().encode(text);
 const dataSvg = svg => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
+const printUnavailable = 'Печать недоступна: нет активного представления. Откройте представление, чтобы напечатать диаграмму.';
+
 export function installExportReportUI({ document, window, model, session, openDialog, blocked, status, snapshotViewSvg }) {
   const desktop = window.schemkaDesktop, node = (tag, text) => { const item = document.createElement(tag); if (text !== undefined) item.textContent = text; return item; };
   const button = (id, text, action) => { const item = node('button', text); item.type = 'button'; item.id = id; item.addEventListener('click', action); return item; };
@@ -65,6 +67,13 @@ export function installExportReportUI({ document, window, model, session, openDi
     controls['text-mode'].parentElement.hidden = format.value === 'png';
     for (const id of ['paper', 'landscape', 'print-scale']) controls[id].parentElement.hidden = !print;
     const available = report || model.view;
+    if (dialog.open && format.value === 'print' && !available) {
+      if (feedback.textContent !== printUnavailable) feedback.textContent = printUnavailable;
+      format.setAttribute('aria-describedby', feedback.id);
+    } else {
+      format.removeAttribute('aria-describedby');
+      if (feedback.textContent === printUnavailable) feedback.textContent = '';
+    }
     generate.disabled = busy || !available; save.disabled = busy || !result || !available;
     document.getElementById('export-report-cancel').disabled = nativeOutput;
     for (const input of fields.querySelectorAll('input,select,button')) input.disabled = nativeOutput;
