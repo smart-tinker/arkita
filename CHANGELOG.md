@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1-rc.8 — candidate
+
+- Explain whether a drawing is missing from the active view or hidden by its viewpoint when selecting a catalogue object.
+- No model-format change; exact Windows GUI acceptance and release publication remain pending.
+
 ## 0.7.1-rc.7 — candidate
 
 - Explain why diagram printing is unavailable without an active view and prompt the user to open one. HTML model reporting remains available.
