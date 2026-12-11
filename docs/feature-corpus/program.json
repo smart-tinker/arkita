@@ -4532,13 +4532,15 @@
       "historical_status": "partial",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+        "docs/feature-corpus/RELEASE-0.6.0.md#profiles",
+        "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md#installed-windows-rc8--2026-12-11",
+        "https://github.com/smart-tinker/arkita/actions/runs/48786949267"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Clause 1 remains partial: rejection after removing the target during edit was not exercised in the installed scenario; the missing-target creation follow-up postdates independent QA. An arbitrary unknown target cannot be entered through the standard UI. Installed main is UNRUN.",
       "issue": 53,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Installed Windows RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea: concept-based count PASS (two drawings, one use); the overlapping-target name confirmation, refusal without consent and stable-ID rename passed. A subsequent native check rejected creation without a target. Main 9f27fabd0dda5ee3c2b2a44a2850bc2bbade212b retains the manager and concrete-target validator for create/update. See the report for clause 1 limits.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4559,15 +4561,20 @@
       "title": "Применение специализации к концепту",
       "family": "profiles",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+        "docs/feature-corpus/RELEASE-0.6.0.md#profiles",
+        "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md#installed-windows-rc8--2026-12-11",
+        "https://github.com/smart-tinker/arkita/actions/runs/48786949267"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed main is UNRUN. Windows PASS is scoped to installed RC8 and the listed synthetic scenario.",
       "issue": 53,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "closed_criteria": [
+        "Несовместимый базовый тип не применяется; существующие ограничения Arkita4 сохраняются.",
+        "Все использования показывают обновлённые данные; Undo и сохранение восстанавливают назначение."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on both numbered clauses on installed Windows RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea. Incompatible Device was not offered an application; compatible application to the shared concept appeared in both drawings. Save, removal, Undo and reopen retained the assignment. Main retains compatibility validation, shared-concept application, Undo and native serialization. Source continuity checked on main 9f27fabd0dda5ee3c2b2a44a2850bc2bbade212b.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4589,15 +4596,20 @@
       "title": "Удаление специализации с показом влияния",
       "family": "profiles",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+        "docs/feature-corpus/RELEASE-0.6.0.md#profiles",
+        "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md#installed-windows-rc8--2026-12-11",
+        "https://github.com/smart-tinker/arkita/actions/runs/48786949267"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed main is UNRUN. Windows PASS is scoped to installed RC8 and the listed synthetic scenario.",
       "issue": 53,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "closed_criteria": [
+        "Не остаётся висячих ссылок; базовые концепты и отношения не удаляются.",
+        "Отмена и Undo восстанавливают специализацию, её атрибуты и назначения."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on both numbered clauses on installed Windows RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea. Ordinary deletion was blocked; explicit removal named the affected concept, Cancel preserved state, and removal preserved base concepts and relationships. One Undo restored the definition, application and one own String value; paired saves were identical. Main retains the staged snapshot command and Undo path. Source continuity checked on main 9f27fabd0dda5ee3c2b2a44a2850bc2bbade212b.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
