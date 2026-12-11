@@ -801,7 +801,23 @@ function askDelete(kind, id) {
   cancelGesture();
   const global = ['element', 'junction', 'relationship'].includes(kind);
   let lines, command;
-  if (global) {
+  if (kind === 'view') {
+    const state = model.store.snapshot;
+    const target = state.views.find(entry => entry.view.id === id);
+    if (!target) return;
+    const links = state.views.filter(entry => entry !== target).flatMap(entry => entry.visualNodes
+      .filter(item => item.kind === 'viewReference' && item.targetViewId === id)
+      .map(item => `Ссылка «${displayName(item)}» в представлении «${displayName(entry.view)}»`));
+    const folders = state.folders.filter(folder => folder.members.some(ref => ref.kind === 'view' && ref.id === id));
+    lines = [
+      `Удаляемое представление: «${displayName(target.view)}»`,
+      ...(links.length ? links : ['В других представлениях ссылок нет.']),
+      ...folders.map(folder => `Будет убрано из папки «${displayName(folder)}»`),
+    ];
+    command = { type: 'deleteView', viewId: id };
+    $('delete-title').textContent = 'Удалить представление из модели?';
+    $('delete-description').textContent = 'Будут удалены рисунки этого представления, ссылки на него и зависимые линии. Общие объекты и отношения сохранятся.';
+  } else if (global) {
     const impact = model.impact({ kind, id });
     const state = model.store.snapshot, viewIds = new Set(impact.viewIds);
     const relationshipNames = new Map(state.relationships.map(item => [item.id, displayName(item)]));
@@ -832,7 +848,7 @@ function askDelete(kind, id) {
   if (global && !preferenceState.behavior.deleteWarning) { perform(command, 'Удалено из модели · можно восстановить через «Отменить»'); return; }
   pendingDelete = { command, revision: model.store.revision, store: model.store, documentToken: projectSession.documentToken };
   $('delete-impact').replaceChildren(...lines.map(text => node('li', text)));
-  $('delete-confirm').textContent = global ? 'Удалить из модели' : 'Убрать из вида';
+  $('delete-confirm').textContent = kind === 'view' ? 'Удалить представление' : global ? 'Удалить из модели' : 'Убрать из вида';
   openDialog('delete-dialog');
 }
 function askDeleteSelection() {
