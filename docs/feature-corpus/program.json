@@ -4530,17 +4530,22 @@
       "title": "Каталог специализаций и количество применений",
       "family": "profiles",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#profiles",
         "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md#installed-windows-rc8--2026-12-11",
-        "https://github.com/smart-tinker/arkita/actions/runs/48786949267"
+        "https://github.com/smart-tinker/arkita/actions/runs/48786949267",
+        "https://github.com/smart-tinker/arkita/actions/runs/48800697638",
+        "https://github.com/smart-tinker/arkita/issues/19#issuecomment-7628712113"
       ],
-      "remaining": "Clause 1 remains partial: rejection after removing the target during edit was not exercised in the installed scenario; the missing-target creation follow-up postdates independent QA. An arbitrary unknown target cannot be entered through the standard UI. Installed main is UNRUN.",
+      "remaining": "Installed main is UNRUN. Windows PASS is scoped to the installed RC8 and 0.7.1 synthetic authoring scenarios. An arbitrary unknown type ID cannot be entered through the standard UI; its rejection is source-level evidence.",
       "issue": 53,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Installed Windows RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea: concept-based count PASS (two drawings, one use); the overlapping-target name confirmation, refusal without consent and stable-ID rename passed. A subsequent native check rejected creation without a target. Main 9f27fabd0dda5ee3c2b2a44a2850bc2bbade212b retains the manager and concrete-target validator for create/update. See the report for clause 1 limits.",
+      "closed_criteria": [
+        "Создание и переименование проверяют допустимый базовый тип и уникальность в принятой области.",
+        "Количество использований вычисляется по concept ID, а не по количеству рисунков."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on both numbered clauses. Installed RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea: valid target creation, empty-target creation refusal, overlapping-target name confirmation, stable-ID rename and refusal of an unconfirmed conflicting rename; two drawings of one concept counted as one use. Installed 0.7.1 4244773aa68b1358a538e600dafed78d97557361: removing the sole concrete target during edit blocked saving the renamed profile. Cancel preserved its original ID, name, target, clean state and zero history; the saved file remained byte-identical. Main 162ebb9ad3161ddcb48c030490849d6714a68d76 retains the matching manager and core validator.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",

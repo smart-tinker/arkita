@@ -67,7 +67,7 @@ The scenario used an isolated profile and a synthetic model. Receipt SHA-256
 
 | Criterion | Numbered clause results on RC8 |
 | --- | --- |
-| A-ADV-021 | **1 partial.** A same-name profile with the same target required explicit confirmation to obtain a separate ID. Renaming retained that ID, and restoring the conflicting name without consent was rejected. The later missing-target creation check was rejected with no change to the model or history. It postdates independent QA. Clearing the target during edit remains unrun, and standard UI does not offer unknown type IDs. **2 PASS.** Two drawings of one concept counted as one application. Keep the criterion pending. |
+| A-ADV-021 | **1 PASS with the 0.7.1 edit check below.** A same-name profile with the same target required explicit confirmation to obtain a separate ID. Renaming retained that ID, and restoring the conflicting name without consent was rejected. The later missing-target creation check was rejected with no change to the model or history. The creation check is now included in the independent evidence review. Standard UI does not offer unknown type IDs. **2 PASS.** Two drawings of one concept counted as one application. |
 | A-ADV-022 | **1 PASS.** The inspector offered no matching profile for an incompatible Device. **2 PASS.** Both drawings reflected the shared concept application. Save, detach, one Undo and reopen retained the assignment. |
 | A-ADV-023 | **1 PASS.** Ordinary Delete refused and named the affected concept. Explicit detach-and-delete removed only the definition and its application, preserving base concepts and relationships. **2 PASS.** Cancel preserved state and history. One Undo restored the definition, application and an own String value. Before/after Undo saves matched at 8,541 bytes without the own value and 8,653 bytes with it. |
 
@@ -89,7 +89,26 @@ inspector layout and localized history labels. Installed main remains UNRUN.
 [Main manager and inspector](https://github.com/smart-tinker/arkita/blob/9f27fabd0dda5ee3c2b2a44a2850bc2bbade212b/schemka-model-ui/src/customization-ui.js)
 · [Core profile validation](https://github.com/smart-tinker/arkita/blob/9f27fabd0dda5ee3c2b2a44a2850bc2bbade212b/schemka-model-core/src/customization.js).
 
-The group now has three accepted records (A-EDITOR-089 and A-ADV-022/023) and
-five pending. The Windows PASS flags apply to the two scoped RC8 scenarios.
-A-ADV-021 keeps its existing Windows field with the partial RC8 evidence above.
+The group now has four accepted records (A-EDITOR-089 and A-ADV-021/022/023)
+and four pending. Windows PASS applies to the listed installed RC8 and 0.7.1
+scenarios.
 Issue #19 remains open.
+
+### A-ADV-021 edit guard on installed 0.7.1
+
+Installed source `4244773aa68b1358a538e600dafed78d97557361` came from
+[Windows package 48800697638](https://github.com/smart-tinker/arkita/actions/runs/48800697638). The installed ASAR SHA-256
+was `b1d911af7fd403a33be95b0bf3cc914ee5eeaa075db0a4b347be49c5c3a20122`.
+In a renamed RC8 synthetic copy, editing an unused specialization while
+clearing its only concrete target was rejected. Cancel preserved the ID, name,
+ApplicationComponent target, zero uses, clean state, zero history and active
+view. The file stayed at 8,923 bytes, SHA-256
+`b9ee2d0f0d6a06f93f1817f1d3a742b9344cdd6e374cdebf0e2cdc5b32ca9541`.
+Receipt SHA-256 `5e4d8ef6bc5a603fe5e3fe559573f8acb04620db3d76c8f5a1647fd5c27b1b95`.
+
+[Independent review](https://github.com/smart-tinker/arkita/issues/19#issuecomment-7628712113) covered both clauses across the installed RC8
+and 0.7.1 scenarios. The manager and concrete-target validator match those
+packages at main `162ebb9ad3161ddcb48c030490849d6714a68d76`. The overlap confirmation is the local authoring
+policy for a normalized matching name and overlapping targets. Arbitrary
+unknown type IDs are checked in core and cannot be entered through the standard
+manager UI. Installed main remains UNRUN.
