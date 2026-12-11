@@ -70,3 +70,50 @@ if ($null -eq $lockRoot -or [string]$lockRoot.name -cne [string]$manifest.name) 
 }
 
 Write-Output 'PowerShell Invoke-RestMethod parameters, response shape, URI, and body and npm lockfile root checks passed.'
+
+# Exercise the asset validator used by the workflow without calling GitHub.
+$workflow = Get-Content -LiteralPath (Join-Path $repositoryRoot '.github/workflows/windows-rc-package.yml') -Raw
+$validator = [regex]::Match($workflow, '(?ms)^ {10}function Get-VerifiedDraftAssets \{.*?^ {10}\}')
+if (-not $validator.Success) { throw 'Draft asset validator is missing from the workflow.' }
+. ([scriptblock]::Create($validator.Value))
+
+function Invoke-RestMethod {
+  param($Method, $Uri, $Headers)
+  Write-Output -NoEnumerate $script:response
+}
+
+$headers = @{}
+$assetUri = 'fixture'
+$setup = @{ Name = 'setup.exe'; Size = 10; Hash = 'setup-hash' }
+$portable = @{ Name = 'portable.exe'; Size = 20; Hash = 'portable-hash' }
+$setupAsset = [pscustomobject]@{ name = 'setup.exe'; size = 10; state = 'uploaded'; digest = 'sha256:setup-hash' }
+$portableAsset = [pscustomobject]@{ name = 'portable.exe'; size = 20; state = 'uploaded'; digest = 'sha256:portable-hash' }
+
+function Assert-DraftAssetCase {
+  param([object[]]$Assets, [switch]$RequireAll, [switch]$Reject)
+  $script:response = $Assets
+  $failed = $false
+  try { $actual = @(Get-VerifiedDraftAssets -RequireAll:$RequireAll) }
+  catch { $failed = $true }
+  if ($failed -ne [bool]$Reject -or (-not $failed -and $actual.Count -ne $Assets.Count)) {
+    throw 'Unexpected result for the draft asset fixture.'
+  }
+}
+$packages = @($setup)
+Assert-DraftAssetCase -Assets @()
+Assert-DraftAssetCase -Assets @($setupAsset) -RequireAll
+Assert-DraftAssetCase -Assets @($portableAsset) -Reject
+$packages = @($setup, $portable)
+Assert-DraftAssetCase -Assets @($setupAsset)
+Assert-DraftAssetCase -Assets @($portableAsset)
+Assert-DraftAssetCase -Assets @($setupAsset) -RequireAll -Reject
+Assert-DraftAssetCase -Assets @($setupAsset, $portableAsset) -RequireAll
+Assert-DraftAssetCase -Assets @($setupAsset, $setupAsset) -Reject
+foreach ($bad in @(
+  [pscustomobject]@{ name = 'Portable.exe'; size = 20; state = 'uploaded'; digest = 'sha256:portable-hash' },
+  [pscustomobject]@{ name = 'portable.exe'; size = 21; state = 'uploaded'; digest = 'sha256:portable-hash' },
+  [pscustomobject]@{ name = 'portable.exe'; size = 20; state = 'starter'; digest = 'sha256:portable-hash' },
+  [pscustomobject]@{ name = 'portable.exe'; size = 20; state = 'uploaded'; digest = 'sha256:other' }
+)) {
+  Assert-DraftAssetCase -Assets @($setupAsset, $bad) -Reject
+}
