@@ -93,6 +93,7 @@ const inline = createInlineEditor({ document, read: () => model.store.snapshot, 
   execute: command => model.execute(command), render: () => render(), report: text => status(text), restore: bookmark => restoreFocus(bookmark) });
 let gesture = null;
 let pendingDelete = null;
+let catalogueInspectorTarget = null;
 let fit = false;
 let files;
 let git;
@@ -240,9 +241,8 @@ function panel(name) {
   if (name === 'canvas') { fitPendingCaptions(); minimap?.refresh(); }
   if (document.activeElement !== document.body && !document.activeElement.getClientRects().length) focusVisiblePanel();
 }
-function selectedObjects() {
+function selectedObjects(selected = model.selection) {
   const state = model.store.snapshot;
-  const selected = model.selection;
   if (!selected) return { state };
   const occurrence = selected.kind === 'occurrence' ? (model.view?.occurrences || []).find(item => item.id === selected.id) : null;
   const connection = selected.kind === 'connection' ? (model.view?.connections || []).find(item => item.id === selected.id) : null;
@@ -255,19 +255,34 @@ function closeInspector() {
   const dialog = $('inspector-panel');
   if (!dialog.open) return;
   inline.cancel(false);
+  catalogueInspectorTarget = null;
   dialog.close();
   if (document.activeElement === document.body || !document.activeElement?.getClientRects().length) focusVisiblePanel();
 }
-function openInspector(selection = model.selection) {
+function openInspector(selection = model.selection, inspectCatalogue = false) {
   if (workbenchBlocked()) return;
   if (catalogSelection?.count > 1 && catalogSelection.owners.some(ref => ref.kind === selection?.kind && ref.id === selection?.id)) { catalogSelection.openProperties(); return; }
   if (!selection) return;
-  catalogSelection?.reset();
+  if (!inspectCatalogue) catalogSelection?.reset();
   if (['project', 'view', 'folder'].includes(selection.kind)) { metadataUI.open(selection); return; }
+  if (inspectCatalogue) {
+    const { element, relationship } = selectedObjects(selection);
+    if (!element && !relationship) return;
+    catalogueInspectorTarget = selection;
+    renderInspector();
+    openDialog('inspector-panel');
+    return;
+  }
   select(selection, false);
   const { element, relationship } = selectedObjects();
   if (['visualNode', 'visualConnector'].includes(selection.kind)) visualsUI?.editSelected();
   else if (element || relationship) openDialog('inspector-panel');
+}
+function openCurrentProperties() {
+  const linked = preferenceState.behavior.linkedSelection;
+  const useCatalog = linked ? catalogSelection?.count > 1 : catalogSelection?.inScope;
+  const target = useCatalog && catalogSelection.primary;
+  openInspector(target || model.selection, !linked && Boolean(target));
 }
 function select(selection, announce = true, mode = 'replace') {
   whereUsed?.cancel();
@@ -431,9 +446,10 @@ function renderInspector() {
   const container = $('inspector-content');
   const advancedOpen = container.querySelector('.inspector-advanced')?.open ?? false;
   container.replaceChildren();
-  if ((preferenceState.behavior.linkedSelection || catalogSelection?.inScope) && catalogSelection?.renderInspector(container)) { $('inspector-button').disabled = false; restoreFocus(bookmark); return; }
-  const { state, occurrence, connection, element, relationship, concept } = selectedObjects();
-  const visual = ['visualNode', 'visualConnector'].includes(model.selection?.kind) && drawingFor(model.view, model.selection);
+  if (!catalogueInspectorTarget && (preferenceState.behavior.linkedSelection || catalogSelection?.inScope) && catalogSelection?.renderInspector(container)) { $('inspector-button').disabled = false; restoreFocus(bookmark); return; }
+  const target = catalogueInspectorTarget ?? model.selection;
+  const { state, occurrence, connection, element, relationship, concept } = selectedObjects(target);
+  const visual = ['visualNode', 'visualConnector'].includes(target?.kind) && drawingFor(model.view, target);
   const catalogPrimary = !preferenceState.behavior.linkedSelection && catalogSelection?.inScope && catalogSelection.primary;
   $('inspector-button').disabled = !element && !relationship && !visual && !catalogPrimary;
   if (visual) {
@@ -529,7 +545,7 @@ function renderInspector() {
     for (const issue of geometry.diagnostics || []) container.append(node('p', `Геометрия · ${issue.ruleId}: ${issue.ruleId === 'anchor-occluded' ? 'Якорь скрыт под узлом; его положение сохранено, ручка доступна для перемещения.' : issue.ruleId === 'degenerate-route' ? 'У маршрута нет ненулевого участка; точки сохранены.' : 'Конец маршрута перекрыт узлом; координаты сохранены.'}`, 'inspector-note'));
   }
   customizationUI?.appendInspector(container, state, concept || { kind: 'relationship', id: relationship.id });
-  layoutEditor?.appendInspector(container);
+  if (!catalogueInspectorTarget) layoutEditor?.appendInspector(container);
   const advanced = node('details', undefined, 'inspector-advanced');
   advanced.open = advancedOpen;
   advanced.append(node('summary', 'Дополнительно'));
@@ -1160,7 +1176,10 @@ function previewEndpoints(view, endpoints) {
   preview.replaceChildren(...children);
 }
 const menuActions = {
-  openProperties: openInspector,
+  openProperties(ref) {
+    const catalogue = ['element', 'junction', 'relationship', 'project', 'view', 'folder'].includes(ref.kind);
+    openInspector(ref, catalogue && !preferenceState.behavior.linkedSelection);
+  },
   moveConcept: ref => catalogFolders.chooseDestination(ref),
   cutConcept: ref => catalogFolders.cut(ref),
   duplicateConcept: ref => catalogFolders.duplicate(ref),
@@ -1311,7 +1330,7 @@ whereUsed = installWhereUsed({ document, preferences, model, openDialog, status,
     focusSelected();
   },
   restoreFocus(unchanged) {
-    if (unchanged) { openInspector(); $('inspector-content').querySelector('[data-inspector-action="where-used"]')?.focus(); }
+    if (unchanged) { openCurrentProperties(); $('inspector-content').querySelector('[data-inspector-action="where-used"]')?.focus(); }
     else focusSelected();
   } });
 viewport = installViewport({ document, window, readMargin: () => preferenceState.gestures.margin, readZoomAtPointer: () => preferenceState.behavior.zoomAtPointer, canvas: svg, viewId: () => model.viewId, revision: () => model.store.revision, blocked: workbenchBlocked, beforeChange: cancelEditingGestures, status });
@@ -1396,10 +1415,7 @@ preferencesUI = installPreferencesUI({ document, window, preferences, session: p
   capabilities: ['roundedLines','dirtyMarker','lazyTree','treePageSize','resizeChildren','pasteMode','viewLabelTemplate','viewNames','explainTypeChange','animateGraph','renameAfterCreate','magicOrder','proposeNestingCreate','proposeNestingReuse','proposeNestingMove','nestingParentTypes','nestingChildTypes','selectionEffect','linkedSelection','width','height','nodeStyle','lineStyle','legend','zoomAtPointer','motion','duration','deleteWarning','quickAdd','viewpointHints','specializations','statusBar','hints','uiFont','diagramFont','diagramFontSize','borderFromFill','colors','searchTrigger','naturalSort','captionWrap'] });
 if (teamProfile || teamProfileError) { const note = document.createElement('p'); note.className = 'inspector-note'; note.textContent = teamProfileError || `Командный профиль: ${teamProfile.name} · ${teamProfile.revision}. Личные сохранённые настройки имеют приоритет.`; $('preferences-dialog').append(note); }
 preferences.subscribe(settings => { preferenceState = settings; cancelGesture(); applyPreferencePresentation(document, window, settings); paintStatus(); document.body.dataset.preferenceQuickAdd = String(settings.behavior.quickAdd); document.body.dataset.preferenceViewpointHints = String(settings.behavior.viewpointHints); contourCache = null; render(); if (preferenceStorageError) status(preferenceStorageError, 'error'); });
-$('inspector-button').addEventListener('click', () => {
-  const useCatalog = preferenceState.behavior.linkedSelection ? catalogSelection?.count > 1 : catalogSelection?.inScope;
-  openInspector((useCatalog && catalogSelection.primary) || model.selection);
-});
+$('inspector-button').addEventListener('click', openCurrentProperties);
 $('inspector-close').addEventListener('click', closeInspector);
 $('inspector-panel').addEventListener('cancel', event => { event.preventDefault(); closeInspector(); });
 $('inspector-content').addEventListener('click', event => {
