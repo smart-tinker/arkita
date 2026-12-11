@@ -57,6 +57,7 @@ export function contextActions(context, model, actions) {
     add('rename', 'Переименовать', () => actions.rename('view', view.view.id, context));
     add('duplicate-view', 'Дублировать…', () => actions.duplicateView(view.view.id));
     catalogActions({ kind: 'view', id: view.view.id });
+    add('delete-view', 'Удалить представление из модели…', () => actions.remove('view', view.view.id));
   } else if (context.kind === 'folder') {
     const folder = state.folders.find(item => item.id === context.id);
     if (!folder) return [];
