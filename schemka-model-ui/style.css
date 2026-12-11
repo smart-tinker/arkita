@@ -542,13 +542,14 @@ h1 {
   cursor:grab;
   touch-action:none;
 }
-.node rect.node-box {
+/* Ellipse overrides share rectangle paint while keeping the same selector specificity. */
+.node :is(rect, ellipse:where(.custom-drawing-shape)).node-box {
   fill:var(--surface);
   stroke:var(--node-line);
   stroke-width:1.5;
   filter:drop-shadow(0 4px 6px var(--node-shadow));
 }
-.node.selected rect.node-box {
+.node.selected :is(rect, ellipse:where(.custom-drawing-shape)).node-box {
   stroke:var(--blue);
   stroke-width:2.5;
   fill:var(--node-selected);
@@ -556,7 +557,7 @@ h1 {
 .node:focus-visible {
   outline:none;
 }
-.node:focus-visible rect.node-box {
+.node:focus-visible :is(rect, ellipse:where(.custom-drawing-shape)).node-box {
   stroke:var(--blue);
   stroke-width:3;
   stroke-dasharray:5 3;
@@ -1579,9 +1580,9 @@ dialog,.document-bar,.statusbar,.editor-return {
   --notation-border:#47634e;
   --notation-selected:#075bdb;
 }
-.node.notation-common rect.node-box { fill:var(--notation-common); stroke:var(--notation-border); }
-.node.notation-technology rect.node-box { fill:var(--notation-technology); stroke:var(--notation-border); }
-.node.notation-application rect.node-box { fill:var(--notation-application); stroke:var(--notation-border); }
+.node.notation-common :is(rect, ellipse:where(.custom-drawing-shape)).node-box { fill:var(--notation-common); stroke:var(--notation-border); }
+.node.notation-technology :is(rect, ellipse:where(.custom-drawing-shape)).node-box { fill:var(--notation-technology); stroke:var(--notation-border); }
+.node.notation-application :is(rect, ellipse:where(.custom-drawing-shape)).node-box { fill:var(--notation-application); stroke:var(--notation-border); }
 .node.notation-application .node-band { stroke:var(--notation-border); stroke-width:1.25; pointer-events:none; }
 .node.notation-application.selected .node-band,
 .node.notation-application:focus-visible .node-band,
@@ -1589,9 +1590,9 @@ dialog,.document-bar,.statusbar,.editor-return {
 .node.notation-draft text { fill:var(--notation-ink); }
 .node.notation-draft .node-type { font-weight:650; letter-spacing:.035em; }
 .node.notation-draft .node-accent { display:none; }
-.node.notation-draft.selected rect.node-box,
-.node.notation-draft:focus-visible rect.node-box { stroke:var(--notation-selected); stroke-width:3; }
-.node.notation-draft.dragging rect.node-box { stroke:var(--notation-selected); stroke-width:3.5; }
+.node.notation-draft.selected :is(rect, ellipse:where(.custom-drawing-shape)).node-box,
+.node.notation-draft:focus-visible :is(rect, ellipse:where(.custom-drawing-shape)).node-box { stroke:var(--notation-selected); stroke-width:3; }
+.node.notation-draft.dragging :is(rect, ellipse:where(.custom-drawing-shape)).node-box { stroke:var(--notation-selected); stroke-width:3.5; }
 .notation-controls { flex:none; padding:7px 16px; border-top:1px solid var(--line); background:var(--surface); font-size:11px; }
 .stored-geometry-control { display:flex; align-items:center; gap:7px; margin:6px 0; font-size:11px; }
 .stored-geometry-control input { width:auto; flex:none; margin:0; }
@@ -1627,7 +1628,7 @@ dialog,.document-bar,.statusbar,.editor-return {
 #canvas.layout-dragging { cursor:move; }
 
 /* New v5-only silhouettes; existing rectangle styling and mappings are unchanged. */
-.node.notation-business rect.node-box { fill:var(--notation-business); stroke:var(--notation-border); }
+.node.notation-business :is(rect, ellipse:where(.custom-drawing-shape)).node-box { fill:var(--notation-business); stroke:var(--notation-border); }
 .node.notation-technology polygon.node-box { fill:var(--notation-technology); stroke:var(--notation-border); stroke-width:1.5; filter:drop-shadow(0 4px 6px var(--node-shadow)); }
 .node .node-detail,.node .node-tab,.node.notation-business .node-band { fill:none; stroke:var(--notation-border); stroke-width:1.25; pointer-events:none; }
 .node.notation-draft.selected polygon.node-box,.node.notation-draft:focus-visible polygon.node-box { stroke:var(--notation-selected); stroke-width:3; }
