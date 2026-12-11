@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1-rc.6 — candidate
+
+- Close the document after one successful Save and Close from the File dialog.
+- No model-format change; exact Windows GUI acceptance and release publication remain pending.
+
 ## 0.7.1-rc.5 — candidate
 
 - Route Electron image drops to the canvas or image picker. Keep project-file opening, validation and Undo behavior unchanged.
