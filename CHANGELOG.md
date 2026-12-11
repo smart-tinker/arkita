@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1-rc.9 — candidate
+
+- Preserve notation fill, border and selection or focus styling for elliptical drawings in the editor and SVG export.
+- No model-format change; exact Windows GUI acceptance and release publication remain pending.
+
 ## 0.7.1-rc.8 — candidate
 
 - Close a model with a detached palette without notifying a destroyed renderer.
