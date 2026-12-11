@@ -32,7 +32,9 @@ test('auto-open none/limited and cancelled bulk opening do not change models; co
 
 test('cancel after confirming bulk view opening preserves tabs, selection, and model', async t => {
   const h = setup(t);
+  h.tabs.reset({ openViews: 'none' });
   h.activateView(h.a);
+  assert.deepEqual(h.tabs.ids, [h.a]);
   h.model.select({ kind: 'occurrence', id: h.occurrenceId });
   assert.equal(h.model.selection?.id, h.occurrenceId);
   const ids = h.tabs.ids, viewId = h.model.viewId;
