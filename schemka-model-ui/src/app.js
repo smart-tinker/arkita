@@ -94,6 +94,7 @@ const inline = createInlineEditor({ document, read: () => model.store.snapshot, 
 let gesture = null;
 let pendingDelete = null;
 let catalogueInspectorTarget = null;
+let whereUsedReturnTarget = null;
 let fit = false;
 let files;
 let git;
@@ -285,6 +286,7 @@ function openCurrentProperties() {
   openInspector(target || model.selection, !linked && Boolean(target));
 }
 function select(selection, announce = true, mode = 'replace') {
+  whereUsedReturnTarget = null;
   whereUsed?.cancel();
   closeInspector();
   objectProperties?.cancel();
@@ -448,6 +450,7 @@ function renderInspector() {
   container.replaceChildren();
   if (!catalogueInspectorTarget && (preferenceState.behavior.linkedSelection || catalogSelection?.inScope) && catalogSelection?.renderInspector(container)) { $('inspector-button').disabled = false; restoreFocus(bookmark); return; }
   const target = catalogueInspectorTarget ?? model.selection;
+  const whereUsedReturn = { selection: target, inspectCatalogue: Boolean(catalogueInspectorTarget) };
   const { state, occurrence, connection, element, relationship, concept } = selectedObjects(target);
   const visual = ['visualNode', 'visualConnector'].includes(target?.kind) && drawingFor(model.view, target);
   const catalogPrimary = !preferenceState.behavior.linkedSelection && catalogSelection?.inScope && catalogSelection.primary;
@@ -482,7 +485,10 @@ function renderInspector() {
     node('h3', 'Имя'), title);
   const identity = node('details', undefined, 'object-identity'); identity.append(node('summary', 'Идентификатор'), node('p', object.id, 'object-id'), node('p', 'Идентификатор закреплён за объектом: на него ссылаются отношения и рисунки. При смене типа он сохраняется.', 'inspector-note object-identity-explanation')); container.append(identity);
   objectProperties?.appendInspector(container, { concept: concept || { kind: 'relationship', id: relationship.id }, occurrence });
-  const usages = button('Где используется…', () => whereUsed.open(concept || { kind: 'relationship', id: relationship.id }));
+  const usages = button('Где используется…', () => {
+    whereUsedReturnTarget = whereUsedReturn;
+    if (!whereUsed.open(concept || { kind: 'relationship', id: relationship.id })) whereUsedReturnTarget = null;
+  });
   usages.dataset.inspectorAction = 'where-used'; container.append(usages);
   const analysis = button('Исследовать связи', () => { closeInspector(); modelAnalysis.open(concept || { kind: 'relationship', id: relationship.id }); });
   analysis.dataset.inspectorAction = 'analysis'; container.append(analysis);
@@ -1330,8 +1336,12 @@ whereUsed = installWhereUsed({ document, preferences, model, openDialog, status,
     focusSelected();
   },
   restoreFocus(unchanged) {
-    if (unchanged) { openCurrentProperties(); $('inspector-content').querySelector('[data-inspector-action="where-used"]')?.focus(); }
-    else focusSelected();
+    const target = whereUsedReturnTarget;
+    whereUsedReturnTarget = null;
+    if (unchanged) {
+      if (target) openInspector(target.selection, target.inspectCatalogue); else openCurrentProperties();
+      $('inspector-content').querySelector('[data-inspector-action="where-used"]')?.focus();
+    } else focusSelected();
   } });
 viewport = installViewport({ document, window, readMargin: () => preferenceState.gestures.margin, readZoomAtPointer: () => preferenceState.behavior.zoomAtPointer, canvas: svg, viewId: () => model.viewId, revision: () => model.store.revision, blocked: workbenchBlocked, beforeChange: cancelEditingGestures, status });
 viewTabs = installViewTabs({ document, window, model, activateView, render, blocked: workbenchBlocked, status });
