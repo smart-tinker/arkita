@@ -26,7 +26,7 @@ maximum native-inventory Extended CI case remains `UNVERIFIED` after its
 | A-ADV-038 | `package.json` declares file association; `electron/main.mjs` handles `open-file` and second-instance argv; registry/startup tests cover paths with spaces/Cyrillic and duplicate identity. | Code/tests present. Windows Shell association, second activation and uninstall behavior remain `UNRUN`. |
 | A-ADV-039 | `file-actions.js`, `electron/file-service.mjs`, and `electron/document-preferences.mjs`; file/session and preference tests cover acknowledged save, conflict, backup and recovery behavior. | Source/tests present. Installed Windows save/cancel/conflict acceptance remains `UNRUN`. |
 | A-ADV-040 | Save As uses the same native file service; `electron/test/export-native-guard.test.mjs`, `electron/test/files.test.mjs`, and file-action tests cover guarded destination writes, retained source and readback. | Source/tests present. Installed Windows Save As/readback remains `UNRUN`. |
-| A-ADV-041 | `electron/window-guards.mjs`, `electron/main.mjs`, and `file-actions.js`; `electron/test/boundaries.test.mjs` and `schemka-model-ui/test/file-actions.test.js` cover close guard, active writes, save, discard and cancel paths. | Code/tests present. Native close-dialog behavior and reopen after close remain `UNRUN`. |
+| A-ADV-041 | `electron/window-guards.mjs`, `electron/main.mjs`, and `file-actions.js`; `electron/test/boundaries.test.mjs` and `schemka-model-ui/test/file-actions.test.js` cover close guard, active writes, save, discard and cancel paths. | Code/tests present. Native behavior was UNRUN in this historical review. See the [RC6 acceptance update](#2026-12-11--a-adv-041-installed-rc6). |
 | A-ADV-042 | The document registry creates independent windows and rejects a second writer for the same identity; its tests cover equal-name/ID isolation and duplicate opens. | Separate model windows are implemented. Native cross-window switching and closing one dirty model while retaining another remain `UNRUN`. |
 | A-ADV-043 | `electron/print-service.mjs` creates a validated static print document; `electron/test/clipboard-print.test.mjs` covers native print/PDF options, tiling, cancellation and disposal. | Service and simulated Electron tests present. Actual Windows printer output, DPI and page clipping remain `UNRUN`. |
 | A-ADV-150 | `schemka-model-ui/src/view-tabs.js`; `schemka-model-ui/test/view-tabs.test.js` covers no-auto-open, bounded opening, cancel and deduplication. | Guarded opening exists. Responsiveness and cancellation on a representative large model in installed Electron remain `UNRUN`; the maximum stress timeout is not a user-facing failure diagnosis. |
@@ -34,7 +34,7 @@ maximum native-inventory Extended CI case remains `UNVERIFIED` after its
 | A-ADV-152 | `electron/document-preferences.mjs` and preload/main recent-file route; preference tests cover canonical distinct paths, configurable limit, disabled state and restart persistence. | Source/tests present. Native recent-menu reopening with Unicode paths remains `UNRUN`. |
 | A-EXT-017 | `view-tabs.js` and `view-tabs.test.js` provide bounded, cancellable opening and avoid duplicate tabs. | Functional guard exists; no measured threshold/large-view responsiveness evidence in installed Electron. This performance criterion remains `UNRUN`. |
 
-## Outcome
+## Historical outcome (2026-11-10)
 
 The source review found broad implementation and automated coverage already
 present; older “absent” notes describe the historical baseline, not current
@@ -51,3 +51,33 @@ aggregate could not start: `npm` is unavailable in this environment, and direct
 `jsdom`; dependencies were not installed. PR CI is the full-suite check for
 this candidate. No application code, package, release tag or binary changed in
 this review.
+
+## 2026-12-11 — A-ADV-041 installed RC6
+
+Both numbered clauses passed in the installed Windows app for #176. The package
+was built from `76a567c808fe834e9a3c276cbca1e7ff73ece011` by
+[Windows package run 48728352461](https://github.com/smart-tinker/arkita/actions/runs/48728352461). The
+[installed QA receipt](https://github.com/smart-tinker/arkita/issues/176#issuecomment-7612488614)
+records the installer SHA-256 on GitHub and userVM, and the results with an
+isolated profile and synthetic models.
+
+1. **Save, Discard and Cancel — PASS.** Stay (Cancel) retained the draft and
+   both file hashes. Save and Close wrote the new Service and closed only its
+   window. Reopen through Windows Open found the saved Service. Discard after
+   a second edit closed the window while preserving both file hashes.
+2. **Failed save and fresh reopen — PASS.** An external-modification error
+   kept the window open with its draft and one history item. The external
+   bytes and neighboring model were preserved. Reopening the saved model in
+   the separate reopen step produced a clean document with zero history.
+
+[PR #179 CI](https://github.com/smart-tinker/arkita/actions/runs/48725615372)
+covered the native-dialog boundary regression on Ubuntu and Windows with
+checkout `a57c7c7c97b6cef306fa9305bbad8af5c16339e7`, whose tree matches RC6.
+Pending-operation and stale-document guard coverage is source-test evidence.
+
+**Source portability.** Main includes the close fix from [PR #177](https://github.com/smart-tinker/arkita/pull/177), backported to RC6 in [PR #179](https://github.com/smart-tinker/arkita/pull/179). Main `75121735af30eb19b89c22c26a65a96b7bf833c5` retains the
+RC6 file-action, leave-state, project-session, window-guard, document-registry
+and file-service blobs. The `electron/main.mjs` and `electron/preload.cjs`
+changes wire the detached catalog, including catalog cleanup on window close.
+Installed acceptance applies to RC6. Installed main and wider #11 scenarios
+remain UNRUN. Issue #11 stays open with its other 18 criteria pending.
