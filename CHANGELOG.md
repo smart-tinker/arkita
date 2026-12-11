@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1
+
+- Keep dialog, save, close and template commands reliable when windows or dialogs close.
+- Explain hidden or missing catalogue drawings and show blocking feedback when the status bar is hidden.
+- Fix SVG rendering, diagram attachment and export, image drag-and-drop, and detached palette shutdown.
+- Preserve formatting, unsaved preference edits and Undo while applying editor commands.
+- Update Electron and build dependencies, and verify Windows NSIS and portable packages through GitHub Actions.
+
+The patch release preserves the native model format. The candidate entries below retain the development history.
+
 ## 0.7.1-rc.8 — candidate
 
 - Close a model with a detached palette without notifying a destroyed renderer.
