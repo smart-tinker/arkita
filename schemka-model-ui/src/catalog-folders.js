@@ -225,6 +225,7 @@ export function installCatalogFolders({ document, window, model, canvas, render,
     }, (changes, _state, revision) => model.execute({ type: 'changeConceptTypes', changes }, revision));
   }
   function selectedConcept(view = model.view) {
+    if (preferences?.get('behavior').linkedSelection === false) return null;
     const ref = model.selection;
     if (ref?.kind === 'occurrence') return view?.occurrences.find(item => item.id === ref.id)?.concept;
     if (ref?.kind === 'connection') return { kind: 'relationship', id: view?.connections.find(item => item.id === ref.id)?.relationshipId };
