@@ -71,7 +71,15 @@ test('delete a saved view from the catalogue previews external references and re
   const tree = id => h.document.querySelector('.catalog [data-view-scope="tree"][data-view-id="' + id + '"]');
   const tab = id => h.$('view-tabs').querySelector('[data-view-id="' + id + '"]');
   openTree(h);
-  tree(source).click(); tree(copy).click();
+  tree(source).click();
+  const showCopyFolder = () => {
+    const details = h.document.querySelector('[data-folder-section="views"][data-folder-id="' + folder + '"]');
+    assert.ok(details, 'the saved views folder is available in the catalogue');
+    if (!details.open) details.querySelector('summary button').click();
+    assert.ok(tree(copy), 'the view is available in the expanded folder');
+  };
+  showCopyFolder();
+  tree(copy).click();
   tab(copy).querySelector('[data-close-tab]').click();
   assert.equal(tab(copy), null);
   assert.ok(tree(copy), 'closing the tab keeps the view in the model');
@@ -79,6 +87,7 @@ test('delete a saved view from the catalogue previews external references and re
   tree(source).click();
   const preview = () => {
     openTree(h);
+    showCopyFolder();
     context(h, tree(copy)).querySelector('[data-context-action="delete-view"]').click();
     assert.equal(h.$('delete-dialog').open, true);
     assert.equal(h.$('view-title').textContent, 'Source');
