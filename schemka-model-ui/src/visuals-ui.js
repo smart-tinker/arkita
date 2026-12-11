@@ -11,6 +11,8 @@ const names = { note: 'Заметка', group: 'Группа', legend: 'Леге
 const lineKind = kind => ['connection', 'visualConnector'].includes(kind);
 const gridPoint = point => point && ({ x: Math.round(point.x * 10) / 10 || 0, y: Math.round(point.y * 10) / 10 || 0 });
 const refKey = ref => `${ref.kind}:${ref.id}`;
+const imageTypes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
+const imageMediaType = file => imageTypes[file.name?.split('.').at(-1).toLowerCase()] ?? file.type;
 function brushStyle(sourceKind, target, currentStyle, copiedStyle) {
   const style = { ...copiedStyle }, keep = [];
   if (target.kind === 'connection' || target.kind === 'visualConnector') keep.push('strokeDash', 'sourceEnding', 'targetEnding');
@@ -236,7 +238,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     const token = ++generation;
     try {
       if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > Math.floor(LIMITS.fileBytes * 3 / 4) - 1024) throw new Error('Файл слишком большой. Выберите изображение меньше 191 КБ.');
-      const type = ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' })[file.name?.split('.').at(-1).toLowerCase()] ?? file.type;
+      const type = imageMediaType(file);
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (token !== generation || !usable(request) || bytes.length !== file.size) return;
       let binary = ''; for (let at = 0; at < bytes.length; at += 8192) binary += String.fromCharCode(...bytes.slice(at, at + 8192));
@@ -365,8 +367,25 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     if (!item || ref.kind !== 'visualNode' || item.kind !== 'viewReference') return;
     event.preventDefault(); event.stopImmediatePropagation(); activateView(item.targetViewId);
   }, true);
+  function dropCanvasImage(event, file) {
+    const point = gridPoint(canvasDropPoint(canvas, event.clientX, event.clientY, window));
+    if (point && nodeEditor('image', null, point)) void readUpload(file, pending);
+  }
+  function routeImageDrop(event, file) {
+    if (controls.upload && event.target === controls.upload && dialog.open) {
+      void readUpload(file, pending);
+      return true;
+    }
+    if (!canvas.contains(event.target) || !Object.values(imageTypes).includes(imageMediaType(file))) return false;
+    if (blocked()) status('Завершите текущую операцию перед добавлением изображения.', 'blocking');
+    else dropCanvasImage(event, file);
+    return true;
+  }
   canvas.addEventListener('dragover', event => { if (event.dataTransfer?.types?.includes('Files') && !blocked()) event.preventDefault(); });
-  canvas.addEventListener('drop', event => { const file = event.dataTransfer?.files?.[0]; if (!file || blocked()) return; event.preventDefault(); event.stopImmediatePropagation(); const point = gridPoint(canvasDropPoint(canvas, event.clientX, event.clientY, window)); if (point && nodeEditor('image', null, point)) readUpload(file, pending); }, true);
+  canvas.addEventListener('drop', event => {
+    const file = event.dataTransfer?.files?.[0]; if (!file || blocked()) return;
+    event.preventDefault(); event.stopImmediatePropagation(); dropCanvasImage(event, file);
+  }, true);
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && (armed || gesture)) { event.preventDefault(); event.stopImmediatePropagation(); clearGesture(); } }, true);
   form.addEventListener('submit', event => { event.preventDefault(); submit(); }); form.addEventListener('input', () => { generation++; error.textContent = ''; });
   dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); }); dialog.addEventListener('close', () => { if (!dialog.open) { pending = null; generation++; if (!document.querySelector('dialog[open]')) trigger?.focus?.(); } });
@@ -378,5 +397,5 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     apply.textContent = pending?.mode === 'delete' ? 'Удалить' : 'Применить';
   }
   window.addEventListener('pagehide', cancel); refresh();
-  return { create(kind,point = null) { return Object.hasOwn(names,kind) && nodeEditor(kind,null,point); }, refresh, cancel, editSelected, removeSelected, styleSelected, hierarchySelected, toggleLock, assets, get active() { return Boolean(pending || gesture); }, get enabled() { return armed; }, get generation() { return generation; } };
+  return { create(kind,point = null) { return Object.hasOwn(names,kind) && nodeEditor(kind,null,point); }, routeImageDrop, refresh, cancel, editSelected, removeSelected, styleSelected, hierarchySelected, toggleLock, assets, get active() { return Boolean(pending || gesture); }, get enabled() { return armed; }, get generation() { return generation; } };
 }
