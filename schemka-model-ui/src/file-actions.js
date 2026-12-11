@@ -6,7 +6,7 @@ import { createDownloader } from './browser-files.js';
 import { assertSvgExport } from './svg-export.js';
 
 /** DOM adapter. Model replacement is committed only by project-session. */
-export function installFileActions({ document, window, model, session, inline, cancelGesture, render, status, openDialog, afterLoad, svgSnapshot = null, readDirtyMarker = () => 'circle', canSave = () => true, blocked = () => false, readInteractionGeneration = () => 0 }) {
+export function installFileActions({ document, window, model, session, inline, cancelGesture, render, status, openDialog, afterLoad, svgSnapshot = null, readDirtyMarker = () => 'circle', canSave = () => true, blocked = () => false, routeImageDrop = () => false, readInteractionGeneration = () => 0 }) {
   const $ = id => document.getElementById(id);
   const dialog = $('file-dialog');
   const desktop = window.schemkaDesktop;
@@ -379,9 +379,12 @@ export function installFileActions({ document, window, model, session, inline, c
     event.preventDefault(); event.stopPropagation();
     if (saving || initializing || pending?.busy || blocked()) { feedback('Завершите текущую операцию перед открытием файла.', 'blocking'); return; }
     const dropped = [...event.dataTransfer.files];
-    if (dropped.length !== 1 || !dropped[0].name.toLowerCase().endsWith('.arkita')) { feedback('Перетащите один файл .arkita. Открытая модель не изменена.', 'blocking'); return; }
+    const file = dropped.length === 1 ? dropped[0] : null;
+    const projectFile = file?.name.toLowerCase().endsWith('.arkita');
+    if (file && !projectFile && routeImageDrop(event, file)) return;
+    if (!projectFile) { feedback('Перетащите один файл .arkita. Открытая модель не изменена.', 'blocking'); return; }
     try {
-      const result = await desktop.openDroppedFile(dropped[0]);
+      const result = await desktop.openDroppedFile(file);
       if (!['opened-window', 'focused', 'cancelled'].includes(result.status)) throw Error(result.message || 'Файл не открыт.');
       feedback(result.status === 'cancelled' ? 'Открытие отменено.' : result.status === 'focused' ? 'Модель уже открыта: её окно активировано.' : 'Модель открыта в отдельном окне.');
     } catch (error) { feedback(`Файл не открыт: ${error.message}. Текущая модель не изменена.`, 'error'); }
