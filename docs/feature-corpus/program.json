@@ -5153,19 +5153,28 @@
       "title": "Закрытие модели с обработкой несохранённых данных",
       "family": "documents",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "electron/window-guards.mjs",
         "electron/main.mjs",
         "schemka-model-ui/src/file-actions.js",
         "electron/test/boundaries.test.mjs",
-        "schemka-model-ui/test/file-actions.test.js"
+        "schemka-model-ui/test/file-actions.test.js",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/issues/176#issuecomment-7612488614",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461",
+        "https://github.com/smart-tinker/arkita/pull/177",
+        "https://github.com/smart-tinker/arkita/pull/179",
+        "https://github.com/smart-tinker/arkita/actions/runs/48725615372"
       ],
-      "remaining": "Native close prompt, save/discard/cancel and reopen behavior remain unverified.",
+      "remaining": "Both numbered clauses are accepted for the #176 installed RC6 scenario. Installed verification of this main SHA and wider issue #11 scenarios remains UNRUN. Issue #11 stays open.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Save, Discard и Cancel имеют разные проверяемые результаты.",
+        "Ошибка сохранения не завершает закрытие; повторное открытие не использует старый controller."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Installed Windows PASS on RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011 using an isolated userVM profile and synthetic models. [Exact QA receipt](https://github.com/smart-tinker/arkita/issues/176#issuecomment-7612488614) and [Windows package run 48728352461](https://github.com/smart-tinker/arkita/actions/runs/48728352461). Stay (Cancel) kept the edit and both files; Save and Close persisted the edit and closed only its window; reopen through Windows Open showed the saved edit, clean state and zero history; Discard closed without writing; an external-modification save error kept the draft, history and window open and preserved the external file. Source portability to main 75121735af30eb19b89c22c26a65a96b7bf833c5: the renderer file-action, leave-state and project-session files and the Electron window guard, document registry and file service are byte-identical to RC6. The main-process and preload diffs are limited to detached catalog wiring, including catalog cleanup on window close. This is a source comparison. Historical source/test review: f648a7570ea29fea4ea5a4166e0c741d68191886.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
