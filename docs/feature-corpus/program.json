@@ -5025,18 +5025,26 @@
       "title": "Открытие файла перетаскиванием",
       "family": "documents",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "schemka-model-ui/src/file-actions.js",
         "schemka-model-ui/test/file-actions.test.js",
         "electron/preload.cjs",
-        "electron/main.mjs"
+        "electron/main.mjs",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461",
+        "https://github.com/smart-tinker/arkita/issues/172",
+        "https://github.com/smart-tinker/arkita/pull/173",
+        "https://github.com/smart-tinker/arkita/actions/runs/48703980185"
       ],
-      "remaining": "Renderer-harness regression tests pass locally; actual packaged Windows drag/drop, cancellation and invalid-file behavior remain unverified.",
+      "remaining": "Cancel replacement is N/A for the separate-window route. Installed verification on main remains UNRUN.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Срабатывает тот же валидируемый путь открытия, что у меню.",
+        "Отмена обработки несохранённой работы и неподдерживаемый файл оставляют сессию неизменной."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent PASS on both clauses within the recorded scope. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Arkita rejected the unsupported .txt drop from Explorer without disturbing the dirty model. After confirming the selected file, a valid .arkita drop opened a separate clean window and retained the original draft, dirty marker, history and both file hashes. Cancel replacement is N/A for the separate-window route. Installed verification on main remains UNRUN. Retained QA receipt SHA-256 f5bfbf9aef0f5740fca948b9aa17bdd62a0ce4cac32943ec53eb0013544487dd. Source review at main 14df7977a4fd435e31a7c9e6df92d6dcf6bfb95a. Main shares the RC6 file-actions and document registry blobs. Menu Open and project drop both use the validated document registry. Main PR #173 and CI 48703980185 cover blocked project transitions under #172.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5061,19 +5069,24 @@
       "title": "Открытие .arkita из Windows",
       "family": "documents",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "package.json",
         "electron/main.mjs",
         "electron/document-registry.mjs",
         "electron/test/document-registry.test.mjs",
-        "electron/test/startup.test.mjs"
+        "electron/test/startup.test.mjs",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
       ],
-      "remaining": "Installed Windows Shell association, second activation and uninstall behavior remain unverified.",
+      "remaining": "Explorer association invocation remains UNRUN. The native exercise used direct launches with an isolated profile. Installed verification on main remains UNRUN.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Пути с пробелами, кириллицей и необычными символами открываются как один файл.",
+        "Вторая активация уважает текущие несохранённые изменения и не теряется."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent PASS on both clauses within the recorded scope. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Registry readback showed a quoted executable and quoted %1 for .arkita. Direct Windows launches of the installed executable with spaces, Cyrillic, ampersands and brackets opened the intended files. A second launch opened its own window through the existing process, and a case alias focused the first window with its draft and history intact. Explorer association invocation remains UNRUN. The native exercise used direct launches with an isolated profile. Installed verification on main remains UNRUN. Retained QA receipt SHA-256 5eb02f25a29079affd41816f0d6824efa77a68d9c8bd9d34aebd6ebefb4c9752. Source review at main 14df7977a4fd435e31a7c9e6df92d6dcf6bfb95a. Main retains the .arkita association declaration, startup argument and second-instance routes and the same document registry. Main Electron host differences add detached-catalog wiring.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -8741,16 +8754,21 @@
       "title": "Открытие view при загрузке модели",
       "family": "documents",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "schemka-model-ui/src/view-tabs.js",
-        "schemka-model-ui/test/view-tabs.test.js"
+        "schemka-model-ui/test/view-tabs.test.js",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
       ],
-      "remaining": "Representative large-model responsiveness and cancellation in installed Electron remain unverified.",
+      "remaining": "Responsiveness was observed in this scenario. The separate A-EXT-017 performance threshold was not measured. Installed verification on main remains UNRUN.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Большая модель не открывает неограниченное число вкладок и остаётся отзывчивой.",
+        "Отказ от автооткрытия не скрывает наличие view; лимит не обязан повторять исторические100 Archi."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent PASS on both clauses within the recorded scope. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. A synthetic fixture with 120 views opened one tab by default, three with First N and zero with None. Settings took effect after restart, all 120 views stayed in the tree, and a view opened manually from None with a responsive canvas and unchanged model bytes. Responsiveness was observed in this scenario. The separate A-EXT-017 performance threshold was not measured. Installed verification on main remains UNRUN. Retained QA receipt SHA-256 95e7fa42d9f1a572fb7956d7d0cbdd40767b08c513bbd2d4a31a782ab9258f93. Source review at main 14df7977a4fd435e31a7c9e6df92d6dcf6bfb95a. Main has the same startup tab policy implementation and tests in view-tabs.js and view-tabs.test.js.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -8770,17 +8788,22 @@
       "title": "Резервная копия при сохранении",
       "family": "documents",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "electron/document-preferences.mjs",
         "electron/test/document-preferences.test.mjs",
-        "electron/file-service.mjs"
+        "electron/file-service.mjs",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
       ],
-      "remaining": "Installed Windows backup and recovery acceptance remains unverified.",
+      "remaining": "Installed verification on main remains UNRUN.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Backup действительно содержит предыдущий читаемый документ; ошибка копирования имеет явный результат.",
+        "Ротация и восстановление определены; backup не обходится при внешнем конфликте записи."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent PASS on both clauses within the recorded scope. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Three saves produced readable predecessor snapshots with exact bytes, and a limit of two rotated the oldest copy. Recovery wrote a separate byte-identical file and reopened it cleanly. A forced backup-directory collision reported a write error while retaining the dirty draft and original file. An external write conflict preserved both recoverable copies and external bytes. Installed verification on main remains UNRUN. Retained QA receipt SHA-256 96da257a9c2e11c088428c774c31cca801c6e5840f268228380c84884ac2a45c. Source review at main 14df7977a4fd435e31a7c9e6df92d6dcf6bfb95a. Main shares the RC6 file-service and document-preferences test blobs. The document-preferences delta adds catalog window bounds and leaves backup, rotation and recovery logic intact.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -8802,18 +8825,23 @@
       "title": "Недавние файлы и размер списка",
       "family": "documents",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "electron/document-preferences.mjs",
         "electron/main.mjs",
         "electron/preload.cjs",
-        "electron/test/document-preferences.test.mjs"
+        "electron/test/document-preferences.test.mjs",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
       ],
-      "remaining": "Native MRU menu reopening with Unicode paths remains unverified.",
+      "remaining": "Installed verification on main remains UNRUN.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Дубликаты путей нормализуются; недоступный файл не заменяет текущую модель.",
+        "Лимит списка настраивается локально и не зависит от содержимого проекта."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent PASS on both clauses within the recorded scope. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Two same-named files appeared as distinct full paths. A case variant focused the existing window without duplicating its recent entry. An unavailable recent file returned ENOENT and preserved the dirty model. Restoring the file let the same entry open the correct document. The locally persisted limit changed from ten to two, pruned the list and left both models byte-identical. Installed verification on main remains UNRUN. Retained QA receipt SHA-256 811be8bf473b8737efc9e9f7acfab3a08420eb7d57af6093d12c04556071f11b. Source review at main 14df7977a4fd435e31a7c9e6df92d6dcf6bfb95a. Main shares the RC6 document registry and document-preferences tests. Electron main/preload and preference differences add detached-catalog wiring and window bounds while retaining recent-file behavior.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
