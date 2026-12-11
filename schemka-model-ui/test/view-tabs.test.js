@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createProject, createStore } from '../../schemka-model-core/src/index.js';
+import { serializeProjectFile } from '../../schemka-model-io/src/project-file.js';
 import { createController, orderedViews } from '../src/controller.js';
 import { installViewTabs } from '../src/view-tabs.js';
 function setup(t) {
@@ -27,4 +28,49 @@ test('auto-open none/limited and cancelled bulk opening do not change models; co
   h.tabs.reset({ openViews: 'limited', autoViewLimit: 2 }); h.tabs.render(); assert.equal(h.tabs.ids.length, 2); assert.equal(h.model.store.snapshot.views.length, 3);
   h.tabs.openMany([h.a, h.b, h.c]); const dialog = h.document.getElementById('open-views-dialog'); dialog.querySelector('[data-cancel]').click(); assert.equal(h.tabs.ids.length, 2);
   h.tabs.openMany([h.a, h.b, h.c, h.a]); dialog.querySelector('[data-confirm]').click(); await new Promise(resolve => h.window.setTimeout(resolve, 30)); assert.equal(h.tabs.ids.length, 3); assert.deepEqual(h.model.store.exportFiles(), before); assert.equal(h.document.querySelectorAll('[role=tab]').length, 3);
+});
+
+test('cancel after confirming bulk view opening preserves tabs, selection, and model', async t => {
+  const h = setup(t);
+  h.activateView(h.a);
+  h.model.select({ kind: 'occurrence', id: h.occurrenceId });
+  assert.equal(h.model.selection?.id, h.occurrenceId);
+  const ids = h.tabs.ids, viewId = h.model.viewId;
+  const selection = structuredClone(h.model.selection), selections = structuredClone(h.model.selections);
+  const before = serializeProjectFile(h.model.store.snapshot), history = structuredClone(h.model.store.history);
+
+  let releaseYield;
+  t.mock.method(h.window, 'setTimeout', (callback, delay) => {
+    assert.equal(delay, 0);
+    assert.equal(releaseYield, undefined);
+    releaseYield = callback;
+    return 1;
+  });
+
+  h.document.getElementById('open-all-views').click();
+  const dialog = h.document.getElementById('open-views-dialog');
+  const confirm = dialog.querySelector('[data-confirm]'), progress = dialog.querySelector('progress');
+  assert.equal(dialog.open, true);
+  assert.equal(confirm.disabled, false);
+  confirm.click();
+  assert.equal(typeof releaseYield, 'function');
+  assert.equal(dialog.open, true);
+  assert.equal(confirm.disabled, true);
+  assert.equal(progress.hidden, false);
+  assert.equal(progress.value, 2);
+  assert.deepEqual(h.tabs.ids, ids);
+
+  dialog.querySelector('[data-cancel]').click();
+  assert.equal(dialog.open, false);
+  releaseYield();
+  // The handler's continuation is queued before this one.
+  await Promise.resolve();
+
+  assert.deepEqual(h.tabs.ids, ids);
+  assert.deepEqual([...h.document.querySelectorAll('[role=tab]')].map(tab => tab.dataset.viewId), ids);
+  assert.equal(h.model.viewId, viewId);
+  assert.deepEqual(h.model.selection, selection);
+  assert.deepEqual(h.model.selections, selections);
+  assert.deepEqual(serializeProjectFile(h.model.store.snapshot), before);
+  assert.deepEqual(h.model.store.history, history);
 });
