@@ -5252,9 +5252,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Historical evidence is limited to the canonical Arkita CSV tables and field contract; it does not establish compatibility with arbitrary source CSV or ArchiMate 3.2↔4. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5284,9 +5285,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The directory chooser used in QA was substituted. The native directory picker and installed packaged write path remain UNRUN; this record does not claim installed Windows/native acceptance.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5316,9 +5318,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Legacy encodings remain an explicit, separately controlled option. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5348,9 +5353,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Canonical mode preserves CRLF and blank lines; flattening occurs only in the explicit flat export, and the source model remains unchanged. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5380,9 +5386,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Gnumeric 1.12.57 normalized the embedded CRLF to LF while keeping the line break in the same text cell. Excel/LibreOffice and installed Arkita Windows/native acceptance remain UNRUN; Arkita reverse import of spreadsheet-text remains intentionally rejected.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5412,9 +5419,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/164",
+        "https://github.com/smart-tinker/arkita/commit/d17f1618f3c4a28d0321453384c90cec908bf6cc"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "One elements CSV in JSDOM: invalid late row blocks proposal; blank ID in csv-new generates an ID in a separate unsaved model and leaves current bytes, history, revision and dirty state unchanged. Multi-file, relationship-reference and native scenarios remain unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5444,9 +5454,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Omitted records are retained; late validation failures reject without mutation; the preview, one-action apply/Undo, and repeated-import no-op are verified. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5476,9 +5487,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/93",
+        "https://github.com/smart-tinker/arkita/commit/80f74b20ba3b1e4113c1c4d64d83cb5e6380ebf5"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Explicit drawing bindings and batch validation of the final endpoint pair are covered by source and tests. Dedicated Chromium after the final sync and installed native acceptance remain unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5508,9 +5522,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5540,9 +5557,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/91",
+        "https://github.com/smart-tinker/arkita/commit/695384d2905a917f62abef6fdad442c6f17fdc01"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Test-only coverage for supported notation fields in canonical CSV round-trip and scoped legacy Archi behavior. No broader ArchiMate compatibility or installed Windows result is established.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5589,9 +5609,14 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "https://github.com/smart-tinker/arkita/pull/163",
+        "https://github.com/smart-tinker/arkita/commit/584553af13aad0a437512f57487598e44f65408c"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Test-only coverage of IMPORT_COLLISION across view paths with bytes, history and revision unchanged. The first reported collision is a connection ID; installed native acceptance remains unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5623,9 +5648,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/95",
+        "https://github.com/smart-tinker/arkita/commit/87aa8d5014ca747ccefaffe0e6d8b8acc6fcd01a"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Preview distinguishes retained target records from skipped incoming records. Source tests and hosted Ubuntu renderer smoke cover the scope, with installed native acceptance unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5657,9 +5685,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The saved result report retains source/target IDs after apply and matches the applied changes. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5691,9 +5720,13 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "https://github.com/smart-tinker/arkita/issues/165"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "V4 replace/Undo evidence covers repeated property rows. The corpus criterion conflicts with the V4 contract; issue #165 awaits the owner decision. Installed Windows remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5725,9 +5758,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Support is bounded to the documented Archi native XML 5.0.0 route; no arbitrary Archi-version or full ArchiMate 3.2-to-4 equivalence is claimed. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5757,9 +5793,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The route is explicitly Exchange 3.1 Preliminary and does not claim ArchiMate 3.2/4 equivalence. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5789,9 +5828,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Native installed-app/XML file-dialog acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5821,9 +5863,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Native installed-app file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5853,9 +5898,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/90",
+        "https://github.com/smart-tinker/arkita/commit/e9b30b914238353d262daef8bc8077c18913907f"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Exchange import reports a missing requested language and the selected fallback. Source tests cover the fallback; installed native acceptance remains unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5885,9 +5933,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The current route is limited to its allow-listed Dublin Core fields. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5917,9 +5968,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Exchange import validates before creating a separate unsaved model; invalid references are rejected before opening, losses are shown, and source bytes remain unchanged. Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5949,9 +6001,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Historical evidence is limited to the supported pinned Exchange 3.1 subset. It does not establish generic Exchange-dialect or ArchiMate 3.2↔4 equivalence. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -9686,9 +9739,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Historical evidence is limited to the supported pinned Exchange 3.1 subset. Unsupported profiles, assets, and router-specific data are explicit losses; this is not full ArchiMate 3.2↔4 equivalence. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -9718,9 +9772,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "CSV evidence is limited to the documented package/comment contract. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -10144,9 +10201,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Six workbook sheets, row/ID/end/property/profile content, and formula-free inline strings are verified; EEXIST preserves the existing destination bytes. XLSX import is out of scope. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",

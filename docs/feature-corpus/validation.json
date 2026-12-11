@@ -38,7 +38,7 @@
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "29a7236f8532c7dd99a39e9eb03608e9c5429a77e01842022f6d8f4c0690cc46",
+    "docs/feature-corpus/program.json": "1c7b88257144815b7b2cb8c3c09bdcd69aaf7b92797c36e63404969c708f684b",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
     "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "43bf23fac29587e18219b723e340c4e830489b2fa928efd9f7221a3199147e10"
   },
@@ -150,6 +150,14 @@
       "historical_extended_ci_sha": "fe1245a3d61612b15b78270e9f49fe9dc6467988",
       "historical_extended_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/45178717375",
       "static_readback_sha": "0eb989fe37bbe7c25fd38c11059c8409b02b7b5e"
+    },
+    "issue20_evidence_refresh": {
+      "issue": 20,
+      "source_sha": "f00e7325f67183246dd2567b0c3723ef3f069131",
+      "historical_draft_head": "f422dd3f26185fbeb3ad1cbeba67c189075cba9e",
+      "report": "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+      "criteria_pending": 25,
+      "installed_windows_native": "UNRUN"
     }
   },
   "issue14_criterion_review_update": {
