@@ -12,7 +12,7 @@ npm exec playwright install chromium
 npm run test:browser:smoke
 ```
 
-Playwright is pinned to `1.65.0` by `package.json` and `package-lock.json`; its matching Chromium revision is installed separately. On a clean Ubuntu host, use `npm exec playwright install --with-deps chromium` to install the browser and its system libraries. The PDF readback also needs `pdftotext` from `poppler-utils`; GitHub Actions installs it only in the Ubuntu smoke job with `--no-install-recommends`.
+Playwright is pinned to `1.65.1` by `package.json` and `package-lock.json`; its matching Chromium revision is installed separately. On a clean Ubuntu host, use `npm exec playwright install --with-deps chromium` to install the browser and its system libraries. The PDF readback also needs `pdftotext` from `poppler-utils`; GitHub Actions installs it only in the Ubuntu smoke job with `--no-install-recommends`.
 
 The smoke launches the source renderer on a loopback port and uses Playwright's Chromium. It starts from Arkita's synthetic two-view demo, confirms a concept is shared between the views, cancels and retries view creation, and checks that Cancel preserves dirty/history state and returns keyboard focus. It then adds an existing concept to a new view and checks stable view, concept, and relationship IDs across save, reopen, and save.
 
