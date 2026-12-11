@@ -135,6 +135,26 @@ test('linked selection can be disabled independently of drawing effects and keep
   assert.equal(pressed(tree('A')), 'true');
   assert.equal(pressed(tree('D')), 'false');
   assert.equal(pressed(shape('D')), 'true');
+
+  const properties = h.document.querySelector('[data-command="inspector-button"]');
+  h.$('project-name').click();
+  const draft = h.document.querySelector('.inline-editor input');
+  assert.ok(draft);
+  properties.click();
+  assert.equal(h.$('inspector-panel').open, false);
+  assert.equal(draft.isConnected, true, 'Properties must preserve an active edit');
+  draft.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  properties.click();
+  assert.equal(h.$('inspector-panel').open, true);
+  assert.equal(h.$('inspector-content').querySelector('.object-name').dataset.renameId, ids.A);
+  assert.deepEqual([pressed(tree('A')), pressed(shape('D'))], ['true', 'true'],
+    'viewing catalogue properties must preserve both independent selections');
+  assert.equal(h.$('view-title').textContent, 'Governed');
+  assert.equal(h.$('undo').disabled, true);
+  h.$('inspector-close').click();
+  assert.deepEqual([pressed(tree('A')), pressed(shape('D'))], ['true', 'true']);
+  assert.deepEqual(await h.download(), bytes);
+
   tree('D').dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, ctrlKey: true }));
   assert.equal(pressed(tree('A')), 'true');
   assert.equal(pressed(tree('D')), 'true');
