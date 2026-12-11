@@ -1159,6 +1159,7 @@ files = installFileActions({ document, window, model, readDirtyMarker: () => pre
   svgSnapshot: () => exportViewSvg({ canvas: svg, title: model.view.view.name,
     bounds: viewGeometryBounds(model.view.occurrences, model.view.connections, occurrenceContourFor(), notationUI.storedGeometry, displayedLabelBounds) }),
   blocked: () => Boolean(git?.transient),
+  routeImageDrop: (event, file) => visualsUI?.routeImageDrop(event, file),
   canSave: () => !workspace?.active && !hostPolicyUI?.transient && !automationUI?.transient && !git?.transient && !inline.active && !gesture && !internalDrag.active && !smartRelationship.enabled && !layoutEditor.active && !fragmentClipboard?.active && !exportReportUI?.active && !interchangeUI?.transient && !templatesUI?.transient && !editingTools?.active && !visualsUI?.enabled && !model.drag && !objectProperties?.active && !document.querySelector('dialog[open]:not(#file-dialog)'),
   readInteractionGeneration: readEditingGeneration,
   render, status, openDialog, afterLoad() { catalogSelection?.reset(); whereUsed?.cancel(); viewport?.clear(); objectProperties?.cancel(); clearPendingCaptions(); documentationEditor.cancel(); viewpointUI.cancel(); customizationUI.cancel(); multiplicityEditor.cancel(); model.afterLoad(); viewTabs?.reset(); modelAnalysis?.reset(); contextHints?.reset(); fragmentClipboard?.refresh(); notationUI.resetStoredGeometry(); layoutEditor.reset(); fit = false; pendingDelete = null; panel('canvas'); } });
