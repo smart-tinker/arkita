@@ -302,11 +302,20 @@ function paintSelection(view = model.view) {
   fragmentClipboard?.refresh();
 }
 function selectCatalogConcept(concept) {
-  const view = model.view;
-  const drawing = concept.kind === 'relationship' ? view?.connections.find(item => item.relationshipId === concept.id)
-    : view?.occurrences.find(item => item.concept.kind === concept.kind && item.concept.id === concept.id);
-  select(drawing ? { kind: concept.kind === 'relationship' ? 'connection' : 'occurrence', id: drawing.id } : concept);
+  const view = model.view, relationship = concept.kind === 'relationship';
+  const findDrawing = entry => relationship ? entry?.connections.find(item => item.relationshipId === concept.id)
+    : entry?.occurrences.find(item => item.concept.kind === concept.kind && item.concept.id === concept.id);
+  const drawing = findDrawing(view);
+  let explanation = '';
+  if (view && !drawing) {
+    const stored = model.store.snapshot.views.find(entry => entry.view.id === model.viewId);
+    explanation = view.view.viewpointId && findDrawing(stored)
+      ? 'Объект выбран. Рисунок в текущем виде скрыт фильтром viewpoint.'
+      : 'Объект выбран. В текущем виде нет рисунка этого объекта.';
+  }
+  select(drawing ? { kind: relationship ? 'connection' : 'occurrence', id: drawing.id } : concept, !explanation);
   panel('catalog');
+  if (explanation) status(explanation, 'blocking');
 }
 function activateView(viewId) {
   whereUsed?.cancel();
