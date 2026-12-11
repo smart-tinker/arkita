@@ -71,8 +71,52 @@ if ($null -eq $lockRoot -or [string]$lockRoot.name -cne [string]$manifest.name) 
 
 Write-Output 'PowerShell Invoke-RestMethod parameters, response shape, URI, and body and npm lockfile root checks passed.'
 
-# Exercise the asset validator used by the workflow without calling GitHub.
 $workflow = Get-Content -LiteralPath (Join-Path $repositoryRoot '.github/workflows/windows-rc-package.yml') -Raw
+# Evaluate the workflow's channel checks without building a package or calling GitHub.
+$versionGuard = [regex]::Match($workflow, '(?ms)^ {10}\$pattern = switch .*?(?=^ {10}if \(\[string\]\$lock\.version)')
+$prereleaseGuard = [regex]::Match($workflow, '(?m)^ {10}\$isPrerelease = [^\r\n]+')
+if (-not $versionGuard.Success -or -not $prereleaseGuard.Success) {
+  throw 'Package channel checks are missing from the workflow.'
+}
+$verifyVersion = [scriptblock]::Create($versionGuard.Value)
+$verifyPrerelease = [scriptblock]::Create($prereleaseGuard.Value + [Environment]::NewLine + '$isPrerelease')
+$versions = @{
+  rc = '0.7.1-rc.8'
+  stable = '0.7.1'
+  alpha = '0.8.0-alpha.1'
+}
+try {
+  foreach ($channel in @('rc', 'stable', 'alpha', 'unsupported')) {
+    $env:RELEASE_CHANNEL = $channel
+    foreach ($entry in $versions.GetEnumerator()) {
+      $version = $entry.Value
+      $accepted = $true
+      try { & $verifyVersion }
+      catch { $accepted = $false }
+      if ($accepted -ne ($entry.Key -ceq $channel)) {
+        throw "Unexpected version guard result for $channel and $version."
+      }
+    }
+  }
+  $env:RELEASE_CHANNEL = 'alpha'
+  foreach ($version in @('0.8.0-alpha', '0.8.0-alpha.1.extra', '0.8.0-ALPHA.1')) {
+    $rejected = $false
+    try { & $verifyVersion }
+    catch { $rejected = $true }
+    if (-not $rejected) { throw "Invalid alpha version accepted: $version." }
+  }
+  foreach ($channel in $versions.Keys) {
+    $env:RELEASE_CHANNEL = $channel
+    if ((& $verifyPrerelease) -ne ($channel -in @('alpha', 'rc'))) {
+      throw "Unexpected prerelease policy for $channel."
+    }
+  }
+} finally {
+  Remove-Item Env:RELEASE_CHANNEL
+}
+Write-Output 'Windows package channel checks passed (alpha, rc, stable, and invalid versions).'
+
+# Exercise the asset validator used by the workflow without calling GitHub.
 $validator = [regex]::Match($workflow, '(?ms)^ {10}function Get-VerifiedDraftAssets \{.*?^ {10}\}')
 if (-not $validator.Success) { throw 'Draft asset validator is missing from the workflow.' }
 . ([scriptblock]::Create($validator.Value))

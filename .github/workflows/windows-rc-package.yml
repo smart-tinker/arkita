@@ -8,12 +8,13 @@ on:
         required: true
         type: string
       release_channel:
-        description: Choose RC prerelease or final stable draft preparation
+        description: Choose alpha, RC, or stable draft preparation
         required: true
         type: choice
         options:
           - rc
           - stable
+          - alpha
         default: rc
       include_portable:
         description: Include the legacy portable EXE alongside the NSIS installer
@@ -76,6 +77,7 @@ jobs:
           $version = [string]$manifest.version
           $pattern = switch ($env:RELEASE_CHANNEL) {
             'rc' { '^\d+\.\d+\.\d+-rc\.\d+$'; break }
+            'alpha' { '^\d+\.\d+\.\d+-alpha\.\d+$'; break }
             'stable' { '^\d+\.\d+\.\d+$'; break }
             default { throw "Unsupported release channel: $env:RELEASE_CHANNEL" }
           }
@@ -94,7 +96,6 @@ jobs:
           if (-not (Test-Path LICENSE -PathType Leaf)) {
             throw 'Root MIT LICENSE is missing.'
           }
-          $isPrerelease = $env:RELEASE_CHANNEL -ceq 'rc'
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "tag_name=v$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "release_channel=$env:RELEASE_CHANNEL" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
@@ -310,7 +311,7 @@ jobs:
           }
           $packageDetails = ($packages | ForEach-Object { "$($_.Name): $($_.Size) bytes, SHA-256 $($_.Hash)." }) -join ' '
 
-          $isPrerelease = $env:RELEASE_CHANNEL -ceq 'rc'
+          $isPrerelease = $env:RELEASE_CHANNEL -cin @('rc', 'alpha')
           $tagEscaped = [Uri]::EscapeDataString($env:TAG_NAME)
           $tagUri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tagEscaped"
           $releaseList = @((Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases?per_page=100" -Headers $headers))
