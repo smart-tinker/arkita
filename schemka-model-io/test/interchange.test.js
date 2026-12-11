@@ -175,7 +175,7 @@ function unzip(bytes) { const result=new Map(), view=new DataView(bytes.buffer,b
 test('XLSX stores formula-looking and zero-prefixed values as inline strings; counts match real rows', () => {
  const source=graph(); source.elements[0].name='=HYPERLINK("https://example.invalid")'; source.elements[1].name='0001'; const before=exportFiles(source),result=exportXLSX(source),files=unzip(result.bytes);
  const sheets=[...files].filter(([name])=>name.startsWith('xl/worksheets/')).map(([,text])=>text).join(''); assert.match(sheets,/t="inlineStr"/); assert.match(sheets,/0001/); assert.match(sheets,/=HYPERLINK/); assert.doesNotMatch(sheets,/<f[ >]/); assert.equal(result.counts.relationships,source.relationships.length); assert.equal(result.counts.elements,2); assert.deepEqual(exportFiles(source),before);
- source.elements[0].name='bad^A'; assert.throws(()=>exportXLSX(source),/XML 1.0/);
+ source.elements[0].name='bad\u0001'; assert.throws(()=>exportXLSX(source),/XML 1.0/);
 });
 
 test('template codec rejects duplicate/enlarged/future envelopes; two instances have independent native IDs', () => {
