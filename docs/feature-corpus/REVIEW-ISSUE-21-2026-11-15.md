@@ -1,10 +1,31 @@
 # Issue #21: templates, boards, and Canvas source review
 
-Date: 2026-11-15; evidence refresh: 2026-11-18; follow-up: 2026-11-25
+Source review: 2026-11-15. Historical follow-up: 2026-11-25. Scoped RC5 update: 2026-12-11.
 Public repository: `smart-tinker/arkita`
 Reviewed source: historical main snapshot at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b (reviewed 15 Nov; not current main)
 
-## Result
+## Scoped installed RC5 evidence — 2026-12-11
+
+[#160](https://github.com/smart-tinker/arkita/issues/160) closed after installed Windows userVM verification on RC5 source
+`c3d533f919e2794e0e71b93547d7c1cc1d30570b` from [package run 48709907575](https://github.com/smart-tinker/arkita/actions/runs/48709907575). A synthetic full-model template
+opened a separate unsaved window after gallery close without a stale refusal.
+Save As produced 7,254 bytes with SHA-256
+`391c65bb8eeb3294ee5e7d12ac333244eb281847c84c23b22ac09ba12feb8a95`. All 15 owned IDs were disjoint from the source IDs and the
+checked references and connection endpoints resolved. Escape from the gallery
+opened no window and preserved source bytes and zero history.
+
+The desktop route opens a new document directly. Fallback confirmation,
+Cancel, genuine revision change and the Git interaction guard are covered by
+[RC5 PR CI, tests 389–392](https://github.com/smart-tinker/arkita/actions/runs/48707649595), with
+[Extended CI](https://github.com/smart-tinker/arkita/actions/runs/48709906334) on the exact RC5 source.
+
+On public main `f9f68851823418438c4db0444c4fdcf5878019c4`, PR #98 is merged as `6b131719da8b161ab0d2fd7d9cb76bee4732a9e1` and
+PR #81 is merged as `feb8da1a3fbece4cf373ac11db1d19d7003b1c9a`. The November Chromium evidence below keeps
+its original source revisions. The original author-save envelope still has
+no independent byte readback. All 25 group 55 records stay acceptance-pending,
+with empty closed criteria and criterion-level Windows `unrun`.
+
+## Source review result
 
 The source snapshot reviewed on 15 November did not match the older family
 inventory retained by the feature cards: template save/load/library, Canvas and
@@ -30,10 +51,10 @@ and [43646531019](https://github.com/smart-tinker/arkita/actions/runs/4364653101
 Those historical checks do not prove installed Windows GUI acceptance.
 
 The top-level `issues.templates` value remains `55` as the historical corpus
-group mapping; the 25 applicable criterion records point to public issue `#21`.
+group mapping. Public issue `#21` tracks the 25 applicable records in group 55.
 `A-ADV-086` remains assigned to issue `#42`, and `A-ADV-091` remains excluded.
 
-## Evidence refresh — 2026-11-18; follow-up — 2026-11-25
+## Historical evidence refresh — 2026-11-18; follow-up — 2026-11-25
 
 The 18 November findings and this follow-up use synthetic content. The source
 baseline remains the historical main snapshot at
@@ -52,13 +73,12 @@ published; A-EXT-027 links below point only to public source and tests.
   [4cd65ab](https://github.com/smart-tinker/arkita/commit/4cd65abe85d7a9fd354055ff1145f86cbf04f38d):
   two instances had disjoint IDs, relationship drawings resolved, the image
   payload and source bytes were preserved, and the local template library was
-  unchanged after instantiation. The latest PR head
+  unchanged after instantiation. The historical PR head
   [a190dd67](https://github.com/smart-tinker/arkita/commit/a190dd67bb23ac2dcadc99a36ee860e9bf068f60)
   adds only focused tests on top of that runtime; its exact-head
   [CI run 44430983565](https://github.com/smart-tinker/arkita/actions/runs/44430983565)
   passed. The independent receipt did not byte-hash or read back the original
-  author-save envelope. Keep acceptance-pending; installed Windows remains
-  unrun.
+  author-save envelope. See the scoped RC5 evidence below. The broader criterion remains acceptance-pending.
 - **A-EXT-027 — scoped Chromium pass on the historical source snapshot.** The
   assigned clipboard and local pattern-library scenarios passed: reuse/clone,
   saved readback, and one-step Undo stayed within the tested selection and
@@ -81,7 +101,7 @@ published; A-EXT-027 links below point only to public source and tests.
   showed an alert diagnostic and source-name fallback, with the script-shaped
   value inert. Undo restored the original label. Exact-head
   [CI run 44424180162](https://github.com/smart-tinker/arkita/actions/runs/44424180162)
-  passed. PR #81 remains draft and unmerged; broader field cases and installed
+  passed. PR #81 was still a draft at the historical review; broader field cases and installed
   Windows remain unrun. Keep acceptance-pending.
 - **A-ADV-100 — historical instruction-display fail; tested candidate fix
   passes.** On historical main 3a4a58, Tab/Enter selection and benign Markdown
@@ -91,7 +111,7 @@ published; A-EXT-027 links below point only to public source and tests.
   selection, a visible instructions panel, aria-pressed/expanded state, retained
   focus, and inert script-shaped Markdown with no script elements, event
   attributes, or execution. The save Blob matched the synthetic fixture bytes.
-  CI 44424180162 passed; PR #81 remains draft and unmerged. Screen-reader
+  CI 44424180162 passed; PR #81 was still a draft at the historical review. Screen-reader
   speech, broader adversarial Markdown cases, and installed Windows remain
   unrun. Keep acceptance-pending.
 
@@ -108,7 +128,7 @@ remains empty, and Windows acceptance remains unrun.
 | `A-ADV-080` | `schemka-model-io/src/templates.js` (`createTemplate`, `serializeTemplate`); `schemka-model-ui/src/templates-ui.js`; `interchange-templates.test.js` saves a template without mutating the model. | Local save/library route exists. Confirm the installed Windows flow and its persisted bytes before acceptance. |
 | `A-ADV-081` | `templatePreviewSVG`; gallery view selector, key view and thumbnail-size control; gallery preview/cancel UI test. | Preview routes exist. Keyboard and per-view preview behavior remain part of installed UI acceptance. |
 | `A-ADV-082` | Built-in, team, local and external template sources in `templates-ui.js`; external package validation and collision test. | Source choices and explicit collision handling exist. Native file selection/cancel remains unrun. |
-| A-ADV-083 | instantiateTemplate uses remapProject; codec tests verify independent IDs. Independent Chromium on runtime 4cd65ab confirmed two remapped instances and preserved references/resources. | SESSION_STALE was a historical failure on 7079608; a190dd67 is test-only and its exact-head CI passed. The envelope caveat remains; keep acceptance pending and Windows unrun. |
+| A-ADV-083 | instantiateTemplate uses remapProject; codec tests verify independent IDs. Independent Chromium on runtime 4cd65ab confirmed two remapped instances and preserved references/resources. | SESSION_STALE was a historical failure on 7079608; a190dd67 is test-only and its exact-head CI passed. See the scoped RC5 evidence below. The envelope caveat and broader pending status remain. |
 | `A-ADV-084` | `createTemplateLibrary` stores and edits categories; library category persistence/quota regression in `schemka-model-io/test/interchange.test.js`. | Category operations and atomic failure are covered in source/tests; native restart behavior remains unrun. |
 | `A-ADV-085` | Versioned `arkita-template` envelope, bounded UTF-8 reader, nested native package and asset records in `templates.js`; codec test rejects future/duplicate envelopes. | Version rejection and self-contained model payload have source/test coverage. Cross-machine installed import remains unrun. |
 | `A-ADV-087` | `createBoardPlan`, `VISUAL_NODE_KINDS`, and `visualConnectors`; board creation and visual-connector tests. | Separate informal Canvas/sketch data exists and stays distinct from ArchiMate concepts. Installed persistence remains unrun. |
@@ -121,9 +141,9 @@ remains empty, and Windows acceptance remains unrun.
 | `A-ADV-095` | Note text, documentation, properties and appearance in visual commands/UI; visual object and safe SVG tests. | Separate text and note fields are represented. Confirm editing in the installed UI. |
 | `A-ADV-096` | `createVisualConnector` and `visualGeometry`; regression verifies the line remains separate from semantic relationships. | Free visual connectors have a distinct native record and renderer; installed save/reopen remains unrun. |
 | `A-ADV-097` | `STYLE_FIELDS`, `visuals-ui.js`, and `visual-drawings.js`; visual line geometry/style/export tests. | Endings, stroke, label position and safe export have routes. Confirm the installed appearance controls. |
-| A-ADV-098 | captionText and visual connector style.labelTemplate provide inert substitutions; native validation and substitution tests exist. Historical main 3a4a58 Chromium failed diagnostics/fallback. | Independent Chromium on draft PR #81 head e4924c37 passed the exercised unknown, unterminated, and JavaScript-like fields with alert diagnostics and source-name fallback. PR remains draft/unmerged; broader cases and Windows are unrun. Keep acceptance pending. |
+| A-ADV-098 | captionText and visual connector style.labelTemplate provide inert substitutions; native validation and substitution tests exist. Historical main 3a4a58 Chromium failed diagnostics/fallback. | Independent Chromium on draft PR #81 head e4924c37 passed the exercised unknown, unterminated, and JavaScript-like fields with alert diagnostics and source-name fallback. PR #81 was still a draft at the historical review; broader cases and Windows are unrun. Keep acceptance pending. |
 | `A-ADV-099` | `locked` drawing fields, `setDrawingLocked`, and mutation guards; explicit lock/unlock UI regression rejects move/restyle/delete until unlock. | Source and focused regression exist for locked drawings. Confirm in installed UI. |
-| A-ADV-100 | instruction is editable/persisted and emitted as inert SVG title text; UI edit/render tests exist. Historical main 3a4a58 Chromium found no visible/accessibly named instruction after selection. | Independent Chromium on draft PR #81 head e4924c37 passed the exercised visible panel, keyboard selection, focus/ARIA state, and inert script-shaped Markdown. PR remains draft/unmerged; screen-reader speech, broader adversarial Markdown, and Windows are unrun. Keep acceptance pending. |
+| A-ADV-100 | instruction is editable/persisted and emitted as inert SVG title text; UI edit/render tests exist. Historical main 3a4a58 Chromium found no visible/accessibly named instruction after selection. | Independent Chromium on draft PR #81 head e4924c37 passed the exercised visible panel, keyboard selection, focus/ARIA state, and inert script-shaped Markdown. PR #81 was still a draft at the historical review; screen-reader speech, broader adversarial Markdown, and Windows are unrun. Keep acceptance pending. |
 | `A-ADV-101` | Per-drawing style fields and closed SVG export; visual appearance and export tests cover fills, gradients, text and images. | Core appearance routes exist; confirm the representative installed appearance/save/export flow. |
 | `A-ADV-102` | Image assets and `imageDimensions`/`proportionateBounds` in `visuals-ui.js`; image UI test covers restore-aspect, proportional resize, clear and Undo. | Ratio-preserving edit route exists. Native asset selection and installed save/reopen remain unrun. |
 | `A-ADV-111` | Board `createTemplate`/`serializeTemplate` and board-template codec test preserve view records, visuals and references. | Board-template source/test route exists; installed package portability remains unrun. |
@@ -140,9 +160,9 @@ remains empty, and Windows acceptance remains unrun.
    reopen a template; create/edit a sketch/Canvas with a group, note, image,
    visual connector and view reference; exercise lock/unlock and conversion;
    confirm no data/history loss. Do not repeat already green CI groups.
-3. Draft PR #81 head e4924c37 has an independent Chromium pass and exact-head
-   CI success for the exercised A-ADV-098/A-ADV-100 cases, but remains
-   unmerged. Keep both criteria acceptance-pending until their remaining
+3. Historical PR #81 head e4924c37 has an independent Chromium pass and exact-head
+   CI success for the exercised A-ADV-098/A-ADV-100 cases. PR #81 later merged
+   as `feb8da1a3fbece4cf373ac11db1d19d7003b1c9a`. Keep both criteria acceptance-pending until their remaining
    boundaries and applicable installed Windows evidence are resolved.
 4. Close issue #21 only after the remaining criteria have exact source/test,
    review and applicable native evidence or an explicitly accepted limitation.
@@ -152,6 +172,6 @@ remains empty, and Windows acceptance remains unrun.
 The historical exact-main CI/CodeQL runs above passed for source snapshot
 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b. The 25 November update reconciled
 existing receipts only; it did not change application code or rerun tests or
-browser scenarios. The Windows package and native acceptance remain unrun.
+browser scenarios. The scoped RC5 result above is recorded separately. Broader native acceptance remains unrun.
 Performance/stress cases are not release gates in this review unless the owner
 separately prioritizes that scale.

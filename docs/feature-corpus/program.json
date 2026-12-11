@@ -3,7 +3,7 @@
   "scope": "All applicable recorded Archi → Arkita requirements before final local Windows acceptance; no new exclusions by implementation difficulty.",
   "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
   "historical_baseline": "d075e67c7ca6e7720f537102e245a59f53808b32",
-  "updated_at": "2026-11-25",
+  "updated_at": "2026-12-11",
   "record_count": 339,
   "method": "Current release preparation separates source implementation from acceptance. previous_inventory preserves the prior eb643c46-era current_status/evidence/remaining/verification without rewriting coverage.json/cards. acceptance-pending does not mean implemented or accepted; follow implementation_ledger for current routes, tests and limits. closed_criteria still requires criterion-level exact-source checks and reviewed/merged PR evidence.",
   "issues": {
@@ -651,13 +651,14 @@
         "schemka-model-ui/src/metadata-ui.js",
         "schemka-model-ui/src/app.js",
         "schemka-model-ui/test/object-properties-app.test.js",
-        "schemka-model-ui/test/context-properties-app.test.js"
+        "schemka-model-ui/test/context-properties-app.test.js",
+        "docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-021"
       ],
-      "remaining": "Записать реальный сценарий областей свойств tree versus drawing и перехода между объектами без применения старого ввода.",
+      "remaining": "Only read-only type/stable-ID explanations are verified. Tree-versus-drawing property scope and stale-input transitions remain unverified. Current-head Chromium and installed Windows/native acceptance are UNRUN.",
       "issue": 46,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Reviewed at exact public main SHA f2d7fcaef38a9ac781873c6e4ff6c471fd3282e9; merged source PR #109 exact head d2ca54d2174f44d97b8a00e6e0d3a549ec64962f; exact-head CI 45664090682 SUCCESS and source review PASS. Independent Chromium PASS applies only to prior head 41208afcd70d441e67e4ced4a72794c5e5dea0b5; current-head Chromium is UNRUN. Criterion remains acceptance-pending; Windows acceptance unrun. See docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-021.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -677,17 +678,21 @@
       "title": "Индикатор объектов без использования в представлениях",
       "family": "catalog",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/catalog-folders.js",
-        "schemka-model-ui/test/unused-tree-app.test.js"
+        "schemka-model-ui/test/unused-tree-app.test.js",
+        "schemka-model-ui/test/browser-smoke.mjs"
       ],
-      "remaining": "Записать проверку обновления индикатора для всех views, нескольких изображений, добавления/удаления и Undo на reviewed-кандидате.",
+      "remaining": "Установленная Windows/native acceptance остаётся UNRUN; issue #12 остаётся открытым для остальных 15 критериев group 46.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Индикатор учитывает все представления, несколько изображений и отношения, а не только активную диаграмму.",
+        "Добавление последнего/первого использования, удаление и Undo обновляют признак; отсутствие изображения не называется доказанной ненужностью."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Independent Chromium renderer scenario and read-only exact-head review passed on PR #171 head c902f557ccf44df5271461b23ae832e8332e55e3. PR #171 merged as 344e8000138c7c118beda9aaa25e4de18b1ff855; merge tree 56b0d6d414781063133f06e7f4953d42eab9ecbb equals the tested-head tree. Scenario covers all-view usage for multiple element drawings and relationships, first-versus-last use removal, visible unused marker, Add creating one occurrence with Save Blob readback, and Undo restoring marker and original bytes. Exact PR checks passed: CI https://github.com/smart-tinker/arkita/actions/runs/46193431570, CodeQL https://github.com/smart-tinker/arkita/actions/runs/46193431571, Dependency Review https://github.com/smart-tinker/arkita/actions/runs/46193431480. Post-merge main CI https://github.com/smart-tinker/arkita/actions/runs/46195686113 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/46195686159 passed on merge SHA 344e8000138c7c118beda9aaa25e4de18b1ff855. Accepted only the two renderer criteria bullets. Installed Windows/native acceptance remains UNRUN; issue #12 remains open for the other 15 group-46 criteria.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -741,13 +746,14 @@
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/catalog-folders.js",
         "schemka-model-ui/test/catalog-folders.test.js",
-        "schemka-model-ui/test/catalog-tree-app.test.js"
+        "schemka-model-ui/test/catalog-tree-app.test.js",
+        "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md#a-editor-024-evidence-update-2026-11-27"
       ],
-      "remaining": "Записать criterion-level сценарий навигации Back/Home и восстановления контекста после удаления или перемещения текущей папки.",
+      "remaining": "Saved Chromium receipts are tied to historical main 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; no independent renderer re-review on current main 9659f3ceff29dabdf9e09d1ab66ca893a07dfbbf is recorded. Installed Windows/native acceptance remains UNRUN.",
       "issue": 46,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Saved renderer receipts in PR #68 are tied to exact historical public main 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b (tree 04d0cc509e93c19471182f00c4ec30553008e07f): selection/move/delete receipt SHA-256 b33fb31cae36f45be88270111845e7e947b10594fd34508f84cd6b4ad7e1de69 and navigation/bytes/history receipt SHA-256 8ab3b1e9e8184714e724e2a242b9236ed42330d884702ce6d1e1484c3965ea08. The current-main comparison leaves catalog-folders.js and its two focused tests unchanged, while app.js contains additional selection/visual refresh changes; no current-main Chromium rerun is claimed. Main CI 45926069910 and CodeQL 45926069967 passed on 9659f3ceff29dabdf9e09d1ab66ca893a07dfbbf. Criterion remains acceptance-pending, closed_criteria stays empty, and installed Windows/native acceptance remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -834,13 +840,17 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/src/advanced-search.js#L24-L46",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/model-search-bulk.test.js#L22-L40",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L180-L193",
+        "https://github.com/smart-tinker/arkita/pull/130",
+        "https://github.com/smart-tinker/arkita/actions/runs/45914783155"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "No exact UI receipt yet combines text with multiple types and specializations, current-catalog refresh, and reset while preserving a collapsed branch. Existing evidence covers parts of filtering and refresh; no functional defect is confirmed. Installed Windows/native acceptance remains UNRUN.",
       "issue": 47,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and tests read at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. The model-search test covers text with type/view filters and profile filters separately; the UI declares AND across filters/OR within lists and refreshes after deleting an owner/changing a profile. CI 45914783155 is the exact synced #130 test-profile run; it is supporting suite evidence, not a full A-EDITOR-027 acceptance scenario. Status remains acceptance-pending.",
       "implementation_prs": [
         29,
         30,
@@ -973,13 +983,19 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/src/advanced-search.js#L24-L56",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/src/model-search.js",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/model-search-bulk.test.js#L55-L80",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L32-L52",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L202-L209",
+        "https://github.com/smart-tinker/arkita/pull/94",
+        "https://github.com/smart-tinker/arkita/actions/runs/45904491933"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Existing tests cover separate preview/cancel/Undo, shared-owner deduplication, exact affected owners, and search navigation. Remaining: one criterion-level selected-model Replace All scenario across case/whole-word/folder/relationship options, preview IDs/count, shared concept once, and safe cancel/apply/Undo. No product defect is confirmed; installed Windows/native acceptance remains UNRUN.",
       "issue": 47,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and tests read at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. PR #94 head 4b2b5724faf362998dbdcf7e4f6b491cabda62d1 merged as 4c5bbfcefc64db43d31f7b9e237537006bd69144; exact CI 45904491933, CodeQL 45904491979 and Dependency Review 45904492001 passed, with independent scoped source review PASS. Its direct scope is model-wide navigation/current-result invalidation; it does not prove the full Replace All option matrix. Status remains acceptance-pending.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1162,13 +1178,23 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/src/advanced-search.js#L28-L56",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L79-L112",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L113-L179",
+        "https://github.com/smart-tinker/arkita/pull/94",
+        "https://github.com/smart-tinker/arkita/actions/runs/45904491933",
+        "https://github.com/smart-tinker/arkita/actions/runs/45904491979",
+        "https://github.com/smart-tinker/arkita/actions/runs/45904492001",
+        "https://github.com/smart-tinker/arkita/pull/136",
+        "https://github.com/smart-tinker/arkita/actions/runs/45923723888",
+        "https://github.com/smart-tinker/arkita/actions/runs/45923723846",
+        "https://github.com/smart-tinker/arkita/actions/runs/45923723900"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current-view navigation, title exclusion, hidden-viewpoint policy, shared-concept deduplication, preview and exact Undo are covered by the linked source/CI receipts. Installed Windows/userVM acceptance remains UNRUN; no additional functional defect was confirmed.",
       "issue": 47,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and tests read at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. PR #94 head 4b2b5724faf362998dbdcf7e4f6b491cabda62d1 merged as 4c5bbfcefc64db43d31f7b9e237537006bd69144; CI 45904491933, CodeQL 45904491979 and Dependency Review 45904492001 passed. PR #136 head e5908ef6822317236aaf7443738e3470f083ceda merged as 9659f3ceff29dabdf9e09d1ab66ca893a07dfbbf; CI 45923723888, CodeQL 45923723846 and Dependency Review 45923723900 passed. The latter covers title exclusion, visibility modes, shared owner/drawing behavior and byte-exact Undo. Status remains acceptance-pending; installed/native Windows acceptance is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1190,13 +1216,16 @@
       "historical_status": "partial",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "docs/feature-corpus/RELEASE-0.6.0.md#diagram",
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/test/visual-selection-palette-app.test.js",
+        "docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-039"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The visualNode and visualConnector selected-item palette edit path is verified, including Cancel preserving state. Other current tool/types and viewpoint/profile combinations remain unverified; installed Windows/native acceptance is UNRUN.",
       "issue": 48,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Reviewed at exact public main SHA f2d7fcaef38a9ac781873c6e4ff6c471fd3282e9; merged PR #107 exact head b3c686cfdd66d4e90cd21d1c77ad1b6f6e076271; CI 44970061886 SUCCESS on Ubuntu and Windows. Production Chromium PASS on that exact PR head for visualNode/visualConnector palette edit and Cancel. Criterion remains acceptance-pending; Windows acceptance unrun. See docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-039.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1966,13 +1995,14 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "docs/feature-corpus/RELEASE-0.6.0.md#diagram",
+        "docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-066"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "This review records only an adjacent contour-routing change. Manual/orthogonal router modes, stored bendpoints, and their Undo behavior are not covered; criterion-specific validation and Windows acceptance remain UNRUN.",
       "issue": 48,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Adjacent source change only: PR #116 exact head 51c36dd2f93cfd0ed60000d7801285be391adf0a, CI 45626944995 SUCCESS. The contour test does not validate A-EDITOR-066 router modes or stored bendpoints; do not count it as criterion evidence. Status remains acceptance-pending and Windows acceptance unrun. See docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-066.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2243,13 +2273,14 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#clipboard"
+        "docs/feature-corpus/RELEASE-0.6.0.md#clipboard",
+        "https://github.com/smart-tinker/arkita/actions/runs/45608596460/job/139185891102"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed-user acceptance of the exact final package remains UNRUN. Clipboard alpha was verified only in the clipboard PNG, not in Paint's Format24bppRgb save; hosted-runner evidence does not replace installed Windows acceptance.",
       "issue": 51,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Hosted Windows-2025 run 45608596460/job 139185891102 used Arkita 0.7.0 x64 packaged from source fe1245a3d61612b15b78270e9f49fe9dc6467988 and QA harness 495996591ec2eda25e1f0cba5b0aef5c876a5c02. The synthetic clipboard image pasted into Microsoft Paint and was saved as PNG; dimensions, sample pixels, and Cyrillic matched expectations, while model history stayed at 0 actions and dirty=false. Alpha was verified only in the clipboard PNG (Paint saved Format24bppRgb); the oversized image was explicitly refused at 16384 px / 32 MiPixel. This hosted packaged-app run does not establish installed-user acceptance.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2324,13 +2355,16 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "docs/feature-corpus/RELEASE-0.6.0.md#diagram",
+        "schemka-model-ui/src/editing-tools.js",
+        "schemka-model-ui/test/editing-tools-app.test.js",
+        "docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-078"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The deferred-close inversion path and one Undo restoring serialized bytes are verified. Broader relationship editing and installed Windows/native acceptance remain UNRUN.",
       "issue": 48,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Reviewed at exact public main SHA f2d7fcaef38a9ac781873c6e4ff6c471fd3282e9; merged PR #102 exact head cc243bcfa124e2c32c75dc7d0f2aaa2fac9a2974; CI 44998007472 SUCCESS on Ubuntu and Windows. Chromium PASS on that exact PR head: Apply inverted the relation and one Undo restored the original serialized bytes. Criterion remains acceptance-pending; Windows acceptance unrun. See docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-078.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2653,15 +2687,23 @@
       "title": "Выбор и смена viewpoint существующего представления",
       "family": "profiles",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+        "schemka-model-core/src/viewpoints.js",
+        "schemka-model-core/src/store.js",
+        "schemka-model-ui/src/viewpoint-ui.js",
+        "schemka-model-core/test/viewpoints.test.js",
+        "schemka-model-ui/test/viewpoint-ui.test.js",
+        "schemka-model-ui/test/notation-viewpoints-app.test.js"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The two numbered criteria are accepted on the merged source. Physical disk save and installed Windows acceptance remain unrun; this does not claim a normative Archi 3.2 viewpoint catalog.",
       "issue": 53,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Используется проверяемый реестр viewpoints Arkita; «без ограничения» и неизвестный viewpoint различимы.",
+        "Смена viewpoint сохраняет все концепты, изображения и геометрию; Undo возвращает прежние настройки, список 3.2 не считается нормативным каталогом 4."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Accepted for both numbered criterion bullets against Chromium receipt source 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b (receipt SHA-256 9c2ebc05cfc107b51ceb6ed91ac2e12c9f5b402e047bed0466a04c973e3bc25d; synthetic fixture SHA-256 88d0ff7749ab0af993da70489f576817e82fffbbd840894b86183062cb5ea070, 7,568 bytes). An unknown viewpoint was rejected without changing selection, dirty state or Undo; the manual no-viewpoint option was distinct. Unbinding changed only view.viewpointId, retained three occurrences, two connections and one image node, and Blob export plus Undo restored the exact fixture state and bytes. The implementation is in merged bootstrap [PR #1](https://github.com/smart-tinker/arkita/pull/1), commit bc4b413b052bf1fff43ed2d9c9022b67681eb3e7. Historical Extended CI [run 45178717375](https://github.com/smart-tinker/arkita/actions/runs/45178717375) completed successfully: full tests passed on Ubuntu and Windows on fe1245a3d61612b15b78270e9f49fe9dc6467988. A source comparison through 0eb989fe37bbe7c25fd38c11059c8409b02b7b5e found the setViewpoint command unchanged. The store and viewpoint UI files have changed since the historical checks. See docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md. Physical disk save and installed Windows acceptance remain unrun.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2674,7 +2716,7 @@
         "remaining": "Viewpoint CRUD/binding и projection сохраняют полную модель. Имеются ограниченные user-defined subsets; соответствие полному набору normative viewpoints не утверждается.",
         "verification": "Historical inspection retained; prior issue/PR deltas must be verified against every original criterion before closure."
       },
-      "implementation_ledger": "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+      "implementation_ledger": "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md"
     },
     {
       "id": "A-EDITOR-090",
@@ -3295,13 +3337,16 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#visual"
+        "docs/feature-corpus/RELEASE-0.6.0.md#visual",
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/test/notation-geometry-app.test.js",
+        "docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-111"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Automated synthetic tests cover ellipse, rectangle, rounded and default occurrence contours, including path parity and unchanged saved bytes. Choosing alternate shapes through the UI and installed Windows/native acceptance remain unverified.",
       "issue": 49,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Reviewed at exact public main SHA f2d7fcaef38a9ac781873c6e4ff6c471fd3282e9; merged PR #116 exact head 51c36dd2f93cfd0ed60000d7801285be391adf0a; CI 45626944995 SUCCESS on Ubuntu and Windows. Chromium PASS applies only to prior candidate 03a435512d573e8978ce7390acf45016f68cfd08 based on fe1245a3; Chromium on the PR head/current main is UNRUN. Criterion remains acceptance-pending; Windows acceptance unrun. See docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-111.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3684,13 +3729,23 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/src/bulk-metadata.js#L4-L17",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/src/bulk-metadata.js#L80-L131",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/model-search-bulk.test.js#L85-L122",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search-app.test.js#L129-L168",
+        "https://github.com/smart-tinker/arkita/pull/130",
+        "https://github.com/smart-tinker/arkita/actions/runs/45907848245",
+        "https://github.com/smart-tinker/arkita/actions/runs/45914783155",
+        "https://github.com/smart-tinker/arkita/actions/runs/45914783028",
+        "https://github.com/smart-tinker/arkita/actions/runs/45914782951",
+        "https://github.com/smart-tinker/arkita/pull/55",
+        "https://github.com/smart-tinker/arkita/actions/runs/43644090808"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Core tests/CI cover preservation of existing values, missing-mode no-op/repeat, first-wins duplicates, and all-mode duplicate preservation; UI evidence covers preview/apply and save/reopen in all mode. Remaining UI evidence: Cancel after preview of a multi-entry add leaves bytes/history unchanged. No product defect is confirmed; installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and tests read at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. PR #130 head 3779d43d71888ce719284a3a02f387574d620ae0 merged as 368533498f8d8de1c2f884ae815100fa5f0b01cf. Test-only RED run 45907848245 failed for the intended extra x=B; exact synced GREEN CI 45914783155 passed on Ubuntu/Windows, with CodeQL 45914783028 and Dependency Review 45914782951 passing. PR #55 UI tests/CI 43644090808 support add/save/reopen behavior. Status remains acceptance-pending; native acceptance is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4405,13 +4460,24 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "https://github.com/smart-tinker/arkita/pull/55",
+        "https://github.com/smart-tinker/arkita/actions/runs/43644090808",
+        "https://github.com/smart-tinker/arkita/pull/72",
+        "https://github.com/smart-tinker/arkita/actions/runs/45901545832",
+        "https://github.com/smart-tinker/arkita/actions/runs/45901545779",
+        "https://github.com/smart-tinker/arkita/actions/runs/45901545844",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/src/bulk-metadata.js#L4-L17",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/model-search-bulk.test.js#L85-L122",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search-app.test.js#L66-L126",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search-app.test.js#L129-L168",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/fixtures/metadata-compatibility.js#L25-L49",
+        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/metadata-contract.test.js#L34-L68"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/userVM acceptance remains UNRUN. Keep format behavior versioned: v4 row-backed properties may repeat keys; legacy object maps remain unique-key, while raw duplicate JSON object keys and malformed tuple rows are refused. No product defect was established by the linked source/test evidence.",
       "issue": 47,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Read source at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. PR #55 head 37a332abf9cec3f033c5acabb7c6ea7aa0f23cc0 merged as 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact CI 43644090808 passed Ubuntu and Windows. PR #72 head ed2dfb7a789318acf52962b617c79eac6f932fdb merged as 8329a07e985691e89d3ee2ec8cafe82adc3def83; exact CI 45901545832, CodeQL 45901545779 and Dependency Review 45901545844 passed. #72 independent scoped source review PASS. V4 array-backed duplicate rows are preserved; object-backed encoding rejects duplicate keys. Status remains acceptance-pending; installed/native acceptance is UNRUN.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5186,9 +5252,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Historical evidence is limited to the canonical Arkita CSV tables and field contract; it does not establish compatibility with arbitrary source CSV or ArchiMate 3.2↔4. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5218,9 +5285,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The directory chooser used in QA was substituted. The native directory picker and installed packaged write path remain UNRUN; this record does not claim installed Windows/native acceptance.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5250,9 +5318,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Legacy encodings remain an explicit, separately controlled option. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5282,9 +5353,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Canonical mode preserves CRLF and blank lines; flattening occurs only in the explicit flat export, and the source model remains unchanged. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5314,9 +5386,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Gnumeric 1.12.57 normalized the embedded CRLF to LF while keeping the line break in the same text cell. Excel/LibreOffice and installed Arkita Windows/native acceptance remain UNRUN; Arkita reverse import of spreadsheet-text remains intentionally rejected.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5346,9 +5419,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/164",
+        "https://github.com/smart-tinker/arkita/commit/d17f1618f3c4a28d0321453384c90cec908bf6cc"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "One elements CSV in JSDOM: invalid late row blocks proposal; blank ID in csv-new generates an ID in a separate unsaved model and leaves current bytes, history, revision and dirty state unchanged. Multi-file, relationship-reference and native scenarios remain unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5378,9 +5454,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Omitted records are retained; late validation failures reject without mutation; the preview, one-action apply/Undo, and repeated-import no-op are verified. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5410,9 +5487,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/93",
+        "https://github.com/smart-tinker/arkita/commit/80f74b20ba3b1e4113c1c4d64d83cb5e6380ebf5"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Explicit drawing bindings and batch validation of the final endpoint pair are covered by source and tests. Dedicated Chromium after the final sync and installed native acceptance remain unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5442,9 +5522,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5474,9 +5557,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/91",
+        "https://github.com/smart-tinker/arkita/commit/695384d2905a917f62abef6fdad442c6f17fdc01"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Test-only coverage for supported notation fields in canonical CSV round-trip and scoped legacy Archi behavior. No broader ArchiMate compatibility or installed Windows result is established.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5523,9 +5609,14 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "https://github.com/smart-tinker/arkita/pull/163",
+        "https://github.com/smart-tinker/arkita/commit/584553af13aad0a437512f57487598e44f65408c"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Test-only coverage of IMPORT_COLLISION across view paths with bytes, history and revision unchanged. The first reported collision is a connection ID; installed native acceptance remains unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5557,9 +5648,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/95",
+        "https://github.com/smart-tinker/arkita/commit/87aa8d5014ca747ccefaffe0e6d8b8acc6fcd01a"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Preview distinguishes retained target records from skipped incoming records. Source tests and hosted Ubuntu renderer smoke cover the scope, with installed native acceptance unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5591,9 +5685,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The saved result report retains source/target IDs after apply and matches the applied changes. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5625,9 +5720,13 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "https://github.com/smart-tinker/arkita/issues/165"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "V4 replace/Undo evidence covers repeated property rows. The corpus criterion conflicts with the V4 contract; issue #165 awaits the owner decision. Installed Windows remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5659,9 +5758,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Support is bounded to the documented Archi native XML 5.0.0 route; no arbitrary Archi-version or full ArchiMate 3.2-to-4 equivalence is claimed. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5691,9 +5793,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The route is explicitly Exchange 3.1 Preliminary and does not claim ArchiMate 3.2/4 equivalence. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5723,9 +5828,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Native installed-app/XML file-dialog acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5755,9 +5863,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Native installed-app file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5787,9 +5898,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/90",
+        "https://github.com/smart-tinker/arkita/commit/e9b30b914238353d262daef8bc8077c18913907f"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Exchange import reports a missing requested language and the selected fallback. Source tests cover the fallback; installed native acceptance remains unrun.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5819,9 +5933,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The current route is limited to its allow-listed Dublin Core fields. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5851,9 +5968,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Exchange import validates before creating a separate unsaved model; invalid references are rejected before opening, losses are shown, and source bytes remain unchanged. Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -5883,9 +6001,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Historical evidence is limited to the supported pinned Exchange 3.1 subset. It does not establish generic Exchange-dialect or ArchiMate 3.2↔4 equivalence. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -6290,6 +6409,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-io/src/templates.js",
         "schemka-model-ui/src/templates-ui.js",
@@ -6297,7 +6417,7 @@
         "schemka-model-ui/test/interchange-templates.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6327,6 +6447,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-io/src/templates.js",
         "schemka-model-ui/src/templates-ui.js",
@@ -6334,7 +6455,7 @@
         "schemka-model-ui/test/interchange-templates.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6364,6 +6485,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-io/src/templates.js",
         "schemka-model-ui/src/templates-ui.js",
@@ -6371,7 +6493,7 @@
         "schemka-model-ui/test/interchange-templates.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6401,6 +6523,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-io/src/templates.js",
         "schemka-model-ui/src/templates-ui.js",
@@ -6409,13 +6532,18 @@
         "https://github.com/smart-tinker/arkita/pull/98",
         "https://github.com/smart-tinker/arkita/commit/4cd65abe85d7a9fd354055ff1145f86cbf04f38d",
         "https://github.com/smart-tinker/arkita/commit/a190dd67bb23ac2dcadc99a36ee860e9bf068f60",
-        "https://github.com/smart-tinker/arkita/actions/runs/44430983565"
+        "https://github.com/smart-tinker/arkita/actions/runs/44430983565",
+        "https://github.com/smart-tinker/arkita/issues/160",
+        "https://github.com/smart-tinker/arkita/actions/runs/48709907575",
+        "https://github.com/smart-tinker/arkita/actions/runs/48709906334",
+        "https://github.com/smart-tinker/arkita/actions/runs/48707649595",
+        "https://github.com/smart-tinker/arkita/commit/6b131719da8b161ab0d2fd7d9cb76bee4732a9e1"
       ],
-      "remaining": "The SESSION_STALE refusal was reproduced only on historical base 7079608c after a queued model-gallery close advanced an unrelated app-wide interaction generation; the active ticket and model revision were unchanged. Independent Chromium on runtime 4cd65abe85d7a9fd354055ff1145f86cbf04f38d passed two independent instances with disjoint IDs, resolved relationship drawings, preserved image payload/source bytes, and an unchanged local template library. Latest draft PR #98 head a190dd67bb23ac2dcadc99a36ee860e9bf068f60 is test-only; exact-head CI 44430983565 passed. The original author-save envelope was not independently byte-hashed/read back. Keep acceptance-pending; installed Windows acceptance remains unrun.",
-      "issue": 21,
+      "remaining": "The SESSION_STALE refusal was reproduced only on historical base 7079608c after a queued model-gallery close advanced an unrelated app-wide interaction generation; the active ticket and model revision were unchanged. Independent Chromium on runtime 4cd65abe85d7a9fd354055ff1145f86cbf04f38d passed two independent instances with disjoint IDs, resolved relationship drawings, preserved image payload/source bytes, and an unchanged local template library. Historical PR #98 head a190dd67bb23ac2dcadc99a36ee860e9bf068f60 is test-only; exact-head CI 44430983565 passed. The original author-save envelope was not independently byte-hashed/read back. Scoped installed Windows RC5 acceptance closed #160 on c3d533f919e2794e0e71b93547d7c1cc1d30570b: the full-model template opened a separate unsaved window after gallery close. Save As preserved valid references and produced 15 owned IDs disjoint from the source. Escape left the original bytes and history unchanged. Fallback confirmation, true revision change and Git interaction guard are CI evidence. Broader A-ADV-083 acceptance remains pending; the original author-save envelope has no independent byte readback.",
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Historical RED on 7079608c reproduced SESSION_STALE after deferred model-gallery teardown changed only the unrelated app-wide interaction generation; ticket and revision stayed unchanged. The guard was narrowed for template/import while ticket/status/epoch, store revision, inline-draft protections, and Git interaction checks remain. Independent Chromium PASS is tied to runtime 4cd65abe85d7a9fd354055ff1145f86cbf04f38d: two instances had disjoint IDs, relationship drawings resolved, image payload and source bytes were preserved, and local template storage remained unchanged through instantiation. Latest PR #98 head a190dd67bb23ac2dcadc99a36ee860e9bf068f60 adds only focused tests; exact-head CI 44430983565 passed. Original author-save envelope bytes were not independently read back/hashed; no criterion acceptance is claimed.",
+      "verification": "Historical RED on 7079608c reproduced SESSION_STALE after deferred model-gallery teardown changed only the unrelated app-wide interaction generation; ticket and revision stayed unchanged. The guard was narrowed for template/import while ticket/status/epoch, store revision, inline-draft protections, and Git interaction checks remain. Independent Chromium PASS is tied to runtime 4cd65abe85d7a9fd354055ff1145f86cbf04f38d: two instances had disjoint IDs, relationship drawings resolved, image payload and source bytes were preserved, and local template storage remained unchanged through instantiation. Historical PR #98 head a190dd67bb23ac2dcadc99a36ee860e9bf068f60 adds only focused tests; exact-head CI 44430983565 passed. Original author-save envelope bytes were not independently read back/hashed; no criterion acceptance is claimed. PR #98 merged as 6b131719da8b161ab0d2fd7d9cb76bee4732a9e1. Scoped installed Windows RC5 acceptance closed #160 on c3d533f919e2794e0e71b93547d7c1cc1d30570b: the full-model template opened a separate unsaved window after gallery close. Save As preserved valid references and produced 15 owned IDs disjoint from the source. Escape left the original bytes and history unchanged. Fallback confirmation, true revision change and Git interaction guard are CI evidence.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -6442,6 +6570,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-io/src/templates.js",
         "schemka-model-ui/src/templates-ui.js",
@@ -6449,7 +6578,7 @@
         "schemka-model-ui/test/interchange-templates.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6479,6 +6608,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-io/src/templates.js",
         "schemka-model-ui/src/templates-ui.js",
@@ -6486,7 +6616,7 @@
         "schemka-model-ui/test/interchange-templates.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6548,6 +6678,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6557,7 +6688,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6585,6 +6716,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6594,7 +6726,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6622,6 +6754,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6631,7 +6764,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6659,6 +6792,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6668,7 +6802,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6713,6 +6847,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6722,7 +6857,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6750,6 +6885,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6760,7 +6896,7 @@
         "schemka-model-core/src/store.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6788,6 +6924,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6797,7 +6934,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6825,6 +6962,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6834,7 +6972,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6862,6 +7000,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6871,7 +7010,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6899,6 +7038,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6908,7 +7048,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -6936,6 +7076,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6945,13 +7086,14 @@
         "schemka-model-ui/test/visual-drawings.test.js",
         "https://github.com/smart-tinker/arkita/pull/81",
         "https://github.com/smart-tinker/arkita/commit/e4924c37a68a72166e4b6a5be3acf1376af2031e",
-        "https://github.com/smart-tinker/arkita/actions/runs/44424180162"
+        "https://github.com/smart-tinker/arkita/actions/runs/44424180162",
+        "https://github.com/smart-tinker/arkita/commit/feb8da1a3fbece4cf373ac11db1d19d7003b1c9a"
       ],
-      "remaining": "The historical main 3a4a58 Chromium failure remains the source baseline. Independent Chromium on draft PR #81 head e4924c37a68a72166e4b6a5be3acf1376af2031e passed exercised unknown, unterminated, and JavaScript-like fields with alert diagnostics and source-name fallback; the script-shaped value stayed inert and Undo restored the original label. Exact-head CI 44424180162 passed. PR #81 remains draft/unmerged; broader field cases and installed Windows remain unrun. Keep acceptance-pending.",
-      "issue": 21,
+      "remaining": "The historical main 3a4a58 Chromium failure remains the source baseline. Independent Chromium on draft PR #81 head e4924c37a68a72166e4b6a5be3acf1376af2031e passed exercised unknown, unterminated, and JavaScript-like fields with alert diagnostics and source-name fallback; the script-shaped value stayed inert and Undo restored the original label. Exact-head CI 44424180162 passed. PR #81 later merged as feb8da1a3fbece4cf373ac11db1d19d7003b1c9a; broader field cases and installed Windows remain unrun. Keep acceptance-pending.",
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Historical main snapshot 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b failed the exercised unknown/malformed-field diagnostics and source-name fallback: fields stayed literal with success and no diagnostic/fallback; a JavaScript-like field remained inert and the source name was preserved. Independent Chromium on draft PR #81 exact head e4924c37a68a72166e4b6a5be3acf1376af2031e passed the exercised unknown, unterminated, and JavaScript-like cases with alert diagnostics and source-name fallback; no script executed and Undo restored the original label. Exact-head CI 44424180162 passed. PR #81 remains draft/unmerged; broader field cases and installed Windows are unrun. Acceptance remains pending.",
+      "verification": "Historical main snapshot 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b failed the exercised unknown/malformed-field diagnostics and source-name fallback: fields stayed literal with success and no diagnostic/fallback; a JavaScript-like field remained inert and the source name was preserved. Independent Chromium on draft PR #81 exact head e4924c37a68a72166e4b6a5be3acf1376af2031e passed the exercised unknown, unterminated, and JavaScript-like cases with alert diagnostics and source-name fallback; no script executed and Undo restored the original label. Exact-head CI 44424180162 passed. PR #81 later merged as feb8da1a3fbece4cf373ac11db1d19d7003b1c9a; broader field cases and installed Windows are unrun. Acceptance remains pending.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -6976,6 +7118,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -6985,7 +7128,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -7013,6 +7156,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -7022,13 +7166,14 @@
         "schemka-model-ui/test/visual-drawings.test.js",
         "https://github.com/smart-tinker/arkita/pull/81",
         "https://github.com/smart-tinker/arkita/commit/e4924c37a68a72166e4b6a5be3acf1376af2031e",
-        "https://github.com/smart-tinker/arkita/actions/runs/44424180162"
+        "https://github.com/smart-tinker/arkita/actions/runs/44424180162",
+        "https://github.com/smart-tinker/arkita/commit/feb8da1a3fbece4cf373ac11db1d19d7003b1c9a"
       ],
-      "remaining": "The historical main 3a4a58 Chromium failure remains the source baseline. Independent Chromium on draft PR #81 head e4924c37a68a72166e4b6a5be3acf1376af2031e passed the exercised visible instruction panel, Tab/Enter selection, focus/ARIA state, and inert script-shaped Markdown. Screen-reader speech, broader adversarial Markdown behavior, and installed Windows remain unrun. PR #81 remains draft/unmerged; keep acceptance-pending.",
-      "issue": 21,
+      "remaining": "The historical main 3a4a58 Chromium failure remains the source baseline. Independent Chromium on draft PR #81 head e4924c37a68a72166e4b6a5be3acf1376af2031e passed the exercised visible instruction panel, Tab/Enter selection, focus/ARIA state, and inert script-shaped Markdown. Screen-reader speech, broader adversarial Markdown behavior, and installed Windows remain unrun. PR #81 later merged as feb8da1a3fbece4cf373ac11db1d19d7003b1c9a; keep acceptance-pending.",
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Historical main snapshot 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b passed Tab/Enter selection and benign Markdown rendering but failed visible/accessibly named instructions after selection; only SVG title text was observed. Independent Chromium on draft PR #81 exact head e4924c37a68a72166e4b6a5be3acf1376af2031e passed the exercised visible panel, aria-pressed/expanded state, retained focus, Tab/Enter selection, and escaped/inert script-shaped Markdown with no script elements or event attributes. The save Blob matched the synthetic fixture bytes. Exact-head CI 44424180162 passed. PR #81 remains draft/unmerged; screen-reader speech, broader adversarial Markdown, and installed Windows remain unrun. Acceptance remains pending.",
+      "verification": "Historical main snapshot 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b passed Tab/Enter selection and benign Markdown rendering but failed visible/accessibly named instructions after selection; only SVG title text was observed. Independent Chromium on draft PR #81 exact head e4924c37a68a72166e4b6a5be3acf1376af2031e passed the exercised visible panel, aria-pressed/expanded state, retained focus, Tab/Enter selection, and escaped/inert script-shaped Markdown with no script elements or event attributes. The save Blob matched the synthetic fixture bytes. Exact-head CI 44424180162 passed. PR #81 later merged as feb8da1a3fbece4cf373ac11db1d19d7003b1c9a; screen-reader speech, broader adversarial Markdown, and installed Windows remain unrun. Acceptance remains pending.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -7053,6 +7198,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -7062,7 +7208,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -7090,6 +7236,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -7099,7 +7246,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -7383,6 +7530,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-io/src/templates.js",
         "schemka-model-ui/src/templates-ui.js",
@@ -7392,7 +7540,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -7421,6 +7569,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-io/src/templates.js",
         "schemka-model-ui/src/templates-ui.js",
@@ -7430,7 +7579,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -7767,6 +7916,7 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/format.js",
         "schemka-model-core/src/native-v4-commands.js",
@@ -7776,7 +7926,7 @@
         "schemka-model-ui/test/visual-drawings.test.js"
       ],
       "remaining": "Source and relevant regression routes are recorded in REVIEW-ISSUE-21-2026-11-15.md. Criterion-level review and applicable installed Windows acceptance remain unrun; keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Reviewed current main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact-main CI and CodeQL runs 43646530875/43646531019 passed. Source/test inspection only; no local rerun or installed Windows acceptance. See the criterion map.",
@@ -9309,13 +9459,16 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "docs/feature-corpus/RELEASE-0.6.0.md#diagram",
+        "schemka-model-ui/src/editing-tools.js",
+        "schemka-model-ui/test/editing-tools-app.test.js",
+        "docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-ext-004"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The deferred-close inversion path and one Undo restoring serialized bytes are verified. Broader relationship editing and installed Windows/native acceptance remain UNRUN.",
       "issue": 48,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Reviewed at exact public main SHA f2d7fcaef38a9ac781873c6e4ff6c471fd3282e9; merged PR #102 exact head cc243bcfa124e2c32c75dc7d0f2aaa2fac9a2974; CI 44998007472 SUCCESS on Ubuntu and Windows. Chromium PASS on that exact PR head: Apply inverted the relation and one Undo restored the original serialized bytes. Criterion remains acceptance-pending; Windows acceptance unrun. See docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-ext-004.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -9426,13 +9579,16 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#output"
+        "docs/feature-corpus/RELEASE-0.6.0.md#output",
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/test/notation-geometry-app.test.js",
+        "docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-ext-008"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Automated synthetic evidence verifies the ellipse connection path in downloaded SVG matches the canvas path. Broader portability across viewers/fonts and installed Windows/native acceptance remain UNRUN.",
       "issue": 52,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Reviewed at exact public main SHA f2d7fcaef38a9ac781873c6e4ff6c471fd3282e9; merged PR #116 exact head 51c36dd2f93cfd0ed60000d7801285be391adf0a; CI 45626944995 SUCCESS on Ubuntu and Windows. Chromium PASS applies only to prior candidate 03a435512d573e8978ce7390acf45016f68cfd08 based on fe1245a3; current PR-head/current-main Chromium is UNRUN. Criterion remains acceptance-pending; Windows acceptance unrun. See docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-ext-008.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -9757,9 +9913,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Historical evidence is limited to the supported pinned Exchange 3.1 subset. Unsupported profiles, assets, and router-specific data are explicit losses; this is not full ArchiMate 3.2↔4 equivalence. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -9789,9 +9946,12 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/pull/1",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "CSV evidence is limited to the documented package/comment contract. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -10002,6 +10162,7 @@
       "historical_status": "partial",
       "current_status": "acceptance-pending",
       "evidence": [
+        "docs/feature-corpus/RELEASE-0.6.0.md#templates",
         "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
         "schemka-model-core/src/portable-fragment.js",
         "schemka-model-io/src/templates.js",
@@ -10012,7 +10173,7 @@
         "schemka-model-ui/test/fragment-clipboard.test.js"
       ],
       "remaining": "The assigned clipboard and local pattern-library Chromium scenarios passed on historical main 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b, including saved readback and one-step Undo. External-package import, physical file loading, and installed Windows behavior remain unrun. Keep acceptance-pending.",
-      "issue": 21,
+      "issue": 55,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
       "verification": "Two scoped Chromium scenarios on historical main snapshot 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b passed: clipboard fragment reuse/clone and local pattern-library reload/reuse/clone. Saved readback and one-step Undo were checked; selected versus unselected records and the viewpoint-hidden entry stayed within the tested scope. Public source/test paths are listed in evidence; local Chromium receipts are not published. This does not establish external-package, physical-file, or installed Windows acceptance.",
@@ -10222,9 +10383,10 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability"
+        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Six workbook sheets, row/ID/end/property/profile content, and formula-free inline strings are verified; EEXIST preserves the existing destination bytes. XLSX import is out of scope. Installed Windows/native file acceptance remains UNRUN.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
@@ -10437,5 +10599,16 @@
     "final_aggregate": "pending exact final source",
     "final_windows_acceptance": "pending exact installer SHA-256",
     "publication": "not recorded"
+  },
+  "issue14_criterion_review": {
+    "updated_at": "2026-11-28",
+    "issue": 14,
+    "review_base": "1663354c4e0bedeec0db4718922597179bd1cf7b",
+    "ledger": "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md",
+    "criteria": 40,
+    "acceptance_pending": 40,
+    "closed_criteria": 0,
+    "windows_acceptance_unrun": 40,
+    "record_count": 339
   }
 }
