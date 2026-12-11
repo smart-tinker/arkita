@@ -28,7 +28,7 @@ maximum native-inventory Extended CI case remains `UNVERIFIED` after its
 | A-ADV-040 | Save As uses the same native file service; `electron/test/export-native-guard.test.mjs`, `electron/test/files.test.mjs`, and file-action tests cover guarded destination writes, retained source and readback. | Native behavior was UNRUN in this historical review. See the [installed RC6 follow-up](#2026-12-11--six-additional-criteria-on-installed-rc6). |
 | A-ADV-041 | `electron/window-guards.mjs`, `electron/main.mjs`, and `file-actions.js`; `electron/test/boundaries.test.mjs` and `schemka-model-ui/test/file-actions.test.js` cover close guard, active writes, save, discard and cancel paths. | Code/tests present. Native behavior was UNRUN in this historical review. See the [RC6 acceptance update](#2026-12-11--a-adv-041-installed-rc6). |
 | A-ADV-042 | The document registry creates independent windows and rejects a second writer for the same identity; its tests cover equal-name/ID isolation and duplicate opens. | Native behavior was UNRUN in this historical review. See the [installed RC6 follow-up](#2026-12-11--six-additional-criteria-on-installed-rc6). |
-| A-ADV-043 | `electron/print-service.mjs` creates a validated static print document; `electron/test/clipboard-print.test.mjs` covers native print/PDF options, tiling, cancellation and disposal. | Service and simulated Electron tests present. Actual Windows printer output, DPI and page clipping remain `UNRUN`. |
+| A-ADV-043 | `electron/print-service.mjs` creates a validated static print document; `electron/test/clipboard-print.test.mjs` covers native print/PDF options, tiling, cancellation and disposal. | Historical review. See the [installed RC7 printing follow-up](#2026-12-11--a-adv-043-on-installed-rc7). |
 | A-ADV-150 | `schemka-model-ui/src/view-tabs.js`; `schemka-model-ui/test/view-tabs.test.js` covers no-auto-open, bounded opening, cancel and deduplication. | Historical review. See the [installed RC6 follow-up](#2026-12-11--five-more-criteria-on-installed-rc6). |
 | A-ADV-151 | `electron/document-preferences.mjs`; `electron/test/document-preferences.test.mjs` covers previous readable version, rotation, opt-out persistence, restore, backup failure and external conflict. | Historical review. See the [installed RC6 follow-up](#2026-12-11--five-more-criteria-on-installed-rc6). |
 | A-ADV-152 | `electron/document-preferences.mjs` and preload/main recent-file route; preference tests cover canonical distinct paths, configurable limit, disabled state and restart persistence. | Historical review. See the [installed RC6 follow-up](#2026-12-11--five-more-criteria-on-installed-rc6). |
@@ -169,3 +169,24 @@ accepted scenario. Installed main remains UNRUN.
 
 Issue #11 stays open with 15 accepted records and four pending. A-EXT-017
 remains pending, including the separate performance threshold.
+
+## 2026-12-11 — A-ADV-043 on installed RC7
+
+Independent QA passed both clauses within an isolated Windows scenario on
+installed RC7 `712e6f48fda45f11436f9d76324a0a6e450376da`.
+[Package run 48762945748](https://github.com/smart-tinker/arkita/actions/runs/48762945748).
+
+1. Microsoft Print to PDF produced one A4 page at the driver’s 600 × 600 DPI.
+   Readback showed the shapes, image and Cyrillic labels without clipping.
+   The PDF was 46,796 bytes, SHA-256 `41dc38c21e6a0c671e311252ad9dfc4d25d1f02a9797af2f436cb6c25726b6e4`.
+   The raster SHA-256 was `f69a48c2450bd9b6c7cc06195dc025dd8ab2b2a16ed735f37dc3574a988a263e`.
+2. With no active view, the interface explained why printing was unavailable
+   and disabled Print and Preview. The explanation was present in the
+   accessibility tree. After reopening the view, cancelling the native print
+   dialog retained the active view, clean state, zero history and unchanged
+   model bytes. [Independent #182 readback](https://github.com/smart-tinker/arkita/issues/182#issuecomment-7617852961)
+
+Main `c101dfca560fbf57e21ef5498bb4cf6ba8e61e3c` retains the RC7 export/report UI and
+Electron print-service blobs. Installed main remains UNRUN. Physical printing,
+other DPI, multipage output and screen-reader speech are outside the verified
+scope. Issue #11 stays open with 16 accepted records and three pending.
