@@ -123,6 +123,14 @@ runner smoke их не заменяет. Stable требует отдельно�
 draft для точного тега. Сводка содержит source/build SHA, run/attempt, канал,
 размер и SHA-256; workflow подтверждает нулевое число Actions artifacts.
 
+По умолчанию в draft ровно один NSIS setup. Опция `include_portable` добавляет
+в тот же draft прежний portable EXE для того же SHA и версии. Workflow
+запускает portable-обёртку без установки в режиме Electron-as-Node и сверяет
+фактически распакованные ASAR и MIT LICENSE. Пользовательский запуск и
+открытие модели на userVM проверяются отдельно. Оба asset проверяются по
+имени, размеру и SHA-256. При повторе совпадающие вложения сохраняются,
+недостающие загружаются, конфликтующие или лишние останавливают подготовку draft.
+
 Оба канала сохраняют `draft: true` и `make_latest: false`. RC создаёт draft
 prerelease; stable создаёт отдельный draft с `prerelease: false`, не
 превращая prerelease в stable. Существующий release или тег допустим только
