@@ -38,7 +38,7 @@
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "1c7b88257144815b7b2cb8c3c09bdcd69aaf7b92797c36e63404969c708f684b",
+    "docs/feature-corpus/program.json": "72e3a62eba71dfdcece03fcf60ecb41f7b1f6bf0fd8ae683659df99e29c85526",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
     "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "43bf23fac29587e18219b723e340c4e830489b2fa928efd9f7221a3199147e10"
   },
@@ -158,6 +158,36 @@
       "report": "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
       "criteria_pending": 25,
       "installed_windows_native": "UNRUN"
+    },
+    "issue_21_source_review": {
+      "updated_at": "2026-11-25",
+      "issue": 21,
+      "source_sha": "3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b",
+      "ci_run": "https://github.com/smart-tinker/arkita/actions/runs/43646530875",
+      "codeql_run": "https://github.com/smart-tinker/arkita/actions/runs/43646531019",
+      "result": "The source review is a historical snapshot of main at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; its CI 43646530875 and CodeQL 43646531019 are historical. A-ADV-083 SESSION_STALE was reproduced on historical base 7079608c after unrelated model-gallery teardown advanced the app-wide interaction generation with ticket/revision unchanged. Independent Chromium PASS is tied to runtime 4cd65abe85d7a9fd354055ff1145f86cbf04f38d; historical PR #98 head a190dd67bb23ac2dcadc99a36ee860e9bf068f60 is test-only and exact-head CI 44430983565 passed. The original author-save envelope was not independently byte-hashed/read back. A-EXT-027 assigned clipboard/local-library Chromium scenarios passed on historical 3a; only public source/test links are included. A-ADV-098/100 failed on historical 3a; independent Chromium on draft PR #81 head e4924c37a68a72166e4b6a5be3acf1376af2031e passed the exercised fixes and exact-head CI 44424180162 passed. PR #81 was still a draft at that historical review. All 25 issue #21 records remain acceptance-pending, closed_criteria stays empty, and Windows acceptance remains unrun.",
+      "report": "docs/feature-corpus/REVIEW-ISSUE-21-2026-11-15.md",
+      "follow_up_pr": "https://github.com/smart-tinker/arkita/pull/98",
+      "follow_up_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/44430983565",
+      "gap_follow_up_pr": "https://github.com/smart-tinker/arkita/pull/81",
+      "gap_follow_up_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/44424180162",
+      "current_reconciliation": {
+        "updated_at": "2026-12-11",
+        "source_sha": "f9f68851823418438c4db0444c4fdcf5878019c4",
+        "pr_98_merge": "6b131719da8b161ab0d2fd7d9cb76bee4732a9e1",
+        "pr_81_merge": "feb8da1a3fbece4cf373ac11db1d19d7003b1c9a",
+        "installed_rc5": {
+          "scope": "Closed defect #160 only",
+          "issue": "https://github.com/smart-tinker/arkita/issues/160",
+          "source_sha": "c3d533f919e2794e0e71b93547d7c1cc1d30570b",
+          "package_run": "https://github.com/smart-tinker/arkita/actions/runs/48709907575",
+          "extended_ci": "https://github.com/smart-tinker/arkita/actions/runs/48709906334",
+          "pr_ci": "https://github.com/smart-tinker/arkita/actions/runs/48707649595"
+        },
+        "criterion_count": 25,
+        "current_status": "acceptance-pending",
+        "windows_acceptance": "unrun"
+      }
     }
   },
   "issue14_criterion_review_update": {
