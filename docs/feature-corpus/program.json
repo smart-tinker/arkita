@@ -3,7 +3,7 @@
   "scope": "All applicable recorded Archi → Arkita requirements before final local Windows acceptance; no new exclusions by implementation difficulty.",
   "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
   "historical_baseline": "d075e67c7ca6e7720f537102e245a59f53808b32",
-  "updated_at": "2026-11-28",
+  "updated_at": "2026-12-11",
   "record_count": 339,
   "method": "Current release preparation separates source implementation from acceptance. previous_inventory preserves the prior eb643c46-era current_status/evidence/remaining/verification without rewriting coverage.json/cards. acceptance-pending does not mean implemented or accepted; follow implementation_ledger for current routes, tests and limits. closed_criteria still requires criterion-level exact-source checks and reviewed/merged PR evidence.",
   "issues": {
@@ -2687,15 +2687,23 @@
       "title": "Выбор и смена viewpoint существующего представления",
       "family": "profiles",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+        "schemka-model-core/src/viewpoints.js",
+        "schemka-model-core/src/store.js",
+        "schemka-model-ui/src/viewpoint-ui.js",
+        "schemka-model-core/test/viewpoints.test.js",
+        "schemka-model-ui/test/viewpoint-ui.test.js",
+        "schemka-model-ui/test/notation-viewpoints-app.test.js"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The two numbered criteria are accepted on the merged source. Physical disk save and installed Windows acceptance remain unrun; this does not claim a normative Archi 3.2 viewpoint catalog.",
       "issue": 53,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Используется проверяемый реестр viewpoints Arkita; «без ограничения» и неизвестный viewpoint различимы.",
+        "Смена viewpoint сохраняет все концепты, изображения и геометрию; Undo возвращает прежние настройки, список 3.2 не считается нормативным каталогом 4."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Accepted for both numbered criterion bullets against Chromium receipt source 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b (receipt SHA-256 9c2ebc05cfc107b51ceb6ed91ac2e12c9f5b402e047bed0466a04c973e3bc25d; synthetic fixture SHA-256 88d0ff7749ab0af993da70489f576817e82fffbbd840894b86183062cb5ea070, 7,568 bytes). An unknown viewpoint was rejected without changing selection, dirty state or Undo; the manual no-viewpoint option was distinct. Unbinding changed only view.viewpointId, retained three occurrences, two connections and one image node, and Blob export plus Undo restored the exact fixture state and bytes. The implementation is in merged bootstrap [PR #1](https://github.com/smart-tinker/arkita/pull/1), commit bc4b413b052bf1fff43ed2d9c9022b67681eb3e7. Historical Extended CI [run 45178717375](https://github.com/smart-tinker/arkita/actions/runs/45178717375) completed successfully: full tests passed on Ubuntu and Windows on fe1245a3d61612b15b78270e9f49fe9dc6467988. A source comparison through 0eb989fe37bbe7c25fd38c11059c8409b02b7b5e found the setViewpoint command unchanged. The store and viewpoint UI files have changed since the historical checks. See docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md. Physical disk save and installed Windows acceptance remain unrun.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2708,7 +2716,7 @@
         "remaining": "Viewpoint CRUD/binding и projection сохраняют полную модель. Имеются ограниченные user-defined subsets; соответствие полному набору normative viewpoints не утверждается.",
         "verification": "Historical inspection retained; prior issue/PR deltas must be verified against every original criterion before closure."
       },
-      "implementation_ledger": "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+      "implementation_ledger": "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md"
     },
     {
       "id": "A-EDITOR-090",

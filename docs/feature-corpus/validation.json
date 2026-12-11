@@ -38,7 +38,7 @@
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "fb5343abfb205b5b7f7574f8159d68455d7d33029bfed45dbd7e3b7b3d564960",
+    "docs/feature-corpus/program.json": "29a7236f8532c7dd99a39e9eb03608e9c5429a77e01842022f6d8f4c0690cc46",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
     "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "43bf23fac29587e18219b723e340c4e830489b2fa928efd9f7221a3199147e10"
   },
@@ -132,6 +132,24 @@
       "ledger": "docs/feature-corpus/program.json",
       "current_main_renderer": "UNRUN",
       "installed_windows_native": "UNRUN"
+    },
+    "renderer_evidence_refresh": {
+      "updated_at": "2026-11-25",
+      "issue": 19,
+      "scenario_date": "2026-11-18",
+      "scenario_source_sha": "3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b",
+      "merged_implementation_pr": "https://github.com/smart-tinker/arkita/pull/1",
+      "merged_implementation_commit": "bc4b413b052bf1fff43ed2d9c9022b67681eb3e7",
+      "accepted_record": "A-EDITOR-089; both numbered criterion bullets; Windows acceptance remains unrun.",
+      "reported_renderer_records": "A-ADV-021/022/023 are summarized from the existing coordinator handoff; raw receipts were unavailable to this update and were not rerun.",
+      "a_editor_089_receipt_sha256": "9c2ebc05cfc107b51ceb6ed91ac2e12c9f5b402e047bed0466a04c973e3bc25d",
+      "status_summary": "Of the eight issue #19 records, A-EDITOR-089 is accepted and seven remain acceptance-pending; issue #19 remains open. All 339 program IDs are preserved.",
+      "unrun_boundaries": "Physical disk save for A-EDITOR-089 and installed Windows/native acceptance remain unrun.",
+      "ledger": "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md",
+      "manifest_scope": "The 13 listed manifest paths are retained. Only the program.json digest changes for the issue #19 evidence update.",
+      "historical_extended_ci_sha": "fe1245a3d61612b15b78270e9f49fe9dc6467988",
+      "historical_extended_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/45178717375",
+      "static_readback_sha": "0eb989fe37bbe7c25fd38c11059c8409b02b7b5e"
     }
   },
   "issue14_criterion_review_update": {
