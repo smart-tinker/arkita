@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { setup, production } from './app-test-fixture.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/project-file.js';
+import { viewpointGraph } from '../../schemka-model-core/fixtures/viewpoint-project.js';
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 test(`${production ? 'production' : 'source'} ordinary tree mixed selection reaches group inspector and fixed-owner bulk properties with exact Undo`, async t => {
  const h = await setup(t), state = conceptProject(); state.elements[0].properties = [{ key: 'owner', value: 'A' }]; state.relationships[0].properties = [{ key: 'owner', value: 'B' }]; const before = Buffer.from(serializeProjectFile(state)); await h.load(before);
@@ -37,4 +39,62 @@ test('actual catalogue group moves all selected concepts through context preview
  h.$('catalog-folder-dialog').querySelector('form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true })); assert.equal(h.$('catalog-folder-dialog').open, false, h.$('catalog-folder-dialog').querySelector('.error').textContent);
  const state = deserializeProjectFile(await h.download()); assert.deepEqual(state.folders.find(folder => folder.id === folderId).members.map(item => item.id).sort(), [...ids].sort()); assert.match(h.$('history-state').textContent, /1 действий/);
  h.$('undo').click(); assert.deepEqual(await h.download(), bytes);
+});
+
+test(`${production ? 'production' : 'source'} catalogue explains a missing or viewpoint-hidden drawing without changing the model`, async t => {
+  const h = await setup(t), { state, ids, draws } = viewpointGraph();
+  const baseline = Buffer.from(serializeProjectFile(state));
+  const style = h.document.createElement('style');
+  style.textContent = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  h.document.head.append(style);
+  await h.load(baseline);
+
+  const activate = name => {
+    const id = state.views.find(entry => entry.view.name === name).view.id;
+    h.document.querySelector(`.catalog [data-view-scope="tree"][data-view-id="${id}"]`).click();
+    assert.equal(h.$('view-title').textContent, name);
+  };
+  const choose = (kind, id) => {
+    const selector = `.catalog button[data-${kind}-id="${id}"]`;
+    h.document.querySelector(selector).click();
+    assert.equal(h.document.querySelector(selector).getAttribute('aria-pressed'), 'true');
+  };
+  const canvas = h.$('canvas'), status = h.$('status'), external = h.$('external-feedback');
+  const unchanged = name => {
+    assert.equal(h.$('view-title').textContent, name);
+    assert.match(h.$('history-state').textContent, /0 действий/);
+    assert.equal(h.$('undo').disabled, true);
+    assert.equal(h.$('redo').disabled, true);
+    assert.equal(h.$('file-state').dataset.dirty, 'false');
+  };
+
+  activate('Governed');
+  assert.equal(status.getAttribute('role'), 'status');
+  assert.equal(status.getAttribute('aria-live'), 'polite');
+  for (const [kind, symbol] of [['element', 'X'], ['relationship', 'S']]) {
+    assert.equal(canvas.querySelector(`[data-id="${draws[symbol]}"]`), null);
+    choose(kind, ids[symbol]);
+    assert.match(status.textContent, /рисунок в текущем виде скрыт фильтром viewpoint/i);
+    assert.equal(canvas.querySelector('.selected'), null);
+    unchanged('Governed');
+  }
+
+  choose('element', ids.A);
+  assert.equal(canvas.querySelector(`[data-id="${draws.A}"]`).getAttribute('aria-pressed'), 'true');
+  assert.match(status.textContent, /^Объект выбран(?:$| · )/);
+  unchanged('Governed');
+
+  activate('Unbound');
+  h.$('preferences-button').click();
+  h.$('preferences-display-statusBar').checked = false;
+  h.$('preferences-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(h.window.getComputedStyle(status.closest('footer')).display, 'none');
+  choose('element', ids.A);
+  assert.equal(external.hidden, false);
+  assert.notEqual(h.window.getComputedStyle(external).display, 'none');
+  assert.equal(external.getAttribute('role'), 'alert');
+  assert.match(external.textContent, /в текущем виде нет рисунка этого объекта/i);
+  assert.equal(canvas.querySelector('.selected'), null);
+  unchanged('Unbound');
+  assert.deepEqual(await h.download(), baseline);
 });
