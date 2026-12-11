@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { setup, production } from './app-test-fixture.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/project-file.js';
+import { fixtureId } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { viewpointGraph } from '../../schemka-model-core/fixtures/viewpoint-project.js';
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 test(`${production ? 'production' : 'source'} ordinary tree mixed selection reaches group inspector and fixed-owner bulk properties with exact Undo`, async t => {
@@ -187,4 +188,70 @@ test('linked selection can be disabled independently of drawing effects and keep
   assert.equal(h.$('redo').disabled, true);
   assert.equal(h.$('file-state').dataset.dirty, 'false');
   assert.deepEqual(await h.download(), bytes);
+});
+
+test(`${production ? 'production' : 'source'} Where-used Escape returns to independent catalogue properties`, async t => {
+  const h = await setup(t), { state, ids, draws } = viewpointGraph();
+  const governed = state.views.find(entry => entry.view.name === 'Governed');
+  const unbound = state.views.find(entry => entry.view.name === 'Unbound');
+  const otherDrawingId = fixtureId('occ', 100);
+  const original = governed.occurrences.find(item => item.id === draws.A);
+  unbound.occurrences.push({ ...structuredClone(original), id: otherDrawingId });
+  const bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  h.document.querySelector(`[data-view-scope="tree"][data-view-id="${governed.view.id}"]`).click();
+  for (const section of h.document.querySelectorAll('.catalog details')) section.open = true;
+
+  h.$('preferences-button').click();
+  h.$('preferences-behavior-linkedSelection').checked = false;
+  h.$('preferences-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(h.$('preferences-dialog').open, false);
+
+  const rowA = () => h.document.querySelector(`.catalog button[data-element-id="${ids.A}"]`);
+  const activeView = () => h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId;
+  const selectedDrawing = () => h.$('canvas').querySelector('[data-kind="occurrence"].selected');
+  const inspectorId = () => h.$('inspector-content').querySelector('.object-name').dataset.renameId;
+  const historyState = () => [h.$('history-state').textContent, h.$('undo').disabled, h.$('redo').disabled, h.$('file-state').dataset.dirty];
+  h.$('canvas').querySelector(`[data-id="${draws.D}"]`).dispatchEvent(new h.window.KeyboardEvent('keydown', {
+    key: 'Enter', bubbles: true, cancelable: true,
+  }));
+  rowA().click();
+  assert.equal(rowA().getAttribute('aria-pressed'), 'true');
+  assert.equal(selectedDrawing().dataset.id, draws.D);
+  const history = historyState();
+
+  const dialog = h.$('where-used-dialog');
+  const openUsagesOfA = () => {
+    h.document.querySelector('[data-command="inspector-button"]').click();
+    assert.equal(h.$('inspector-panel').open, true);
+    assert.equal(inspectorId(), ids.A, 'Properties starts on catalogue A');
+    const action = h.$('inspector-content').querySelector('[data-inspector-action="where-used"]');
+    action.focus();
+    action.click();
+    assert.equal(dialog.open, true);
+    assert.equal(h.$('inspector-panel').open, false);
+  };
+  openUsagesOfA();
+  dialog.dispatchEvent(new h.window.Event('cancel', { cancelable: true }));
+  assert.equal(dialog.open, false);
+  assert.equal(h.$('inspector-panel').open, true);
+  const restoredId = inspectorId();
+  assert.equal(h.document.activeElement.dataset.inspectorAction, 'where-used');
+  assert.equal(rowA().getAttribute('aria-pressed'), 'true');
+  assert.equal(selectedDrawing().dataset.id, draws.D);
+  assert.equal(activeView(), governed.view.id);
+  assert.deepEqual(historyState(), history);
+  h.$('inspector-close').click();
+  assert.deepEqual(await h.download(), bytes, 'Escape preserves saved bytes');
+
+  openUsagesOfA();
+  h.$('where-used-list').querySelector(`[data-drawing-id="${otherDrawingId}"]`).click();
+  assert.equal(dialog.open, false);
+  assert.equal(activeView(), unbound.view.id);
+  assert.equal(selectedDrawing().dataset.id, otherDrawingId);
+  assert.equal(h.document.activeElement, selectedDrawing());
+  assert.deepEqual(historyState(), history);
+  assert.deepEqual(await h.download(), bytes, 'Explicit Where-used navigation preserves saved bytes');
+
+  assert.equal(restoredId, ids.A, 'Escape must restore catalogue A properties, not the selected canvas D');
 });
