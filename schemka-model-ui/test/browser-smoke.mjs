@@ -959,8 +959,14 @@ const canvas = canvasFixture();
       }, 0);
     };
     for (const theme of ['dark', 'light']) {
-      await page.locator('#theme-mode').selectOption(theme);
+      const themeControl = page.locator('#theme-mode');
+      await themeControl.selectOption(theme);
+      await themeControl.focus();
       assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+      for (const group of [ellipse, rounded, custom]) {
+        assert.equal(await group.evaluate(item => item.matches(':focus, :focus-visible, .selected, [aria-pressed="true"]')),
+          false, `${theme}: baseline shapes have neither focus nor selection`);
+      }
       const normal = await appearance(rounded);
       assert.notEqual(normal.stroke, 'none', `${theme}: reference Role has a visible border`);
       assert.deepEqual(await appearance(ellipse), normal, `${theme}: unstyled ellipse matches the Role notation paint`);
