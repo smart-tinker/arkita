@@ -304,6 +304,12 @@ function paintSelection(view = model.view) {
   $('selection-summary').textContent = model.selections.length > 1 ? `Выбрано: ${model.selections.length} · опора ${model.selection.id.slice(-8)}` : '';
   fragmentClipboard?.refresh();
 }
+function selectFromCatalog(concept) {
+  if (preferenceState.behavior.linkedSelection) { selectCatalogConcept(concept); return; }
+  catalogSelection.setPrimary(concept);
+  panel(detachedCatalog?.detached ? 'canvas' : 'catalog');
+  renderInspector();
+}
 function selectCatalogConcept(concept) {
   const view = model.view, relationship = concept.kind === 'relationship';
   const findDrawing = entry => relationship ? entry?.connections.find(item => item.relationshipId === concept.id)
@@ -352,7 +358,7 @@ function makeCatalogMemberRow(ref, item, { state, view, selected, records, catal
   row.dataset.focusKey = `row-${kind}-${id}`;
   row.dataset.catalogKind = kind; row.dataset.catalogId = id;
   const label = catalogLabel ?? (kind === 'relationship' ? linkName(item) : displayName(item));
-  const choose = button('', () => { cancelGesture(); if (kind === 'view') activateView(id); else selectCatalogConcept(ref); }, kind === 'view' ? 'view-button' : kind === 'relationship' ? 'relationship-button' : 'element-button');
+  const choose = button('', () => { cancelGesture(); if (kind === 'view') activateView(id); else selectFromCatalog(ref); }, kind === 'view' ? 'view-button' : kind === 'relationship' ? 'relationship-button' : 'element-button');
   choose.dataset[`${kind}Id`] = id; choose.dataset.focusKey = `${kind === 'view' ? 'tree' : kind}-${id}`;
   choose.dataset.renameKind = kind; choose.dataset.renameId = id;
   choose.setAttribute('aria-pressed', String(kind === 'view' ? model.viewId === id : selected?.kind === kind && selected.id === id));
@@ -425,10 +431,11 @@ function renderInspector() {
   const container = $('inspector-content');
   const advancedOpen = container.querySelector('.inspector-advanced')?.open ?? false;
   container.replaceChildren();
-  if (catalogSelection?.renderInspector(container)) { $('inspector-button').disabled = false; restoreFocus(bookmark); return; }
+  if ((preferenceState.behavior.linkedSelection || catalogSelection?.inScope) && catalogSelection?.renderInspector(container)) { $('inspector-button').disabled = false; restoreFocus(bookmark); return; }
   const { state, occurrence, connection, element, relationship, concept } = selectedObjects();
   const visual = ['visualNode', 'visualConnector'].includes(model.selection?.kind) && drawingFor(model.view, model.selection);
-  $('inspector-button').disabled = !element && !relationship && !visual;
+  const catalogPrimary = !preferenceState.behavior.linkedSelection && catalogSelection?.inScope && catalogSelection.primary;
+  $('inspector-button').disabled = !element && !relationship && !visual && !catalogPrimary;
   if (visual) {
     container.append(node('h3', displayName(visual)), node('p', 'Рисунок текущего представления', 'inspector-note'),
       button('Изменить…', () => visualsUI.editSelected()), button('Оформление…', () => visualsUI.styleSelected()),
@@ -1066,6 +1073,7 @@ svg.addEventListener('keydown', event => {
   const target = event.target.closest('[data-id]');
   if (target && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'Enter' || event.key === ' ')) {
     if (event.shiftKey) event.stopPropagation();
+    catalogSelection?.scopeFromCanvas();
     event.preventDefault(); select({ kind: target.dataset.kind, id: target.dataset.id }, true, event.shiftKey ? 'toggle' : 'replace');
   }
 });
@@ -1271,7 +1279,7 @@ function propertyEditorBlocked() {
 }
 objectProperties = installObjectProperties({ document, model, openLink: url => documentationEditor.openLink(url), readResizeBehavior: () => preferenceState.behavior.resizeChildren, openDialog, render, status, blocked: propertyEditorBlocked });
 metadataUI = installMetadataUI({ document, model, readLocation: async () => { const token = projectSession.documentToken, result = await window.schemkaDesktop?.documentLocation?.(token); if (result?.status === 'error') throw Error(result.message || 'Путь недоступен'); return token === projectSession.documentToken && result?.status === 'ok' ? result.path : null; }, openDialog, documentationEditor, objectProperties, blocked: workbenchBlocked, status });
-catalogFolders = installCatalogFolders({ document, window, preferences, model, readSelection: () => catalogSelection?.owners ?? [], canvas: svg, render, status, openDialog, blocked: workbenchBlocked, selectConcept: selectCatalogConcept,
+catalogFolders = installCatalogFolders({ document, window, preferences, model, readSelection: () => catalogSelection?.owners ?? [], canvas: svg, render, status, openDialog, blocked: workbenchBlocked, selectConcept: selectFromCatalog,
   activateView, makeMemberRow: makeCatalogMemberRow,
   addConcept(concept, point = null) {
     if (concept.kind === 'relationship') relatedDrawingsUI.open(concept.id, point);
@@ -1323,6 +1331,7 @@ modelAnalysis = installModelAnalysis({ document, window, preferences, model, ope
     else {
       select(target, false); panel('catalog');
       const item = catalogFolders.reveal(target);
+      if (!preferenceState.behavior.linkedSelection) catalogSelection.setPrimary(target);
       for (let ancestor = item?.parentElement; ancestor; ancestor = ancestor.parentElement) if (ancestor.tagName === 'DETAILS') ancestor.open = true;
       item?.scrollIntoView?.({ block: 'nearest' }); item?.focus();
     }
@@ -1338,7 +1347,8 @@ installWorkbench({ document, window, preferences, onDefaultPaste: () => fragment
 workspace = installWorkspace({ document, window, preferences, blocked: workbenchBlocked, status, openDialog, panel, beforeHelp: cancelGesture,
   canHelp: () => !inline.active && !files.transient && !git?.transient && !gesture && !model.drag && !internalDrag?.active && !viewport?.active });
 detachedCatalog = installDetachedCatalog({ document, window, model, session: projectSession, preferences, blocked: workbenchBlocked, status, panel,
-  activate(ref, action) { if (action === 'add') menuActions.addOccurrence(ref); else if (ref.kind === 'view') activateView(ref.id); else selectCatalogConcept(ref); } });
+  readCatalogPrimary: () => catalogSelection?.primary,
+  activate(ref, action) { if (action === 'add') menuActions.addOccurrence(ref); else if (ref.kind === 'view') activateView(ref.id); else selectFromCatalog(ref); } });
 modelSearch = installModelSearch({ document, preferences, model, panel, selectConcept: selectCatalogConcept, openConcept: openInspector, openMetadata: owner => metadataUI.open(owner), activateView, blocked: workbenchBlocked, status, openDialog, render,
   revealDrawing(ref) {
     if (model.viewId !== ref.viewId) activateView(ref.viewId);
@@ -1348,7 +1358,9 @@ modelSearch = installModelSearch({ document, preferences, model, panel, selectCo
     if (bounds) viewport?.reveal(bounds);
     if (!document.querySelector('dialog[open]')) focusSelected();
   } });
-catalogSelection = installCatalogSelection({ document, model, openDialog, status, blocked: workbenchBlocked, onPrimary: selectCatalogConcept, editProperties: owners => modelSearch.advanced.open({ owners }) });
+catalogSelection = installCatalogSelection({ document, model, openDialog, status, blocked: workbenchBlocked, linkedSelection: () => preferenceState.behavior.linkedSelection,
+  onPrimary(ref) { if (preferenceState.behavior.linkedSelection) selectCatalogConcept(ref); else renderInspector(); },
+  editProperties: owners => modelSearch.advanced.open({ owners }) });
 svg.addEventListener('pointerdown', () => catalogSelection.scopeFromCanvas(), true);
 fragmentClipboard = installFragmentClipboard({ document, model, readPasteMode: () => preferenceState.behavior.pasteMode, session: projectSession, desktop: window.schemkaDesktop, openDialog, blocked: () => workbenchBlocked('clipboard'), perform, render, status, focus: focusSelected,
   imageSnapshot: () => rasterizeViewSvg(snapshotViewSvg(model.store.snapshot, model.viewId), { document, window }),
@@ -1381,10 +1393,13 @@ function activatePaletteEntry(entry, point = null) {
 specializationTools = installSpecializationTools({ document, model, enabled: () => preferenceState.behavior.specializations, activate: activatePaletteEntry });
 detachedPalette = installDetachedPalette({ document, window, model, session: projectSession, canvas: svg, blocked: workbenchBlocked, status, activate: activatePaletteEntry, readSpecializations: () => preferenceState.behavior.specializations });
 preferencesUI = installPreferencesUI({ document, window, preferences, session: projectSession, openDialog, blocked: workbenchBlocked, status,
-  capabilities: ['roundedLines','dirtyMarker','lazyTree','treePageSize','resizeChildren','pasteMode','viewLabelTemplate','viewNames','explainTypeChange','animateGraph','renameAfterCreate','magicOrder','proposeNestingCreate','proposeNestingReuse','proposeNestingMove','nestingParentTypes','nestingChildTypes','selectionEffect','width','height','nodeStyle','lineStyle','legend','zoomAtPointer','motion','duration','deleteWarning','quickAdd','viewpointHints','specializations','statusBar','hints','uiFont','diagramFont','diagramFontSize','borderFromFill','colors','searchTrigger','naturalSort','captionWrap'] });
+  capabilities: ['roundedLines','dirtyMarker','lazyTree','treePageSize','resizeChildren','pasteMode','viewLabelTemplate','viewNames','explainTypeChange','animateGraph','renameAfterCreate','magicOrder','proposeNestingCreate','proposeNestingReuse','proposeNestingMove','nestingParentTypes','nestingChildTypes','selectionEffect','linkedSelection','width','height','nodeStyle','lineStyle','legend','zoomAtPointer','motion','duration','deleteWarning','quickAdd','viewpointHints','specializations','statusBar','hints','uiFont','diagramFont','diagramFontSize','borderFromFill','colors','searchTrigger','naturalSort','captionWrap'] });
 if (teamProfile || teamProfileError) { const note = document.createElement('p'); note.className = 'inspector-note'; note.textContent = teamProfileError || `Командный профиль: ${teamProfile.name} · ${teamProfile.revision}. Личные сохранённые настройки имеют приоритет.`; $('preferences-dialog').append(note); }
 preferences.subscribe(settings => { preferenceState = settings; cancelGesture(); applyPreferencePresentation(document, window, settings); paintStatus(); document.body.dataset.preferenceQuickAdd = String(settings.behavior.quickAdd); document.body.dataset.preferenceViewpointHints = String(settings.behavior.viewpointHints); contourCache = null; render(); if (preferenceStorageError) status(preferenceStorageError, 'error'); });
-$('inspector-button').addEventListener('click', () => openInspector(catalogSelection?.count > 1 ? catalogSelection.primary : model.selection));
+$('inspector-button').addEventListener('click', () => {
+  const useCatalog = preferenceState.behavior.linkedSelection ? catalogSelection?.count > 1 : catalogSelection?.inScope;
+  openInspector((useCatalog && catalogSelection.primary) || model.selection);
+});
 $('inspector-close').addEventListener('click', closeInspector);
 $('inspector-panel').addEventListener('cancel', event => { event.preventDefault(); closeInspector(); });
 $('inspector-content').addEventListener('click', event => {

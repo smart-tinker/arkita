@@ -98,3 +98,73 @@ test(`${production ? 'production' : 'source'} catalogue explains a missing or vi
   unchanged('Unbound');
   assert.deepEqual(await h.download(), baseline);
 });
+
+test('linked selection can be disabled independently of drawing effects and keeps explicit navigation and exact model bytes', async t => {
+  const h = await setup(t), { state, ids, draws } = viewpointGraph();
+  const bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  const viewId = state.views.find(entry => entry.view.name === 'Governed').view.id;
+  h.document.querySelector('.catalog [data-view-scope="tree"][data-view-id="' + viewId + '"]').click();
+  for (const section of h.document.querySelectorAll('.catalog details')) section.open = true;
+
+  const tree = ref => h.document.querySelector('.catalog button[data-element-id="' + ids[ref] + '"]');
+  const shape = ref => h.$('canvas').querySelector('[data-id="' + draws[ref] + '"]');
+  const pressed = element => element.getAttribute('aria-pressed');
+  const key = (symbol, shiftKey = false) => shape(symbol).dispatchEvent(new h.window.KeyboardEvent('keydown', {
+    key: 'Enter', bubbles: true, cancelable: true, shiftKey,
+  }));
+  const changeLink = (from, to) => {
+    h.$('preferences-button').click();
+    const input = h.$('preferences-behavior-linkedSelection');
+    assert.equal(input.type, 'checkbox');
+    assert.equal(input.checked, from);
+    input.checked = to;
+    h.$('preferences-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(h.$('preferences-dialog').open, false);
+    assert.equal(JSON.parse(h.window.localStorage.getItem('arkita.preferences.v1')).settings.behavior.linkedSelection, to);
+  };
+
+  tree('A').click();
+  assert.equal(pressed(shape('A')), 'true');
+  key('D');
+  assert.equal(pressed(tree('D')), 'true');
+  assert.equal(pressed(tree('A')), 'false');
+
+  changeLink(true, false);
+  tree('A').click();
+  assert.equal(pressed(tree('A')), 'true');
+  assert.equal(pressed(tree('D')), 'false');
+  assert.equal(pressed(shape('D')), 'true');
+  tree('D').dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, ctrlKey: true }));
+  assert.equal(pressed(tree('A')), 'true');
+  assert.equal(pressed(tree('D')), 'true');
+  assert.equal(pressed(shape('A')), 'false');
+
+  key('A');
+  assert.equal(pressed(tree('A')), 'true');
+  assert.equal(pressed(tree('D')), 'true');
+  assert.equal(pressed(shape('D')), 'false');
+  key('D', true);
+  assert.equal(pressed(shape('A')), 'true');
+  assert.equal(pressed(shape('D')), 'true');
+  assert.equal(h.$('catalog-selection-summary').hidden, false);
+
+  tree('X').click();
+  assert.doesNotMatch(h.$('status').textContent, /рисунок .* скрыт фильтром/);
+  assert.equal(pressed(shape('A')), 'true');
+  h.$('model-search').value = ids.D;
+  h.$('model-search').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  h.$('model-search-results').querySelector('[data-search-id="' + ids.D + '"]').click();
+  assert.equal(pressed(shape('D')), 'true');
+  assert.equal(pressed(shape('A')), 'false');
+  h.$('model-search-clear').click();
+
+  changeLink(false, true);
+  tree('X').click();
+  assert.match(h.$('status').textContent, /рисунок в текущем виде скрыт фильтром viewpoint/i);
+  assert.equal(h.$('view-title').textContent, 'Governed');
+  assert.equal(h.$('undo').disabled, true);
+  assert.equal(h.$('redo').disabled, true);
+  assert.equal(h.$('file-state').dataset.dirty, 'false');
+  assert.deepEqual(await h.download(), bytes);
+});
