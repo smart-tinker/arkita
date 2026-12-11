@@ -31,14 +31,16 @@
     "docs/feature-corpus/README.md": "1662e6f9c8f7030315108809c43754a8e091634bbc12053ac5794cda50108c7c",
     "docs/feature-corpus/ROADMAP.md": "ed7fb3f8d681ba19509dce9b2a575c205a708e7c4eddf3055e31aa69d0391f9c",
     "docs/feature-corpus/WINDOWS-ACCEPTANCE.md": "ce4c15096301e3808abf459961cc97edf47069ce24fd20af970e1dc774e0761b",
-    "docs/feature-corpus/advanced.md": "212cd4b915b81d6c35a15175dd93adfd474f245b1040d28ae3f97b111beee9ff",
+    "docs/feature-corpus/advanced.md": "640687d64eb01090034f345b0eee50a1262786ec8ee3e3e2e2799865c4a8ed3a",
     "docs/feature-corpus/coverage.json": "b685ecd17a0e087f1954fd1b6c4620555aad42ede65afc7ab70ba2a475800227",
     "docs/feature-corpus/editor.md": "6394248b6e190525fab264433a5ab57bda0d05d85fa843d7de381c6234ab9b1c",
     "docs/feature-corpus/extensions.md": "67b2af8b16dacdca3be59e56208a8ecdb15854c246cf52796cf5a96b16376a2f",
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "c51c8aeb7fd6a543dc94f40d8672caec9ecb200860ed894bf9dd3a0fae15f2e9"
+    "docs/feature-corpus/program.json": "1c7b88257144815b7b2cb8c3c09bdcd69aaf7b92797c36e63404969c708f684b",
+    "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
+    "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "43bf23fac29587e18219b723e340c4e830489b2fa928efd9f7221a3199147e10"
   },
   "documentation_update": {
     "updated_at": "2026-10-19",
@@ -57,13 +59,13 @@
     "final_main_validation_receipt": "Exact final main SHA/tree and aggregate/syntax results are recorded in the final queue PR and completion report; this corpus PASS is not that runtime receipt."
   },
   "program_update": {
-    "updated_at": "2026-11-25",
+    "updated_at": "2026-11-28",
     "program_issue": 39,
-    "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
-    "scope": "Refresh issue #39 umbrella evidence against public main fe1245a3d61612b15b78270e9f49fe9dc6467988. For issue #20, exactly 21 of 25 criteria are accepted within documented contracts and four remain acceptance-pending: A-ADV-051, A-ADV-053, A-ADV-056, and A-ADV-063. A-ADV-045 is accepted on source/test and independent synthetic evidence using a substituted directory chooser; native picker and installed packaged write remain UNRUN. A-ADV-048 is accepted from Gnumeric 1.12.57 spreadsheet-text readback; its embedded CRLF normalized to LF in one cell. Installed Windows/native acceptance remains UNRUN; issue closure and release acceptance are not implied. Historical criterion cards, sources.md, coverage.json, original exclusions, and the 339-record inventory remain unchanged. The merged issue #19 renderer-evidence refresh accepts A-EDITOR-089 for its two numbered criteria; the other seven issue #19 records remain acceptance-pending, installed Windows/native acceptance remains unrun, and issue #19 stays open.",
+    "review_base": "344e8000138c7c118beda9aaa25e4de18b1ff855",
+    "scope": "Documentation-only current-main evidence update for A-EDITOR-022 after PR #171 merged. The exact tested PR head and merge commit have identical trees; accept only the two renderer bullets. Reconcile historical PR #68 receipts separately and keep A-EDITOR-012/013/014/015/024/098 pending where full current-main or criterion scope is not established. Preserve all 339 record IDs/order and other statuses; installed Windows/native acceptance remains UNRUN.",
     "records": 339,
     "original_exclusions": 9,
-    "runtime_acceptance": "Tracked per PR; installed Windows GUI acceptance for the exact package remains UNRUN.",
+    "runtime_acceptance": "A-EDITOR-022 accepted in renderer scope on exact tested tree; installed Windows/native acceptance remains UNRUN. Issue #12 remains open for the other 15 group-46 criteria.",
     "current_evidence_review": {
       "updated_at": "2026-11-12",
       "issue": 24,
@@ -73,67 +75,98 @@
       "ledger": "docs/feature-corpus/program.json"
     },
     "latest_evidence_review": {
-      "updated_at": "2026-11-25",
-      "issue": 20,
-      "source_sha": "fe1245a3d61612b15b78270e9f49fe9dc6467988",
-      "merged_bootstrap_pr": "https://github.com/smart-tinker/arkita/pull/1",
-      "extended_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/45178717375",
-      "accepted_count": 21,
-      "accepted_criteria": [
-        "A-ADV-044",
-        "A-ADV-045",
-        "A-ADV-046",
-        "A-ADV-047",
-        "A-ADV-048",
-        "A-ADV-049",
-        "A-ADV-050",
-        "A-ADV-052",
-        "A-ADV-055",
-        "A-ADV-057",
-        "A-ADV-058",
-        "A-ADV-059",
-        "A-ADV-060",
-        "A-ADV-061",
-        "A-ADV-062",
-        "A-ADV-064",
-        "A-ADV-065",
-        "A-ADV-066",
-        "A-EXT-019",
-        "A-EXT-020",
-        "A-EXT-034"
-      ],
-      "pending_count": 4,
-      "pending_criteria": [
-        "A-ADV-051",
-        "A-ADV-053",
-        "A-ADV-056",
-        "A-ADV-063"
-      ],
-      "result": "Independent QA accepted A-ADV-045 on public main 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b: all six CSV tables received consistent names across comma, semicolon, and tab delimiters; values were escaped; simulated ENOSPC on file two did not return saved and previously written files retained bytes. The directory chooser was substituted; native picker and installed packaged write remain UNRUN. The Model and Data chat performed the A-ADV-048 Gnumeric readback on exact current main fe1245a3d61612b15b78270e9f49fe9dc6467988, and the coordinator separately read back the saved workbook: Gnumeric 1.12.57 showed all seven synthetic values as strings without formulas; embedded CRLF remained in one cell and normalized to LF; canonical and spreadsheet-text remained separate and model export bytes were unchanged. Local receipt SHA-256 674e1c51468f32a3f2e4598d44bd5e896df9cc39979e05c19a2b26079d53f4d3. Earlier independent QA accepted A-ADV-047, A-ADV-049, A-ADV-050, A-ADV-057, A-ADV-065, and A-EXT-034. Prior CSV/XML/XLSX evidence remains recorded above. Exact-main Extended CI 45178717375 passed full tests and syntax on Ubuntu and Windows. Four criteria remain pending: A-ADV-051, A-ADV-053, A-ADV-056, and A-ADV-063. Installed Windows/native acceptance remains UNRUN; issue closure and release acceptance are not implied.",
-      "ledger": "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+      "updated_at": "2026-11-28",
+      "issue": 12,
+      "source_sha": "344e8000138c7c118beda9aaa25e4de18b1ff855",
+      "tested_pr": "https://github.com/smart-tinker/arkita/pull/171",
+      "tested_pr_head": "c902f557ccf44df5271461b23ae832e8332e55e3",
+      "merge_commit": "344e8000138c7c118beda9aaa25e4de18b1ff855",
+      "merge_tree_sha": "56b0d6d414781063133f06e7f4953d42eab9ecbb",
+      "tested_head_tree_sha": "56b0d6d414781063133f06e7f4953d42eab9ecbb",
+      "required_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/46195686113",
+      "codeql_run": "https://github.com/smart-tinker/arkita/actions/runs/46195686159",
+      "pr_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/46193431570",
+      "pr_codeql_run": "https://github.com/smart-tinker/arkita/actions/runs/46193431571",
+      "dependency_review_run": "https://github.com/smart-tinker/arkita/actions/runs/46193431480",
+      "result": "A-EDITOR-022 accepted in renderer scope: exact-head independent review PASS, PR CI/security checks passed on tested head, and merge tree equals tested tree; post-merge main CI and CodeQL passed on exact merge SHA. Two renderer bullets are closed. Installed Windows/native acceptance is UNRUN; issue #12 remains open for the other 15 group-46 criteria.",
+      "ledger": "docs/feature-corpus/program.json",
+      "installed_windows_native": "UNRUN",
+      "historical_pr68_reconciliation": {
+        "historical_source_sha": "3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b",
+        "historical_pr": "https://github.com/smart-tinker/arkita/pull/68",
+        "raw_receipts_independently_available": "no",
+        "result": "Keep A-EDITOR-012/013/014/015/024/098 pending. A-EDITOR-012 evidence is partial; A-EDITOR-013/014/015 results transfer only to described flows and do not prove full current criteria; A-EDITOR-024 is partial because app.js changed; A-EDITOR-098 only supports child-label refresh, not complete documentation/property/template behavior."
+      }
     },
-    "current_status_counts": {
-      "accepted": 22,
-      "acceptance-pending": 307,
-      "excluded": 9,
-      "alias": 1
+    "previous_evidence_review": {
+      "updated_at": "2026-11-13",
+      "issue": 12,
+      "source_sha": "f1a406dce2ffa23bb4394d9197a2723f5cb59071",
+      "required_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/43350873840",
+      "extended_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/43406746555",
+      "result": "Required CI/security passed. Extended CI passed on Ubuntu and Windows; criteria remain acceptance-pending because installed Windows GUI acceptance and independent review are not recorded.",
+      "ledger": "docs/feature-corpus/program.json"
+    },
+    "previous_latest_evidence_review_2026_11_27": {
+      "updated_at": "2026-11-27",
+      "issue": 12,
+      "source_sha": "9659f3ceff29dabdf9e09d1ab66ca893a07dfbbf",
+      "required_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/45926069910",
+      "codeql_run": "https://github.com/smart-tinker/arkita/actions/runs/45926069967",
+      "historical_renderer_source_sha": "3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b",
+      "historical_renderer_tree_sha": "04d0cc509e93c19471182f00c4ec30553008e07f",
+      "historical_renderer_pr": "https://github.com/smart-tinker/arkita/pull/68",
+      "historical_renderer_receipts": [
+        {
+          "scope": "selection/move/delete",
+          "browser": "Chromium 158.0.8127.18",
+          "sha256": "b33fb31cae36f45be88270111845e7e947b10594fd34508f84cd6b4ad7e1de69"
+        },
+        {
+          "scope": "navigation/bytes/history",
+          "browser": "Chrome 157.0.8103.38",
+          "sha256": "8ab3b1e9e8184714e724e2a242b9236ed42330d884702ce6d1e1484c3965ea08"
+        }
+      ],
+      "result": "Current-main CI and CodeQL passed. The two saved renderer receipts apply to historical main 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; catalog-folders.js and its focused tests are unchanged through current main, but app.js has additional selection/visual refresh changes. No current-main Chromium run is claimed. A-EDITOR-024 remains acceptance-pending; no closed_criteria added; installed Windows/native acceptance is UNRUN.",
+      "ledger": "docs/feature-corpus/program.json",
+      "current_main_renderer": "UNRUN",
+      "installed_windows_native": "UNRUN"
     },
     "renderer_evidence_refresh": {
       "updated_at": "2026-11-25",
       "issue": 19,
       "scenario_date": "2026-11-18",
       "scenario_source_sha": "3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b",
-      "compared_current_main_sha": "fe1245a3d61612b15b78270e9f49fe9dc6467988",
       "merged_implementation_pr": "https://github.com/smart-tinker/arkita/pull/1",
       "merged_implementation_commit": "bc4b413b052bf1fff43ed2d9c9022b67681eb3e7",
-      "current_main_extended_ci": "https://github.com/smart-tinker/arkita/actions/runs/45178717375",
       "accepted_record": "A-EDITOR-089; both numbered criterion bullets; Windows acceptance remains unrun.",
       "reported_renderer_records": "A-ADV-021/022/023 are summarized from the existing coordinator handoff; raw receipts were unavailable to this update and were not rerun.",
       "a_editor_089_receipt_sha256": "9c2ebc05cfc107b51ceb6ed91ac2e12c9f5b402e047bed0466a04c973e3bc25d",
       "status_summary": "Of the eight issue #19 records, A-EDITOR-089 is accepted and seven remain acceptance-pending; issue #19 remains open. All 339 program IDs are preserved.",
       "unrun_boundaries": "Physical disk save for A-EDITOR-089 and installed Windows/native acceptance remain unrun.",
       "ledger": "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md",
-      "manifest_scope": "Only program.json is in the SHA-256 manifest for these changes; the issue report is explicitly excluded and docs/CUSTOMIZATION.md is outside the corpus manifest. Historical coverage and source cards are unchanged."
+      "manifest_scope": "The 13 listed manifest paths are retained. Only the program.json digest changes for the issue #19 evidence update.",
+      "historical_extended_ci_sha": "fe1245a3d61612b15b78270e9f49fe9dc6467988",
+      "historical_extended_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/45178717375",
+      "static_readback_sha": "0eb989fe37bbe7c25fd38c11059c8409b02b7b5e"
+    },
+    "issue20_evidence_refresh": {
+      "issue": 20,
+      "source_sha": "f00e7325f67183246dd2567b0c3723ef3f069131",
+      "historical_draft_head": "f422dd3f26185fbeb3ad1cbeba67c189075cba9e",
+      "report": "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+      "criteria_pending": 25,
+      "installed_windows_native": "UNRUN"
     }
+  },
+  "issue14_criterion_review_update": {
+    "updated_at": "2026-11-28",
+    "issue": 14,
+    "review_base": "1663354c4e0bedeec0db4718922597179bd1cf7b",
+    "ledger": "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md",
+    "criteria": 40,
+    "result": "All 40 mapped criteria remain acceptance-pending; closed_criteria is empty and Windows acceptance is UNRUN.",
+    "scope": "GitHub-only documentation sync from prior map base 789f29f797bb13585e8e1227245617d3c704efb6 to current main 1663354c4e0bedeec0db4718922597179bd1cf7b. Updates current-main evidence for A-EDITOR-051/056 from merged PR #104 and A-EDITOR-057 from merged PR #129; the other mapped criteria are carried forward without a fresh source review. All 339 registry IDs/order/statuses, 9 exclusions and alias A-EDITOR-126 of A-ADV-020 are preserved. Issue #14 remains open; no criterion is closed. No application tests, runtime, package, browser or native Windows/userVM acceptance were run. Historical checked_at/result and baseline checks remain unchanged; only program.json and the issue-14 map SHA-256 entries were refreshed."
   }
 }
