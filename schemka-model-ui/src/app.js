@@ -794,8 +794,22 @@ function askDelete(kind, id) {
   let lines, command;
   if (global) {
     const impact = model.impact({ kind, id });
-    const views = model.store.snapshot.views.filter(entry => impact.viewIds.includes(entry.view.id)).map(entry => displayName(entry.view));
-    lines = [`Элементов: ${impact.elementIds.length}`, `Junctions: ${impact.junctionIds.length}`, `Отношений: ${impact.relationshipIds.length}`, `Экземпляров: ${impact.occurrenceIds.length}`, `Соединений: ${impact.connectionIds.length}`, `Затронутые виды: ${views.join(', ') || 'нет'}`];
+    const state = model.store.snapshot, viewIds = new Set(impact.viewIds);
+    const relationshipNames = new Map(state.relationships.map(item => [item.id, displayName(item)]));
+    const conceptNames = new Map([
+      ...state.elements.map(item => [`element:${item.id}`, displayName(item)]),
+      ...state.junctions.map(item => [`junction:${item.id}`, displayName(item)]),
+    ]);
+    const occurrences = new Set(impact.occurrenceIds), connections = new Set(impact.connectionIds);
+    const targetName = kind === 'relationship' ? relationshipNames.get(id) : conceptNames.get(`${kind}:${id}`);
+    lines = [`Удаляемый объект: «${targetName}»`, `Элементов: ${impact.elementIds.length}`, `Junctions: ${impact.junctionIds.length}`, `Отношений: ${impact.relationshipIds.length}`, `Экземпляров: ${impact.occurrenceIds.length}`, `Соединений: ${impact.connectionIds.length}`];
+    for (const relationId of impact.relationshipIds) if (kind !== 'relationship' || relationId !== id) lines.push(`Зависимое отношение: «${relationshipNames.get(relationId)}»`);
+    for (const entry of state.views) {
+      const viewName = displayName(entry.view);
+      if (viewIds.has(entry.view.id)) lines.push(`Затронутое представление: «${viewName}»`);
+      for (const occurrence of entry.occurrences) if (occurrences.has(occurrence.id)) lines.push(`Изображение: «${conceptNames.get(`${occurrence.concept.kind}:${occurrence.concept.id}`)}» · «${viewName}»`);
+      for (const connection of entry.connections) if (connections.has(connection.id)) lines.push(`Соединение: «${relationshipNames.get(connection.relationshipId)}» · «${viewName}»`);
+    }
     command = kind === 'junction' ? { type: 'deleteJunctionFromModel', junctionId: id } : kind === 'element' ? { type: 'deleteElementFromModel', elementId: id } : { type: 'deleteRelationshipFromModel', relationshipId: id };
     $('delete-title').textContent = kind === 'junction' ? 'Удалить junction из всей модели?' : kind === 'element' ? 'Удалить элемент из всей модели?' : 'Удалить отношение из всей модели?';
     $('delete-description').textContent = 'Будут удалены объект и все перечисленные зависимости во всех представлениях.';
@@ -856,6 +870,23 @@ $('about-button').addEventListener('click', async () => {
 });
 $('fit-button').addEventListener('click', () => { cancelGesture(); viewport?.reset(); fit = true; const bookmark = focusBookmark(); renderCanvas(); restoreFocus(bookmark); status('Все элементы вписаны в полотно'); });
 for (const item of document.querySelectorAll('[data-panel]')) item.addEventListener('click', () => { inline.cancel(false); cancelGesture(); panel(item.dataset.panel); });
+const historyActionNames = {
+  bulkUpdateMetadata: 'Массовое изменение метаданных', generateView: 'Создание представления по модели',
+  pastePortableFragment: 'Вставка фрагмента модели', removeFragment: 'Удаление фрагмента', moveFragment: 'Перенос фрагмента', pasteFragment: 'Вставка фрагмента',
+  applyProjectSnapshot: 'Применение изменений модели', createViewpoint: 'Создание viewpoint', updateViewpoint: 'Изменение viewpoint', setViewpoint: 'Назначение viewpoint', deleteViewpoint: 'Удаление viewpoint',
+  createCustomizationProfile: 'Создание профиля оформления', updateCustomizationProfile: 'Изменение профиля оформления', deleteCustomizationProfile: 'Удаление профиля оформления', setProfileApplication: 'Применение профиля оформления', removeProfileApplication: 'Снятие профиля оформления',
+  changeConceptTypes: 'Изменение типов концептов', changeConceptType: 'Изменение типа концепта', renameProject: 'Переименование модели', updateMetadata: 'Изменение метаданных',
+  renameView: 'Переименование представления', createView: 'Создание представления', deleteView: 'Удаление представления', duplicateView: 'Дублирование представления',
+  createElementAndOccurrence: 'Создание элемента и рисунка', createElementAndRelationship: 'Создание элемента и отношения', addOccurrence: 'Добавление рисунка элемента', updateConceptDocumentation: 'Изменение документации элемента', renameElement: 'Переименование элемента', updateConceptProperties: 'Изменение свойств элемента',
+  renameRelationship: 'Переименование отношения', updateRelationshipMultiplicity: 'Изменение кратности отношения', alignDrawings: 'Выравнивание рисунков', moveDrawings: 'Перемещение выбранных рисунков', moveOccurrence: 'Перемещение рисунка', resizeOccurrence: 'Изменение размера рисунка',
+  createJunctionAndOccurrence: 'Создание junction и рисунка', renameJunction: 'Переименование junction', updateJunctionType: 'Изменение типа junction', updateRelationshipJunctionRole: 'Изменение роли junction в отношении',
+  createRelationshipAndConnection: 'Создание отношения и соединения', addConnection: 'Добавление соединения', updateConnectionLayout: 'Изменение маршрута соединения', resetConnectionLayout: 'Сброс маршрута соединения', insertConnectionAnchor: 'Добавление точки маршрута', moveConnectionAnchor: 'Перемещение точки маршрута', removeConnectionAnchor: 'Удаление точки маршрута', rebindConnectionEndpoint: 'Переподключение конца отношения',
+  removeDrawings: 'Удаление выбранных рисунков', removeVisualNode: 'Удаление визуального элемента', removeVisualConnector: 'Удаление визуальной связи', removeConnection: 'Удаление соединения', removeOccurrence: 'Удаление рисунка элемента',
+  deleteElementFromModel: 'Удаление элемента из модели', deleteJunctionFromModel: 'Удаление junction из модели', deleteRelationshipFromModel: 'Удаление отношения из модели', setDrawingLocked: 'Изменение блокировки рисунка', setViewPresentation: 'Изменение оформления представления',
+  createFolder: 'Создание папки модели', updateFolder: 'Изменение папки модели', moveFolderMembers: 'Перемещение объектов между папками', deleteFolder: 'Удаление папки модели', createElementInModel: 'Создание элемента в модели', createJunctionInModel: 'Создание junction в модели', duplicateConcept: 'Дублирование концепта',
+  setCustomizationProfileImage: 'Изменение изображения профиля', createAsset: 'Добавление ресурса', replaceAsset: 'Замена ресурса', deleteAsset: 'Удаление ресурса', createVisualNode: 'Создание визуального элемента', updateVisualNode: 'Изменение визуального элемента', createVisualConnector: 'Создание визуальной связи', updateVisualConnector: 'Изменение визуальной связи',
+  updateDrawingStyle: 'Изменение оформления рисунка', resetDrawingStyle: 'Сброс оформления рисунка', reparentDrawing: 'Изменение вложенности рисунка', resizeDrawing: 'Изменение размера рисунка',
+};
 function history(action) {
   if (workspace?.active) return;
   whereUsed?.cancel();
@@ -868,7 +899,8 @@ function history(action) {
   if (!result) return;
   render();
   const names = model.store.snapshot.views.filter(entry => result.affectedViewIds.includes(entry.view.id)).map(entry => displayName(entry.view));
-  status(`${action === 'undo' ? 'Отменено' : 'Повторено'} · ${names.join(', ') || 'общая модель'}`);
+  const actionName = Object.hasOwn(historyActionNames, result.command) ? historyActionNames[result.command] : 'Изменение модели';
+  status(`${action === 'undo' ? 'Отменено' : 'Повторено'} · ${actionName} · ${names.join(', ') || 'общая модель'}`);
 }
 $('undo').addEventListener('click', () => history('undo'));
 $('redo').addEventListener('click', () => history('redo'));
@@ -1188,6 +1220,7 @@ files = installFileActions({ document, window, model, readDirtyMarker: () => pre
   svgSnapshot: () => exportViewSvg({ canvas: svg, title: model.view.view.name,
     bounds: viewGeometryBounds(model.view.occurrences, model.view.connections, occurrenceContourFor(), notationUI.storedGeometry, displayedLabelBounds) }),
   blocked: () => Boolean(git?.transient),
+  routeImageDrop: (event, file) => visualsUI?.routeImageDrop(event, file),
   canSave: () => !workspace?.active && !hostPolicyUI?.transient && !automationUI?.transient && !git?.transient && !inline.active && !gesture && !internalDrag.active && !smartRelationship.enabled && !layoutEditor.active && !fragmentClipboard?.active && !exportReportUI?.active && !interchangeUI?.transient && !templatesUI?.transient && !editingTools?.active && !visualsUI?.enabled && !model.drag && !objectProperties?.active && !document.querySelector('dialog[open]:not(#file-dialog)'),
   readInteractionGeneration: readEditingGeneration,
   render, status, openDialog, afterLoad() { catalogSelection?.reset(); whereUsed?.cancel(); viewport?.clear(); objectProperties?.cancel(); clearPendingCaptions(); documentationEditor.cancel(); viewpointUI.cancel(); customizationUI.cancel(); multiplicityEditor.cancel(); model.afterLoad(); viewTabs?.reset(); modelAnalysis?.reset(); contextHints?.reset(); fragmentClipboard?.refresh(); notationUI.resetStoredGeometry(); layoutEditor.reset(); fit = false; pendingDelete = null; panel('canvas'); } });
