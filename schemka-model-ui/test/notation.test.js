@@ -291,8 +291,12 @@ test('fixed draft fills and text/border/selected contrast survive light and dark
     const a = luminance(tokens[fill]), b = luminance(tokens[ink]), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
     assert.ok(ratio >= (ink === 'ink' ? 4.5 : 3), `${ink}/${fill}: ${ratio}`);
   }
-  assert.match(css, /\.node\.notation-draft\.selected rect\.node-box,[\s\S]*?stroke:var\(--notation-selected\)/);
-  assert.match(css, /\.node\.notation-draft\.dragging rect\.node-box/);
+  for (const state of [String.raw`\.selected`, ':focus-visible', String.raw`\.dragging`]) {
+    const rule = css.match(new RegExp(String.raw`\.node\.notation-draft${state}\s+[^{}]*?\.node-box\b[^{}]*\{([^{}]*)\}`));
+    assert.ok(rule, `missing node outline rule for ${state}`);
+    assert.match(rule[1], /(?:^|;)\s*stroke:\s*var\(--notation-selected\)\s*(?:;|$)/);
+    assert.doesNotMatch(rule[1], /(?:^|;)\s*fill\s*:/);
+  }
 });
 
 
