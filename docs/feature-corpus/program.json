@@ -5292,17 +5292,24 @@
       "title": "Печать диаграммы",
       "family": "documents",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "electron/print-service.mjs",
         "electron/test/clipboard-print.test.mjs",
-        "electron/main.mjs"
+        "electron/main.mjs",
+        "schemka-model-ui/src/export-report-ui.js",
+        "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748",
+        "https://github.com/smart-tinker/arkita/issues/182#issuecomment-7617852961"
       ],
-      "remaining": "Real Windows printer output, DPI and page clipping remain unverified; service tests use a simulated Electron window.",
+      "remaining": "UNRUN: physical printing, other DPI, multipage output, screen-reader speech and installed main.",
       "issue": 45,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "closed_criteria": [
+        "Печатный результат содержит фигуры, подписи и кириллицу без обрезки на принятых DPI.",
+        "Нет view — команда объяснимо недоступна; отмена печати не меняет модель."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on both clauses on installed Windows RC7 712e6f48fda45f11436f9d76324a0a6e450376da, package run 48762945748, isolated profile and synthetic model. Microsoft Print to PDF produced one A4 page at driver DPI 600 × 600, with shapes and Cyrillic labels intact. PDF SHA-256 41dc38c21e6a0c671e311252ad9dfc4d25d1f02a9797af2f436cb6c25726b6e4; raster SHA-256 f69a48c2450bd9b6c7cc06195dc025dd8ab2b2a16ed735f37dc3574a988a263e. #182 verified that no active view gives an explanation and disables Print and Preview. Cancelling the native print dialog preserved active view, clean state, zero history and model bytes. Retained receipt SHA-256 84dc2e478ed458f85e565f6abb111620ce1b5cd04a3c50ad9332b1e8162cc7e8. Main source review at c101dfca560fbf57e21ef5498bb4cf6ba8e61e3c: export-report-ui.js and electron/print-service.mjs match RC7. UNRUN: physical printing, other DPI, multipage output, screen-reader speech and installed main.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
