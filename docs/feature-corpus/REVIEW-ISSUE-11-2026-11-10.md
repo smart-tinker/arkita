@@ -16,11 +16,11 @@ maximum native-inventory Extended CI case remains `UNVERIFIED` after its
 | --- | --- | --- |
 | A-EDITOR-001 | `package.json` declares `.arkita` file association; `electron/document-registry.mjs` parses launch paths; `electron/test/document-registry.test.mjs` and `electron/test/startup.test.mjs` cover argv, spaces, Cyrillic and startup delivery. | Source and runner checks present. Clean installed/portable association, uninstall, and model preservation remain Windows `UNRUN`. |
 | A-EDITOR-003 | `schemka-model-ui/src/workspace-ui.js`; `schemka-model-ui/test/workspace-ui.test.js` covers pane order, resize, keyboard sizing, hide and stored widths. | Partial: layout and a detached palette exist, but general panes cannot detach/reattach. Windows second-monitor recovery is `UNRUN`. |
-| A-EDITOR-004 | `schemka-model-ui/src/view-tabs.js`; `schemka-model-ui/test/view-tabs.test.js` covers ID deduplication, reorder, close without model deletion, selection/history, and bounded opening. | Code/tests cover tab lifecycle. Native switching and camera/selection continuity remain `UNRUN`. |
+| A-EDITOR-004 | `schemka-model-ui/src/view-tabs.js`; `schemka-model-ui/test/view-tabs.test.js` covers ID deduplication, reorder, close without model deletion, selection/history, and bounded opening. | Historical review. See the [installed RC6 editor follow-up](#2026-12-11--editor-criteria-on-installed-rc6). |
 | A-EDITOR-005 | `electron/document-registry.mjs` gives each model its own window/session; `electron/test/document-registry.test.mjs` verifies identity reuse and separation of files with equal names and IDs. | Native behavior was UNRUN in this historical review. See the [installed RC6 follow-up](#2026-12-11--six-additional-criteria-on-installed-rc6). |
 | A-EDITOR-006 | `schemka-model-ui/src/controller.js`; `schemka-model-ui/test/controller.test.js` covers shared per-model undo/redo; `schemka-model-ui/test/workbench.test.js` covers physical shortcuts and text/IME boundaries. | Native behavior was UNRUN in this historical review. See the [installed RC6 follow-up](#2026-12-11--six-additional-criteria-on-installed-rc6). |
-| A-EDITOR-007 | `schemka-model-ui/src/project-session.js` and `file-actions.js`; `schemka-model-ui/test/file-actions.test.js` covers dirty, undo/redo, save acknowledgement, cancellation and failed writes. | Source/tests present. Visible dirty-state acceptance in the installed Windows app remains `UNRUN`. |
-| A-EDITOR-041 | `schemka-model-ui/src/detached-palette.js`, `electron/palette-service.mjs`; `schemka-model-ui/test/palette-window.test.js` and `electron/test/palette-service.test.mjs` cover owner-bound detached palette actions and stale requests. | Source/tests present. Native detach, reattach and context switching remain `UNRUN`. |
+| A-EDITOR-007 | `schemka-model-ui/src/project-session.js` and `file-actions.js`; `schemka-model-ui/test/file-actions.test.js` covers dirty, undo/redo, save acknowledgement, cancellation and failed writes. | Historical review. See the [installed RC6 editor follow-up](#2026-12-11--editor-criteria-on-installed-rc6). |
+| A-EDITOR-041 | `schemka-model-ui/src/detached-palette.js`, `electron/palette-service.mjs`; `schemka-model-ui/test/palette-window.test.js` and `electron/test/palette-service.test.mjs` cover owner-bound detached palette actions and stale requests. | Historical review. See the [installed RC6 editor follow-up](#2026-12-11--editor-criteria-on-installed-rc6). |
 | A-ADV-036 | `electron/document-registry.mjs` validates file identity before reuse/open; `electron/test/document-registry.test.mjs` covers invalid input, same identity and queued duplicate opens. | Native behavior was UNRUN in this historical review. See the [installed RC6 follow-up](#2026-12-11--six-additional-criteria-on-installed-rc6). |
 | A-ADV-037 | `schemka-model-ui/src/file-actions.js` routes one `.arkita` drop through `openDroppedFile`; `electron/preload.cjs` obtains its native path and `electron/main.mjs` calls the shared `documents.open` route. This PR adds renderer regressions for opened/focused/cancelled/error results and rejection of unsupported/multiple files. | Historical review. See the [installed RC6 follow-up](#2026-12-11--five-more-criteria-on-installed-rc6). |
 | A-ADV-038 | `package.json` declares file association; `electron/main.mjs` handles `open-file` and second-instance argv; registry/startup tests cover paths with spaces/Cyrillic and duplicate identity. | Historical review. See the [installed RC6 follow-up](#2026-12-11--five-more-criteria-on-installed-rc6). |
@@ -145,3 +145,27 @@ transitions under [#172](https://github.com/smart-tinker/arkita/issues/172).
 
 Installed main remains UNRUN. Issue #11 stays open with 12 accepted records
 and seven pending.
+
+## 2026-12-11 — editor criteria on installed RC6
+
+Independent QA passed both clauses of each criterion below on installed RC6
+`76a567c808fe834e9a3c276cbca1e7ff73ece011`, from
+[Windows package run 48728352461](https://github.com/smart-tinker/arkita/actions/runs/48728352461). Tests used isolated profiles
+and synthetic models. The ledger records the retained receipt hashes.
+
+| Criterion | Installed RC6 evidence |
+| --- | --- |
+| A-EDITOR-004 | Two views with the same title kept distinct IDs. Reopening an existing ID activated its tab without duplication. Switching and keyboard reordering preserved each view’s camera and selection. Closing the tab left the view in the model. Reopening restored its own camera and canvas, and the file bytes and clean history were unchanged. |
+| A-EDITOR-007 | A model edit, Undo and Redo visibly toggled the dirty state. Selection, search, pan and a cancelled dialog left the model clean with zero history. An EBUSY save refusal preserved the dirty draft, one history item and the original file bytes. Undo returned the model to clean. |
+| A-EDITOR-041 | The same detached palette refreshed the available tools and specializations on Governed and Unbound views. Choosing the Device specialization opened creation in the owner and one action added it only in Unbound. Dock and Alt+F4 both restored the embedded palette without duplicates or extra objects. Readback preserved all 18 original records and added only the profiled Device and its occurrence. |
+
+**Source review.** Main `3dd709244a13bc2cbe5049828909bc82e407c4ec` retains the tab,
+viewport and view-activation paths, dirty-state/save paths, and detached
+palette paths previously compared on `14df7977a4fd435e31a7c9e6df92d6dcf6bfb95a`.
+The close prompt after the A-EDITOR-007 failed save and Undo is consistent
+with the recovery-warning path, but the triggering flag was not sampled.
+Multiple-monitor and DPI behavior for A-EDITOR-041 remain outside the
+accepted scenario. Installed main remains UNRUN.
+
+Issue #11 stays open with 15 accepted records and four pending. A-EXT-017
+remains pending, including the separate performance threshold.
