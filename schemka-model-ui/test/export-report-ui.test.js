@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createProject, createStore } from '../../schemka-model-core/src/index.js';
 import { createController } from '../src/controller.js';
+import { createProjectSession } from '../src/project-session.js';
 import { DEFAULT_REPORT_TEMPLATE } from '../../schemka-model-io/src/report.js';
 import { installExportReportUI } from '../src/export-report-ui.js';
 function fixture(t, native = {}) {
@@ -89,4 +90,53 @@ test('selected report logo missing in a replacement document fails before diagra
   h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change'); h.$('export-report-logo').value = assetId; h.event('export-report-logo', 'change'); h.ui.cancel();
   const replacement = h.model.store.snapshot; replacement.assets = []; h.model.store = createStore(replacement); h.ui.open(); h.$('export-report-generate').click(); await h.settle();
   assert.match(h.$('export-report-feedback').textContent, /логотип.*отсутствует/i); assert.equal(h.rendered.length, 0); assert.equal(h.$('export-report-save').disabled, true); assert.equal(h.saved.length, 0);
+});
+
+test('print explains the missing active view and keeps HTML output and cancellation available', async t => {
+  const printed = [], h = fixture(t, { printView: async (...args) => { printed.push(args); return { status: 'cancelled' }; } });
+  const viewId = h.model.viewId, session = createProjectSession(h.model.store);
+  h.model.execute({ type: 'renameProject', name: 'Unsaved report model' });
+  const before = session.prepareSave().bytes, history = h.model.store.history, revision = h.model.store.revision;
+  assert.equal(session.dirty, true);
+  h.model.closeView();
+  const format = h.$('export-report-format'), feedback = h.$('export-report-feedback');
+  const generate = h.$('export-report-generate'), save = h.$('export-report-save');
+  const choose = value => { format.value = value; h.event(format.id, 'change'); };
+  const reason = /нет активного представления.*откройте представление/i;
+
+  assert.equal(h.ui.open(), true); choose('print');
+  assert.equal(h.model.viewId, null);
+  assert.equal(generate.disabled, true); assert.equal(save.disabled, true);
+  assert.match(feedback.textContent, reason);
+  assert.equal(feedback.getAttribute('role'), 'status');
+  assert.equal(feedback.closest('[hidden]'), null);
+  assert.equal(format.getAttribute('aria-describedby'), feedback.id);
+  generate.click(); save.click();
+  assert.deepEqual(h.rendered, []); assert.deepEqual(printed, []);
+
+  choose('html');
+  assert.equal(generate.disabled, false);
+  assert.doesNotMatch(feedback.textContent, reason);
+  assert.equal(format.hasAttribute('aria-describedby'), false);
+  generate.click(); await h.settle();
+  assert.equal(save.disabled, false, feedback.textContent);
+  h.event('export-report-form', 'submit'); await h.settle();
+  assert.equal(h.saved[0][0], 'html');
+  choose('print'); h.$('export-report-cancel').click();
+  assert.equal(h.$('export-report-dialog').open, false);
+
+  h.model.switchView(viewId); assert.equal(h.ui.open(), true);
+  assert.equal(generate.disabled, false);
+  assert.doesNotMatch(feedback.textContent, reason);
+  generate.click(); await h.settle();
+  assert.equal(save.disabled, false, feedback.textContent);
+  h.event('export-report-form', 'submit'); await h.settle();
+  assert.equal(printed.length, 1);
+  assert.match(feedback.textContent, /отменён/);
+  h.$('export-report-cancel').click();
+
+  assert.deepEqual(session.prepareSave().bytes, before);
+  assert.deepEqual(h.model.store.history, history);
+  assert.equal(h.model.store.revision, revision);
+  assert.equal(session.dirty, true);
 });

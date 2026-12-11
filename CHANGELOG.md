@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1-rc.7 — candidate
+
+- Explain why diagram printing is unavailable without an active view and prompt the user to open one. HTML model reporting remains available.
+- No model-format change; exact Windows GUI acceptance and release publication remain pending.
+
 ## 0.7.1-rc.6 — candidate
 
 - Close the document after one successful Save and Close from the File dialog.
