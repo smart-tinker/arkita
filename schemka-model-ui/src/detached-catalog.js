@@ -7,7 +7,7 @@ const key = ref => `${ref.kind}:${ref.id}`;
 const title = item => item?.name || item?.label || '(без названия)';
 
 /** The detached window is a read-only view; all model commands return to this owner. */
-export function installDetachedCatalog({ document, window, model, session, preferences, blocked, status, activate, panel, desktop = window.schemkaDesktop }) {
+export function installDetachedCatalog({ document, window, model, session, preferences, blocked, status, activate, panel, readCatalogPrimary = () => null, desktop = window.schemkaDesktop }) {
   const button = (label, id, action) => { const control = document.createElement('button'); control.type = 'button'; control.id = id; control.textContent = label; control.addEventListener('click', action); return control; };
   let detached = false, busy = false, generation = 0, signature = '', publishing = false, publishAgain = false, restoreCatalogOnDock = false;
   const trigger = button('Отделить дерево', 'catalog-detach', open);
@@ -21,7 +21,8 @@ export function installDetachedCatalog({ document, window, model, session, prefe
   [...document.querySelectorAll('.app-menu')].find(item => item.querySelector('summary')?.textContent === 'Вид')?.querySelector('.menu-items')?.append(dock);
 
   function selectedRef(state) {
-    const selection = model.selection, view = model.view;
+    const selection = preferences?.get('behavior').linkedSelection === false ? readCatalogPrimary() : model.selection;
+    const view = model.view;
     if (selection?.kind === 'occurrence') return view?.occurrences.find(item => item.id === selection.id)?.concept ?? null;
     if (selection?.kind === 'connection') { const item = view?.connections.find(entry => entry.id === selection.id); return item ? { kind: 'relationship', id: item.relationshipId } : null; }
     if (selection?.kind === 'view') return state.views.some(item => item.view.id === selection.id) ? selection : null;
