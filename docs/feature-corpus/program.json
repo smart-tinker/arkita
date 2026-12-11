@@ -10517,13 +10517,15 @@
         "schemka-model-ui/src/git-actions.js",
         "electron/git-service.mjs",
         "schemka-model-ui/test/git-actions.test.js",
-        "electron/test/git-service.test.mjs"
+        "electron/test/git-service.test.mjs",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748",
+        "https://github.com/smart-tinker/arkita/issues/24#issuecomment-7620224227"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Pending: authenticated external transport, actual network failure and clean Receive of a new non-conflicting revision. A-EXT-038 separately exercises a changed incoming commit with one conflict.",
       "issue": 58,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-actions.test.js covers native-file dirty state after Git commit; git-service.test.mjs covers local versions, push/adoption and server failure retaining history. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "verification": "Installed Windows RC7 712e6f48fda45f11436f9d76324a0a6e450376da, Windows package run 48762945748, isolated profile, synthetic model and disposable local bare remote. Save left one saved, uncommitted change. Separate Commit queued the version without saving .arkita. Push advanced the bare main to a03be3ec099b0c424632625f1e52794979cf8a67. Receive/Apply of the same revision retained clean state and one Undo. A missing bare path produced a visible refusal and left local c5c6308c9b24e6737d62050611f9babcd536026e pending after exit, with the published OID as parent. Independent readback found 7,261 bytes, SHA-256 a2d3b0b69c02307df897dbad88eeed22ecb701623e3b0fbdb1ab2842b01cb40b, and only one changed Role name out of 15 records. Receipt SHA-256 97fae1607093d4e7d7341494c1f3b5ec98f4862415acba2f7175c676785fff96.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10554,13 +10556,14 @@
         "electron/git-service.mjs",
         "electron/git-repository.mjs",
         "schemka-model-ui/test/git-actions.test.js",
-        "electron/test/git-service.test.mjs"
+        "electron/test/git-service.test.mjs",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Pending: demonstrate that cosmetic JSON reordering produces no meaningful diff. The first revision is abbreviated in the native receipt.",
       "issue": 58,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-service.test.mjs covers read-only revision inspection and explicit restore; git-actions.test.js covers metadata/geometry preview and one-step Undo. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "verification": "Installed Windows RC7 712e6f48fda45f11436f9d76324a0a6e450376da, Windows package run 48762945748, isolated profile, synthetic model and disposable local bare remote. History listed three revisions. Read-only inspection and Cancel retained model bytes and history. Comparison reported a Role and its moved occurrence separately by stable ID. Explicit restore of the parent produced one editor Undo and left disk bytes and Git refs unchanged. Receipt SHA-256 2b8a383d9e296219ef0baf17fd0a2ca0f8761562c2d325fcb83b12bf63d14461.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10590,13 +10593,14 @@
         "electron/git-service.mjs",
         "electron/git-repository.mjs",
         "schemka-model-ui/test/git-actions.test.js",
-        "electron/test/git-service.test.mjs"
+        "electron/test/git-service.test.mjs",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Pending: switch between branches with different commit OIDs and show that a failed or conflicting switch preserves the working model. Both tested branches had the same OID.",
       "issue": 58,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-service.test.mjs covers guarded branch preview/switch; git-actions.test.js covers local creation, dirty preview, cancel and explicit replacement. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "verification": "Installed Windows RC7 712e6f48fda45f11436f9d76324a0a6e450376da, Windows package run 48762945748, isolated profile, synthetic model and disposable local bare remote. Local branch creation did not publish. The UI distinguished active branch, upstream and open revision. Dirty switch preview and Back retained the draft. Explicit confirmation switched to the selected local branch, with Undo/Redo retaining the two editor states and file/remote unchanged. Receipt SHA-256 1d4f9912e9dd2947d23518d58fb6cba934840efe253cde332d7e47148c86f340.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10625,13 +10629,14 @@
         "electron/git-service.mjs",
         "schemka-model-ui/src/git-actions.js",
         "electron/test/git-service.test.mjs",
-        "schemka-model-ui/test/git-actions.test.js"
+        "schemka-model-ui/test/git-actions.test.js",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Pending: affected-view display, multiple conflicts with unresolved entries, and structural validation on Apply after individual and bulk choices. The bulk choice was cancelled before Apply.",
       "issue": 58,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-service.test.mjs covers base/local/remote context, affected relationships/views and validation; git-actions.test.js covers explicit record or whole-model choices and apply/cancel. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "verification": "Installed Windows RC7 712e6f48fda45f11436f9d76324a0a6e450376da, Windows package run 48762945748, isolated profile, synthetic model and disposable local bare remote. One conflict showed base, local and incoming Role values under one ID, plus the affected Flow. Apply was blocked before a resolution. Bulk choice enabled Apply, and Cancel left model and history unchanged. A separate per-record incoming choice applied with one Undo. The recorded merge OID 1a0cf2df432aa64f95505dd42a8adc758d302c90 had two parents and only the Role changed from local. No push or .arkita write followed. Receipt SHA-256 75be663f6dfb009c613ae662f45b8e98f8e8b2f3f45fb374b3c7dfdeac22bc26.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10654,7 +10659,7 @@
       "title": "Именованные вехи модели",
       "family": "git",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#git",
         "electron/git-repository.mjs",
@@ -10662,13 +10667,17 @@
         "schemka-model-ui/src/git-actions.js",
         "electron/test/git-repository.test.mjs",
         "electron/test/git-service.test.mjs",
-        "schemka-model-ui/test/git-actions.test.js"
+        "schemka-model-ui/test/git-actions.test.js",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Authenticated external publication and installed main are outside the verified scope.",
       "issue": 58,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-repository.test.mjs, git-service.test.mjs and git-actions.test.js cover create, inspect, publish and local delete as separate actions. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "closed_criteria": [
+        "При потребности фиксировать согласованную модель показать именованную ссылку на точный commit и возможность открыть её для чтения.",
+        "Создание, публикация и удаление такой вехи должны быть разными понятными действиями."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Installed Windows RC7 712e6f48fda45f11436f9d76324a0a6e450376da, Windows package run 48762945748, isolated profile, synthetic model and disposable local bare remote. Independent scoped PASS on both clauses. The named milestone targeted historical commit c5c6308c9b24e6737d62050611f9babcd536026e and opened read-only. Create did not publish. Explicit Publish added the tag at the same OID on the disposable bare and did not move a branch. Local Delete kept the remote tag. The working model, both branch tips, zero history and the saved .arkita bytes were unchanged. Receipt SHA-256 5a10d0cdbf153148d632af3879456f3827fd7513e2e911170e138289cc631b5c. Main e12be8289a2e0a545c1749cd5fd683bf22fd7735 retains the milestone UI, service, repository and IPC routes verified against RC7.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
