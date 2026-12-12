@@ -259,9 +259,7 @@ test(`${mode} app: Russian Ctrl/Meta Undo and Redo restore exact serialized geom
 test(`${mode} app: external-link refusal stays accessible without changing inspector state`, async t => {
   let result = { status: 'error', message: 'Synthetic browser unavailable' };
   const calls = [];
-  const h = await setup(t, {
-    openExternalLink: async (url, token) => { calls.push({ url, token }); return result; }
-  });
+  const h = await setup(t);
   const fixture = richLifecycleFixture();
   fixture.state.elements.find(item => item.id === fixture.a.elementId).properties.push(
     { key: 'fileLink', value: 'file:///example.txt' },
@@ -269,6 +267,9 @@ test(`${mode} app: external-link refusal stays accessible without changing inspe
   );
   const bytes = Buffer.from(serializeProjectFile(fixture.state));
   await h.load(bytes);
+  h.window.schemkaDesktop = {
+    openExternalLink: async (url, token) => { calls.push({ url, token }); return result; }
+  };
   h.$('preferences-button').click();
   h.$('preferences-display-statusBar').checked = true;
   submit(h, 'preferences');
