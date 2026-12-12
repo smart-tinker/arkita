@@ -296,7 +296,9 @@ async function run() {
       await dialog.waitFor({ state: 'visible' });
       assert.deepEqual(await page.locator('dialog[open]').evaluateAll(items => items.map(item => item.id)), ['help-dialog'], 'F1 opens help without running a menu command');
       assert.equal(await page.locator('#help-article h3').textContent(), title, 'F1 selects the contextual help article');
-      assert.equal(await page.locator(`[data-help-topic="${topic}"]`).getAttribute('aria-pressed'), 'true');
+      const selectedTopic = page.locator(`[data-help-topic="${topic}"]`);
+      assert.equal(await selectedTopic.getAttribute('aria-pressed'), 'true');
+      assert.equal(await selectedTopic.evaluate(element => element === document.activeElement), true, 'F1 focuses the selected help topic');
       assert.equal(await page.locator('.help-navigation').isVisible(), true, 'contextual help keeps common navigation');
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
@@ -316,6 +318,10 @@ async function run() {
     };
     await checkMenuHelp('smart-link-dialog', 'palette', 'Создание элементов и связей');
     await checkMenuHelp('file-button', 'files', 'Сохранение и восстановление');
+    await checkMenuHelp('save', 'files', 'Сохранение и восстановление');
+    await checkMenuHelp('git-button', 'git', 'Работа через Git');
+    await checkMenuHelp('fragment-copy', 'clipboard', 'Копирование фрагмента');
+    await checkMenuHelp('workspace-button', 'workspace', 'Панели и клавиатура');
     await checkMenuHelp('about-button', 'overview', 'Начало работы');
 
     const canvasHelp = page.locator('#canvas');
