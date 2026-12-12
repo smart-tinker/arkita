@@ -4530,15 +4530,22 @@
       "title": "Каталог специализаций и количество применений",
       "family": "profiles",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+        "docs/feature-corpus/RELEASE-0.6.0.md#profiles",
+        "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md#installed-windows-rc8--2026-12-11",
+        "https://github.com/smart-tinker/arkita/actions/runs/48786949267",
+        "https://github.com/smart-tinker/arkita/actions/runs/48800697638",
+        "https://github.com/smart-tinker/arkita/issues/19#issuecomment-7628712113"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed main is UNRUN. Windows PASS is scoped to the installed RC8 and 0.7.1 synthetic authoring scenarios. An arbitrary unknown type ID cannot be entered through the standard UI; its rejection is source-level evidence.",
       "issue": 53,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "closed_criteria": [
+        "Создание и переименование проверяют допустимый базовый тип и уникальность в принятой области.",
+        "Количество использований вычисляется по concept ID, а не по количеству рисунков."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on both numbered clauses. Installed RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea: valid target creation, empty-target creation refusal, overlapping-target name confirmation, stable-ID rename and refusal of an unconfirmed conflicting rename; two drawings of one concept counted as one use. Installed 0.7.1 4244773aa68b1358a538e600dafed78d97557361: removing the sole concrete target during edit blocked saving the renamed profile. Cancel preserved its original ID, name, target, clean state and zero history; the saved file remained byte-identical. Main 162ebb9ad3161ddcb48c030490849d6714a68d76 retains the matching manager and core validator.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4559,15 +4566,20 @@
       "title": "Применение специализации к концепту",
       "family": "profiles",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+        "docs/feature-corpus/RELEASE-0.6.0.md#profiles",
+        "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md#installed-windows-rc8--2026-12-11",
+        "https://github.com/smart-tinker/arkita/actions/runs/48786949267"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed main is UNRUN. Windows PASS is scoped to installed RC8 and the listed synthetic scenario.",
       "issue": 53,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "closed_criteria": [
+        "Несовместимый базовый тип не применяется; существующие ограничения Arkita4 сохраняются.",
+        "Все использования показывают обновлённые данные; Undo и сохранение восстанавливают назначение."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on both numbered clauses on installed Windows RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea. Incompatible Device was not offered an application; compatible application to the shared concept appeared in both drawings. Save, removal, Undo and reopen retained the assignment. Main retains compatibility validation, shared-concept application, Undo and native serialization. Source continuity checked on main 9f27fabd0dda5ee3c2b2a44a2850bc2bbade212b.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4589,15 +4601,20 @@
       "title": "Удаление специализации с показом влияния",
       "family": "profiles",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#profiles"
+        "docs/feature-corpus/RELEASE-0.6.0.md#profiles",
+        "docs/feature-corpus/REVIEW-ISSUE-19-2026-11-15.md#installed-windows-rc8--2026-12-11",
+        "https://github.com/smart-tinker/arkita/actions/runs/48786949267"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed main is UNRUN. Windows PASS is scoped to installed RC8 and the listed synthetic scenario.",
       "issue": 53,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "closed_criteria": [
+        "Не остаётся висячих ссылок; базовые концепты и отношения не удаляются.",
+        "Отмена и Undo восстанавливают специализацию, её атрибуты и назначения."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on both numbered clauses on installed Windows RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea. Ordinary deletion was blocked; explicit removal named the affected concept, Cancel preserved state, and removal preserved base concepts and relationships. One Undo restored the definition, application and one own String value; paired saves were identical. Main retains the staged snapshot command and Undo path. Source continuity checked on main 9f27fabd0dda5ee3c2b2a44a2850bc2bbade212b.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10510,20 +10527,30 @@
       "title": "Понятное состояние Save / Commit / Push / Receive",
       "family": "git",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#git",
         "schemka-model-ui/index.html",
         "schemka-model-ui/src/git-actions.js",
         "electron/git-service.mjs",
         "schemka-model-ui/test/git-actions.test.js",
-        "electron/test/git-service.test.mjs"
+        "electron/test/git-service.test.mjs",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748",
+        "https://github.com/smart-tinker/arkita/issues/24#issuecomment-7620224227",
+        "docs/feature-corpus/RELEASE-0.6.0.md#git-installed-evidence",
+        "https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626556961",
+        "https://github.com/smart-tinker/arkita/issues/24#issuecomment-7627004224",
+        "https://github.com/smart-tinker/arkita/actions/runs/48800697638"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Installed main UNRUN. Windows PASS is scoped to the recorded installed packages and synthetic fixtures. External Git server and real credentials UNRUN.",
       "issue": 58,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-actions.test.js covers native-file dirty state after Git commit; git-service.test.mjs covers local versions, push/adoption and server failure retaining history. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "closed_criteria": [
+        "Проверить различимость несохранённой модели, сохранённых незакоммиченных изменений и неопубликованных коммитов.",
+        "No-op не сбрасывает Undo",
+        "ошибка сети не выдаётся за успех и не теряет локальный commit."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on all three acceptance statements. Installed RC7 712e6f48fda45f11436f9d76324a0a6e450376da: dirty, saved and uncommitted, and committed but unpublished states were distinct; same-revision Receive retained Undo and saved bytes. Installed 0.7.1 4244773aa68b1358a538e600dafed78d97557361: a new non-conflicting revision applied with one Undo. Authenticated fixture HTTPS Push refused with the listener stopped, preserving the sole local OID 0f30f48371953bec77eab92a0f995d486bf96411, pending=1, clean, active view, empty editor history and exact file bytes. One Push after restoring the same endpoint published the same OID and cleared the queue. Relevant Git paths verified on main d31a814d0be1672944a8115f67d6fb5bb43fe3fe.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10547,20 +10574,29 @@
       "title": "История и сравнение ревизий модели",
       "family": "git",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#git",
         "schemka-model-ui/src/git-actions.js",
         "electron/git-service.mjs",
         "electron/git-repository.mjs",
         "schemka-model-ui/test/git-actions.test.js",
-        "electron/test/git-service.test.mjs"
+        "electron/test/git-service.test.mjs",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748",
+        "docs/feature-corpus/RELEASE-0.6.0.md#git-installed-evidence",
+        "https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626556961",
+        "https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626654979",
+        "https://github.com/smart-tinker/arkita/actions/runs/48800697638"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Installed main UNRUN. Windows PASS is scoped to the recorded installed packages and synthetic fixtures. The native comparison uses a synthetic local bare and tests key order in one JSON object.",
       "issue": 58,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-service.test.mjs covers read-only revision inspection and explicit restore; git-actions.test.js covers metadata/geometry preview and one-step Undo. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "closed_criteria": [
+        "Показать коммиты и изменения концептов/видов по стабильным ID, отдельно от косметического порядка JSON.",
+        "Открытие снимка только для чтения не меняет текущую модель; восстановление оформляется новым явным изменением.",
+        "В сравнении видны и свойства, и геометрия; изменение общего концепта не маскируется как множество независимых новых объектов."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on all three acceptance statements. Installed RC7 712e6f48fda45f11436f9d76324a0a6e450376da: revision history and read-only comparison showed stable concept and occurrence IDs, with separate Role name and geometry changes. Explicit restore made one Undo entry without changing the file or Git refs. Installed 0.7.1 4244773aa68b1358a538e600dafed78d97557361: JSON key-order-only commit eea0a07b2e3f01804db447761afca20d87eabbce produced no semantic diff; its successor 9ef5fb0596662279a9b28a5dd57ebcfb8014e9ad showed exactly one Role name change. Relevant Git paths verified on main d31a814d0be1672944a8115f67d6fb5bb43fe3fe.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10582,7 +10618,7 @@
       "title": "Работа с ветками модели",
       "family": "git",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#git",
         "schemka-model-ui/index.html",
@@ -10590,13 +10626,20 @@
         "electron/git-service.mjs",
         "electron/git-repository.mjs",
         "schemka-model-ui/test/git-actions.test.js",
-        "electron/test/git-service.test.mjs"
+        "electron/test/git-service.test.mjs",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748",
+        "docs/feature-corpus/RELEASE-0.6.0.md#git-installed-evidence",
+        "https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626654979"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Installed main UNRUN. Windows PASS is scoped to the recorded installed packages and synthetic fixtures. Divergent branch topology and external branch operations UNRUN.",
       "issue": 58,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-service.test.mjs covers guarded branch preview/switch; git-actions.test.js covers local creation, dirty preview, cancel and explicit replacement. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "closed_criteria": [
+        "Список различает локальную ветку, upstream и фактически открытую ревизию.",
+        "Переключение при несохранённых данных требует явного решения; открытая модель соответствует выбранному commit.",
+        "Создание ветки локально не подразумевает публикацию; ошибочная или конфликтующая операция сохраняет предыдущую рабочую модель."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on all three acceptance statements. Installed RC7 712e6f48fda45f11436f9d76324a0a6e450376da: distinguished active local branch, upstream and open revision; local creation did not publish. Back from dirty preview kept the draft, and explicit consent switched with Undo/Redo. Distinct ancestor/descendant OIDs loaded exactly, and stale target refusal retained the active branch, model and history. Relevant Git paths verified on main d31a814d0be1672944a8115f67d6fb5bb43fe3fe.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10618,20 +10661,28 @@
       "title": "Понятное разрешение модельных конфликтов",
       "family": "git",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#git",
         "electron/git-changes.mjs",
         "electron/git-service.mjs",
         "schemka-model-ui/src/git-actions.js",
         "electron/test/git-service.test.mjs",
-        "schemka-model-ui/test/git-actions.test.js"
+        "schemka-model-ui/test/git-actions.test.js",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748",
+        "docs/feature-corpus/RELEASE-0.6.0.md#git-installed-evidence",
+        "https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626840184",
+        "https://github.com/smart-tinker/arkita/actions/runs/48800697638"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Installed main UNRUN. Windows PASS is scoped to the recorded installed packages and synthetic fixtures. Per-field merge requires a separate contract.",
       "issue": 58,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-service.test.mjs covers base/local/remote context, affected relationships/views and validation; git-actions.test.js covers explicit record or whole-model choices and apply/cancel. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "closed_criteria": [
+        "Для каждого конфликта показать общий предок, локальный и входящий варианты, имена и ID, затронутые связи/виды.",
+        "Выбор одной стороны и групповой выбор не обходят общую проверку модели; оставшиеся конфликты видны до применения.",
+        "Отмена не заменяет модель частично."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on all three acceptance statements. Installed RC7 712e6f48fda45f11436f9d76324a0a6e450376da: base/local/incoming alternatives for one stable ID, affected relationship, per-record resolution, Cancel and one Undo. Installed 0.7.1 4244773aa68b1358a538e600dafed78d97557361: two conflicts and affected view; one unresolved record blocked Apply. Invalid bulk choice failed structural validation; Cancel retained the local model and history. Valid bulk incoming Apply produced one Undo and a two-parent merge cfd5e81dc8642e69b7eaa4e46dee18d38dd12d90. The .arkita bytes and remote were unchanged. Relevant Git paths verified on main d31a814d0be1672944a8115f67d6fb5bb43fe3fe.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10654,7 +10705,7 @@
       "title": "Именованные вехи модели",
       "family": "git",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#git",
         "electron/git-repository.mjs",
@@ -10662,13 +10713,17 @@
         "schemka-model-ui/src/git-actions.js",
         "electron/test/git-repository.test.mjs",
         "electron/test/git-service.test.mjs",
-        "schemka-model-ui/test/git-actions.test.js"
+        "schemka-model-ui/test/git-actions.test.js",
+        "https://github.com/smart-tinker/arkita/actions/runs/48762945748"
       ],
-      "remaining": "Installed Windows Git GUI acceptance using one disposable synthetic model and local bare repository is UNRUN. Keep acceptance-pending until visible Save/Commit/Push/Receive, revision inspection/restore, dirty branch switching, conflict apply, milestone actions and reopen integrity are confirmed against one exact package.",
+      "remaining": "Authenticated external publication and installed main are outside the verified scope.",
       "issue": 58,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA a9c3fdb9e5b47f6cc53d7b0efa6543295fcb559d. git-repository.test.mjs, git-service.test.mjs and git-actions.test.js cover create, inspect, publish and local delete as separate actions. Exact-main CI run 43121393082 passed; installed Windows Git GUI acceptance remains UNRUN.",
+      "closed_criteria": [
+        "При потребности фиксировать согласованную модель показать именованную ссылку на точный commit и возможность открыть её для чтения.",
+        "Создание, публикация и удаление такой вехи должны быть разными понятными действиями."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Installed Windows RC7 712e6f48fda45f11436f9d76324a0a6e450376da, Windows package run 48762945748, isolated profile, synthetic model and disposable local bare remote. Independent scoped PASS on both clauses. The named milestone targeted historical commit c5c6308c9b24e6737d62050611f9babcd536026e and opened read-only. Create did not publish. Explicit Publish added the tag at the same OID on the disposable bare and did not move a branch. Local Delete kept the remote tag. The working model, both branch tips, zero history and the saved .arkita bytes were unchanged. Receipt SHA-256 5a10d0cdbf153148d632af3879456f3827fd7513e2e911170e138289cc631b5c. Main e12be8289a2e0a545c1749cd5fd683bf22fd7735 retains the milestone UI, service, repository and IPC routes verified against RC7.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",

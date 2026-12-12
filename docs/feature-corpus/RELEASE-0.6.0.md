@@ -235,6 +235,29 @@ Source: [git-changes.mjs](../../electron/git-changes.mjs), [git-repository.mjs](
 
 Граница: Save/Commit/Push/Receive отдельны. Ветви private/local; push в выбранный upstream без force. Удаление вехи локальное, опубликованный тег не удаляется. Тестовые bare remotes не подтверждают Windows credentials/реальный сервер.
 
+<a id="git-installed-evidence"></a>
+
+### #24 — приёмка Git на установленных пакетах, 11 декабря 2026
+
+Windows PASS относится к синтетическим моделям и изолированным профилям на
+[RC7 `712e6f48fda45f11436f9d76324a0a6e450376da`](https://github.com/smart-tinker/arkita/actions/runs/48762945748) и
+[0.7.1 `4244773aa68b1358a538e600dafed78d97557361`](https://github.com/smart-tinker/arkita/actions/runs/48800697638).
+Native-проверки выполнялись на локальных bare. Для A-EXT-035 отдельно
+использовался изолированный smart HTTPS с тестовой CA и аутентификацией.
+
+| Критерий | Проверенные пункты и границы |
+| --- | --- |
+| A-EXT-035 | RC7 различил несохранённую модель, сохранённое без Commit и неопубликованный Commit. Receive без изменений сохранил Undo и 7 261 байт файла. На 0.7.1 бесконфликтный Receive применился за один Undo. При остановке HTTPS listener Push явно отказал, сохранил очередь 1 и локальный OID `0f30f48371953bec77eab92a0f995d486bf96411`. После восстановления endpoint один Push опубликовал тот же OID, очередь стала 0. Активный вид, clean, история редактора и SHA файла сохранились. [RC7](https://github.com/smart-tinker/arkita/issues/24#issuecomment-7620224227) · [Receive](https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626556961) · [HTTPS и независимая сверка](https://github.com/smart-tinker/arkita/issues/24#issuecomment-7627004224) |
+| A-EXT-036 | RC7 показал историю и раздельные изменения концепта и рисунка по стабильным ID. Просмотр read-only сохранил модель, явное восстановление дало один Undo без изменения файла и refs. На 0.7.1 перестановка ключей JSON дала пустой смысловой diff, а следующий commit показал одно изменение имени Role. [0.7.1](https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626556961) · [Независимая сверка](https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626654979) |
+| A-EXT-037 | RC7 показал отдельно активную ветку, upstream и открытый OID. Локальное создание ветки не публиковало ref. Back сохранил несохранённую модель, явное согласие загрузило выбранную ревизию. Сдвиг целевого ref после preview вызвал отказ без изменения модели и истории. Разные OID связаны как предок и потомок, расходящиеся ветки UNRUN. [Независимая сверка](https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626654979) |
+| A-EXT-038 | RC7 показал три версии записи и затронутую связь, проверил индивидуальный выбор, Cancel и Undo. На 0.7.1 два конфликта показали затронутый вид, незавершённый выбор блокировал Apply, несовместимый групповой выбор отклонён проверкой структуры. Cancel сохранил модель, корректный групповой выбор дал один Undo и merge с двумя родителями. Файл и remote сохранились. [Независимая сверка](https://github.com/smart-tinker/arkita/issues/24#issuecomment-7626840184) |
+
+На main `d31a814d0be1672944a8115f67d6fb5bb43fe3fe` шесть Git-блобов совпадают с RC7 и 0.7.1. Файлы Git IPC
+совпадают с проверенным main `9f27fabd0dda5ee3c2b2a44a2850bc2bbade212b`, где строки Git IPC уже были
+сверены с пакетами. Installed main, внешние серверы и реальные учётные
+данные остаются UNRUN. Статус A-EXT-039 сохранён. [#24](https://github.com/smart-tinker/arkita/issues/24)
+остаётся открытым до сверки реестра в main.
+
 ## Зафиксированные focused результаты этой рабочей сессии
 
 - Markdown документации: 4 новых регрессии отказали до реализации, затем
