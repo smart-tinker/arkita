@@ -34,6 +34,9 @@ export function helpContext(element) {
   if (element?.closest('#view-tabs,#viewpoint-dialog')) return 'views';
   if (element?.closest('#view-panel')) return 'canvas';
   if (element?.closest('#workspace-dialog')) return 'workspace';
+  const command = element?.closest('.app-menu [data-command]')?.dataset.command;
+  if (command === 'smart-link-dialog') return 'palette';
+  if (command === 'file-button') return 'files';
   return 'overview';
 }
 
