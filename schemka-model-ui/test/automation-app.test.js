@@ -39,7 +39,7 @@ test('actual app automation matches catalog and property search and runs only on
   const d = element('Unused key decoy', 'other', 'ALPHA', 520);
   for (const { occurrenceId } of [c, d]) run({ type: 'removeOccurrence', viewId: drawnView, occurrenceId });
   const { relationshipId } = run({
-    type: 'createRelationshipAndConnection', viewId: drawnView, relationshipType: 'Association',
+    type: 'createRelationshipAndConnection', viewId: drawnView, relationshipType: 'Association', label: 'Synthetic association',
     source: { kind: 'occurrence', id: a.occurrenceId },
     target: { kind: 'occurrence', id: b.occurrenceId }
   });
