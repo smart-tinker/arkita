@@ -1,6 +1,6 @@
 {
   "name": "arkita",
-  "version": "0.8.0-alpha.1",
+  "version": "0.8.0-alpha.2",
   "private": true,
   "description": "Arkita — desktop architecture modeller for ArchiMate 4",
   "scripts": {
