@@ -300,8 +300,16 @@ async function run() {
       assert.equal(await selectedTopic.getAttribute('aria-pressed'), 'true');
       assert.equal(await selectedTopic.evaluate(element => element === document.activeElement), true, 'F1 focuses the selected help topic');
       assert.equal(await page.locator('.help-navigation').isVisible(), true, 'contextual help keeps common navigation');
+      await page.evaluate(() => {
+        const dialog = document.querySelector('#help-dialog');
+        window.__helpDialogCloseObserved = false;
+        dialog.addEventListener('close', () => {
+          window.__helpDialogCloseObserved = true;
+        }, { once: true });
+      });
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(() => window.__helpDialogCloseObserved === true);
     };
     const checkMenuHelp = async (command, topic, title) => {
       const menu = page.locator('.app-menu').filter({ has: page.locator(`[data-command="${command}"]`) });
