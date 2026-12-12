@@ -256,3 +256,90 @@ test(`${mode} app: Russian Ctrl/Meta Undo and Redo restore exact serialized geom
   press({ key: 'z', ctrlKey: true }); assert.deepEqual(await h.download(), initial);
   press({ key: 'y', ctrlKey: true }); assert.deepEqual(await h.download(), changed);
 });
+test(`${mode} app: external-link refusal stays accessible without changing inspector state`, async t => {
+  let result = { status: 'error', message: 'Synthetic browser unavailable' };
+  const calls = [];
+  const h = await setup(t, {
+    openExternalLink: async (url, token) => { calls.push({ url, token }); return result; }
+  });
+  const fixture = richLifecycleFixture();
+  fixture.state.elements.find(item => item.id === fixture.a.elementId).properties.push(
+    { key: 'fileLink', value: 'file:///example.txt' },
+    { key: 'httpsLink', value: 'https://example.test/path' }
+  );
+  const bytes = Buffer.from(serializeProjectFile(fixture.state));
+  await h.load(bytes);
+  h.$('preferences-button').click();
+  h.$('preferences-display-statusBar').checked = true;
+  submit(h, 'preferences');
+  assert.equal(h.document.body.dataset.preferenceStatus, 'true');
+
+  h.document.querySelector(`[data-view-scope="tree"][data-view-id="${fixture.viewId}"]`).click();
+  selectDrawing(h, fixture.a.occurrenceId);
+  command(h, 'inspector-button');
+
+  const openLink = async key => {
+    const row = [...h.$('inspector-content').querySelectorAll('.property-table tbody tr')]
+      .find(item => item.querySelector('th[scope="row"]')?.textContent === key);
+    assert.ok(row, `Inspector renders ${key}`);
+    const button = [...row.querySelectorAll('button')].find(item => item.textContent === 'Открыть ссылку…');
+    assert.ok(button, `Inspector exposes the link action for ${key}`);
+    button.click();
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  const feedback = h.$('external-feedback');
+  assert.equal(feedback.getAttribute('role'), 'alert');
+  assert.equal(feedback.getAttribute('aria-live'), 'assertive');
+
+  await openLink('httpsLink');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://example.test/path');
+  assert.match(h.$('status').textContent, /Synthetic browser unavailable/);
+  assert.equal(feedback.hidden, true, 'Visible status bar carries the refusal');
+
+  h.$('inspector-close').click();
+  h.$('preferences-button').click();
+  h.$('preferences-display-statusBar').checked = false;
+  submit(h, 'preferences');
+  assert.equal(h.document.body.dataset.preferenceStatus, 'false');
+  h.$('inspector-button').click();
+
+  const history = h.$('history-state').textContent;
+  const dirty = h.$('file-state').dataset.dirty;
+  const view = h.document.querySelector(`[data-view-scope="tree"][data-view-id="${fixture.viewId}"]`);
+  const drawing = h.$('canvas').querySelector(`[data-id="${fixture.a.occurrenceId}"]`);
+  const assertEditorState = () => {
+    assert.equal(h.$('inspector-panel').open, true);
+    assert.equal(h.$('inspector-content').querySelector('.object-name').dataset.renameId, fixture.a.elementId);
+    assert.equal(view.getAttribute('aria-pressed'), 'true');
+    assert.equal(drawing.getAttribute('aria-pressed'), 'true');
+    assert.equal(h.$('history-state').textContent, history);
+    assert.equal(h.$('file-state').dataset.dirty, dirty);
+  };
+  assertEditorState();
+
+  await openLink('fileLink');
+  assert.equal(calls.length, 1, 'Unsupported file URLs never cross the desktop boundary');
+  assert.equal(feedback.hidden, false, 'A refused link remains visible when the status bar is hidden');
+  assert.equal(feedback.dataset.kind, 'error');
+  assert.match(feedback.textContent, /HTTP\/HTTPS|Файловые/i);
+
+  await openLink('httpsLink');
+  assert.equal(calls.length, 2);
+  assert.equal(feedback.hidden, false);
+  assert.equal(feedback.dataset.kind, 'error');
+  assert.match(feedback.textContent, /Synthetic browser unavailable/);
+
+  result = { status: 'cancelled' };
+  await openLink('httpsLink');
+  assert.equal(feedback.hidden, true);
+  assert.match(h.$('status').textContent, /Открытие ссылки отменено/);
+
+  result = { status: 'opened' };
+  await openLink('httpsLink');
+  assert.equal(feedback.hidden, true);
+  assert.match(h.$('status').textContent, /Ссылка передана системному браузеру/);
+
+  assertEditorState();
+  assert.deepEqual(await h.download(), bytes);
+});
