@@ -110,7 +110,13 @@ test('view-reference double click/Enter navigate, resource library reuses resour
   marker.dispatchEvent(new h.window.MouseEvent('dblclick', { bubbles: true })); assert.equal(h.model.viewId, target);
   const svg = '<svg width="10" height="10"/>'; const asset = h.model.execute({ type: 'createAsset', name: 'Portable', mediaType: 'image/svg+xml', data: Buffer.from(svg).toString('base64') }).created.assetId;
   const image = h.add('image', { asset }); h.$('visual-assets-button').click(); assert.equal(h.$(`visual-remove-asset-${asset}`).disabled, true); h.$(`visual-use-asset-${asset}`).click(); h.submit(); assert.equal(h.store.snapshot.assets.length, 1); assert.equal(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.filter(item => item.kind === 'image').length, 2);
-  assert.equal(h.ui.removeSelected(), true); assert.deepEqual(h.removals.at(-1), image); assert.equal(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.filter(item => item.kind === 'image').length, 1);
+  const images = () => h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.filter(item => item.kind === 'image');
+  const secondImage = images().find(item => item.id !== image.id); assert.ok(secondImage);
+  const selectedImage = h.model.selection; assert.deepEqual(selectedImage, { kind: 'visualNode', id: secondImage.id });
+  const undoBeforeRemove = h.store.history.undo;
+  assert.equal(h.ui.removeSelected(), true); assert.deepEqual(h.removals.at(-1), selectedImage);
+  const remaining = images(); assert.deepEqual(remaining.map(item => item.id), [image.id]); assert.equal(remaining[0].assetId, asset);
+  assert.equal(h.store.snapshot.assets.length, 1); assert.equal(h.store.history.undo, undoBeforeRemove + 1);
 });
 
 test('shared image replacement keeps one resource, stages safely, refreshes both drawings and undoes once', async t => {
