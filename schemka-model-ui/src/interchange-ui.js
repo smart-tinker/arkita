@@ -97,7 +97,17 @@ export function installInterchangeUI({ document, window, model, session, files, 
         const detail = node('details'), summary = node('summary', `${({added:'Добавить',updated:'Обновить',removed:'Удалить'})[item.kind]}: ${item.label} · ${item.id}`);
         const sourceId = Object.hasOwn(item,'sourceId') ? item.sourceId : item.id;
         detail.append(summary, node('p', `Исходный ID: ${sourceId ?? 'новая запись без ID / локальное зависимое изменение'} → целевой ID: ${item.id}`));
-        detail.addEventListener('toggle', () => { if (detail.open && !detail.querySelector('pre')) detail.append(node('pre', JSON.stringify({ before: item.before, after: item.after }, null, 2))); });
+        detail.addEventListener('toggle', () => {
+          if (!detail.open || detail.querySelector('pre')) return;
+          if (plan.mode === 'native' && item.affectedConnections?.length) {
+            const section = node('div');
+            section.append(node('p', `Затронутые рисунки отношения: ${item.affectedConnections.length}`));
+            pagedRows(section, item.affectedConnections, ({ viewName, viewId, connectionId }) =>
+              node('p', `Вид «${viewName}» (${viewId}) · рисунок связи ${connectionId}`));
+            detail.append(section);
+          }
+          detail.append(node('pre', JSON.stringify({ before: item.before, after: item.after }, null, 2)));
+        });
         if (item.affectedViews?.length) detail.append(node('p', `Затронутые представления: ${item.affectedViews.map(view=>view.name).join(', ')}`));
         const row = node('li'); row.append(detail); list.append(row);
       }
