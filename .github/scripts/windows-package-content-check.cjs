@@ -98,11 +98,18 @@ async function selfTest(projectRoot) {
     ]);
     await asar.createPackage(indexed, indexedArchive);
     const indexedPaths = asar.listPackage(indexedArchive, { isPack: false });
-    const indexedMatches = findForbiddenModulePaths(indexedPaths);
-    const normalizedMatches = indexedMatches.map((value) => String(value).replace(/\\/g, '/').toLowerCase());
-    assert.equal(indexedMatches.length, 2);
-    assert.ok(normalizedMatches.some((value) => value.includes('/node_modules/tar/')));
-    assert.ok(normalizedMatches.some((value) => value.includes('/node_modules/glob/')));
+    const indexedManifests = indexedPaths
+      .map((value) => path.posix.normalize(String(value).replace(/\\/g, '/')).replace(/^\/+/, '').toLowerCase())
+      .filter((value) => /(?:^|\/)node_modules\/(?:tar|glob)\/package\.json$/.test(value))
+      .sort();
+    assert.deepEqual(indexedManifests, [
+      'node_modules/parent/node_modules/glob/package.json',
+      'node_modules/tar/package.json'
+    ]);
+    assert.throws(
+      () => inspectAsar(indexedArchive, projectRoot),
+      /Forbidden module paths in app\.asar:/
+    );
 
     const lookalikes = path.join(temporary, 'lookalikes');
     const lookalikesArchive = path.join(temporary, 'lookalikes.asar');
@@ -141,7 +148,7 @@ async function selfTest(projectRoot) {
     assert.equal(inspectUnpacked(path.join(temporary, 'missing', 'app.asar.unpacked')).present, false);
 
     const unreadableArchive = path.join(temporary, 'unreadable.asar');
-    fs.writeFileSync(unreadableArchive, 'not an ASAR archive');
+    fs.writeFileSync(unreadableArchive, Buffer.alloc(8));
     assert.throws(() => inspectAsar(unreadableArchive, projectRoot));
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
