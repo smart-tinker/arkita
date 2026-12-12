@@ -194,10 +194,10 @@ test('diagram-select-same selects visible matching types in the active view with
   const run = command => store.execute(command, store.revision).created;
   const nameOf = id => store.snapshot.elements.find(item => item.id === id).name;
   const sameNameCollaboration = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Collaboration', name: nameOf(f.b.elementId), bounds: { x: 40, y: 210, width: 210, height: 90 } });
-  const otherCollaboration = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Collaboration', name: 'Independent collaboration', bounds: { x: 280, y: 210, width: 210, height: 90 } });
+  const independentCollaboration = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Collaboration', name: 'Independent collaboration', bounds: { x: 280, y: 210, width: 210, height: 90 } });
   const sameNameRole = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Role', name: nameOf(f.a.elementId), bounds: { x: 520, y: 210, width: 190, height: 85 } });
   const sameFlow = run({ type: 'createRelationshipAndConnection', viewId: f.viewId, relationshipType: 'Flow', label: 'Independent flow',
-    source: { kind: 'occurrence', id: otherCollaboration.occurrenceId }, target: { kind: 'occurrence', id: f.b.occurrenceId } });
+    source: { kind: 'occurrence', id: independentCollaboration.occurrenceId }, target: { kind: 'occurrence', id: f.b.occurrenceId } });
   const hiddenNode = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Node', name: 'Viewpoint-hidden node', bounds: { x: 720, y: 210, width: 150, height: 80 } });
   const hiddenFlow = run({ type: 'createRelationshipAndConnection', viewId: f.viewId, relationshipType: 'Flow', label: 'Viewpoint-hidden flow',
     source: { kind: 'occurrence', id: hiddenNode.occurrenceId }, target: { kind: 'occurrence', id: f.b.occurrenceId } });
@@ -207,9 +207,11 @@ test('diagram-select-same selects visible matching types in the active view with
   const bytes = Buffer.from(serializeProjectFile(store.snapshot)), modelState = deserializeProjectFile(bytes);
   const savedView = modelState.views.find(entry => entry.view.id === f.viewId);
   const otherView = modelState.views.find(entry => entry.view.id === f.otherViewId);
-  const otherCollaboration = otherView.occurrences.find(item => item.concept.id === f.a.elementId);
+  const otherViewCollaboration = otherView.occurrences.find(item => item.concept.id === f.a.elementId);
   const otherFlow = otherView.connections.find(item => item.relationshipId === f.relation.relationshipId);
-  assert.notEqual(sameNameCollaboration.elementId, f.a.elementId); assert.notEqual(otherCollaboration.elementId, f.a.elementId);
+  assert.notEqual(sameNameCollaboration.elementId, f.a.elementId); assert.notEqual(independentCollaboration.elementId, f.a.elementId); assert.notEqual(sameNameRole.elementId, f.a.elementId);
+  assert.ok(otherViewCollaboration); assert.ok(otherFlow);
+  assert.equal(otherViewCollaboration.concept.id, f.a.elementId); assert.equal(otherFlow.relationshipId, f.relation.relationshipId);
   assert.notEqual(sameFlow.relationshipId, f.relation.relationshipId); assert.notEqual(hiddenFlow.relationshipId, f.relation.relationshipId);
   assert.equal(nameOf(sameNameCollaboration.elementId), nameOf(f.b.elementId)); assert.equal(nameOf(sameNameRole.elementId), nameOf(f.a.elementId));
   assert.ok(savedView.occurrences.some(item => item.id === hiddenNode.occurrenceId));
@@ -224,10 +226,15 @@ test('diagram-select-same selects visible matching types in the active view with
   assert.deepEqual(selected(), [`occurrence:${f.a.occurrenceId}`, `connection:${f.relation.connectionId}`].sort());
   const before = { dirty: h.$('file-state').dataset.dirty, history: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled };
   h.$('diagram-tools-button').click(); h.$('diagram-select-same').click();
-  const expected = [`occurrence:${f.a.occurrenceId}`, `occurrence:${sameNameCollaboration.occurrenceId}`, `occurrence:${otherCollaboration.occurrenceId}`, `connection:${f.relation.connectionId}`, `connection:${sameFlow.connectionId}`].sort();
-  assert.deepEqual(selected(), expected);
+  const expected = [`occurrence:${f.a.occurrenceId}`, `occurrence:${sameNameCollaboration.occurrenceId}`, `occurrence:${independentCollaboration.occurrenceId}`, `connection:${f.relation.connectionId}`, `connection:${sameFlow.connectionId}`].sort();
+  const actual = selected();
+  assert.deepEqual(actual, expected);
+  assert.equal(actual.length, 5);
+  assert.ok(!actual.includes(`occurrence:${sameNameRole.occurrenceId}`));
+  assert.ok(!actual.includes(`connection:${hiddenFlow.connectionId}`));
+  assert.ok(!actual.includes(`occurrence:${otherViewCollaboration.id}`));
+  assert.ok(!actual.includes(`connection:${otherFlow.id}`));
   assert.match(h.$('selection-summary').textContent, /^Выбрано: 5 · опора /);
-  for (const ref of [`occurrence:${sameNameRole.occurrenceId}`, `connection:${hiddenFlow.connectionId}`, `occurrence:${otherCollaboration.id}`, `connection:${otherFlow.id}`]) assert.ok(!expected.includes(ref));
   assert.deepEqual({ dirty: h.$('file-state').dataset.dirty, history: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled }, before);
   assert.deepEqual(await h.download(), bytes);
 });
