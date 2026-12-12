@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createProject, createStore, exportFiles } from '../../schemka-model-core/src/index.js';
+import { newId } from '../../schemka-model-core/src/format.js';
 import { createController } from '../src/controller.js';
 import { createProjectSession } from '../src/project-session.js';
 import { installInterchangeUI } from '../src/interchange-ui.js';
@@ -237,6 +238,74 @@ test('native remap report traces source to target IDs after one apply; CSV shows
  h.dom.window.schemkaDesktop.readExternalFiles=async()=>({status:'opened',files:exportCSV(incoming).files});h.change('interchange-action','csv');h.$('interchange-prepare').click();await tick();assert.match(h.$('interchange-report').textContent,/без изменений в выбранной области: 1/);assert.match(h.$('interchange-report').textContent,new RegExp(a));assert.match(h.$('interchange-report').textContent,new RegExp(`Исходный ID: ${b} → целевой ID: ${b}`));
  h.$('interchange-apply').click();await tick();assert.match(h.$('interchange-report').textContent,/без изменений в выбранной области: 1/);assert.equal(h.model.store.snapshot.elements.find(item=>item.id===b).name,'After');
  h.change('interchange-action','native');h.change('interchange-ids','remap');h.dom.window.schemkaDesktop.readExternalFiles=async()=>({status:'opened',files:[{name:'Incoming.arkita',bytes:serializeProjectFile(incoming)}]});const before=h.model.store.exportFiles(),history=h.model.store.history.undo;h.$('interchange-prepare').click();await tick();const line=[...h.$('interchange-report').querySelectorAll('p')].find(item=>item.textContent.startsWith(`Исходный ID: ${a} →`));assert.ok(line);const target=line.textContent.split('целевой ID: ')[1];assert.notEqual(target,a);h.$('interchange-apply').click();await tick();assert.ok(h.model.store.snapshot.elements.some(item=>item.id===target));assert.ok(h.$('interchange-report').textContent.includes(line.textContent));assert.equal(h.model.store.history.undo,history+1);h.model.undo();assert.deepEqual(h.model.store.exportFiles(),before);
+});
+
+test('native merge report identifies all drawings in same-named views before and after Apply', async t => {
+ const h = setup(t);
+ const run = command => h.model.execute(command).created;
+ const viewName = 'Same name';
+ const first = run({ type: 'createView', name: viewName }).viewId;
+ const second = run({ type: 'createView', name: viewName }).viewId;
+ const bounds = x => ({ x, y: 0, width: 120, height: 60 });
+ const source = run({ type: 'createElementAndOccurrence', viewId: first, elementType: 'Service', name: 'Source', bounds: bounds(0) });
+ const target = run({ type: 'createElementAndOccurrence', viewId: first, elementType: 'Process', name: 'Target', bounds: bounds(240) });
+ const occurrence = id => ({ kind: 'occurrence', id });
+ const endpoints = { source: occurrence(source.occurrenceId), target: occurrence(target.occurrenceId) };
+ const relation = run({ type: 'createRelationshipAndConnection', viewId: first, relationshipType: 'Serving', label: 'Before', ...endpoints });
+ const extra = run({ type: 'addConnection', viewId: first, relationshipId: relation.relationshipId, ...endpoints }).connectionId;
+ const unrelated = run({ type: 'createRelationshipAndConnection', viewId: first, relationshipType: 'Association', label: 'Unrelated', ...endpoints }).connectionId;
+ const secondSource = run({ type: 'addOccurrence', viewId: second, concept: { kind: 'element', id: source.elementId }, bounds: bounds(0) }).occurrenceId;
+ const secondTarget = run({ type: 'addOccurrence', viewId: second, concept: { kind: 'element', id: target.elementId }, bounds: bounds(240) }).occurrenceId;
+ const last = run({ type: 'addConnection', viewId: second, relationshipId: relation.relationshipId, source: occurrence(secondSource), target: occurrence(secondTarget) }).connectionId;
+ const original = h.capture();
+ const incoming = structuredClone(h.store.snapshot);
+ incoming.relationships.find(item => item.id === relation.relationshipId).label = 'After';
+ const expected = [[first, relation.connectionId], [first, extra], [second, last]]
+   .map(([viewId, connectionId]) => `Вид «${viewName}» (${viewId}) · рисунок связи ${connectionId}`);
+ const report = h.$('interchange-report');
+ const prepare = async snapshot => {
+   h.dom.window.schemkaDesktop.readExternalFiles = async () => ({
+     status: 'opened', files: [{ name: 'Incoming.arkita', bytes: serializeProjectFile(snapshot) }],
+   });
+   h.$('interchange-prepare').click();
+   await tick();
+ };
+ const rows = () => [...report.querySelectorAll('p')].map(item => item.textContent).filter(text => text.includes(' · рисунок связи '));
+ const inspect = async () => {
+   const summary = [...report.querySelectorAll('summary')].find(item => item.textContent.includes(relation.relationshipId));
+   assert.ok(summary, h.$('interchange-error').textContent);
+   assert.ok(summary.parentElement.textContent.includes(`Исходный ID: ${relation.relationshipId} → целевой ID: ${relation.relationshipId}`));
+   summary.click();
+   await tick();
+   assert.deepEqual(rows().sort(), expected.toSorted());
+   assert.ok(!summary.parentElement.textContent.includes(unrelated));
+   const unchanged = [...report.querySelectorAll('summary')].find(item => item.textContent === 'Неизменённые записи');
+   assert.ok(unchanged?.parentElement.querySelector('pre').textContent.split('\n').includes(unrelated));
+ };
+ await prepare(incoming);
+ await inspect();
+ assert.deepEqual(h.capture(), original);
+ h.$('interchange-close').click();
+ assert.deepEqual(h.capture(), original);
+
+ h.ui.open();
+ const conflicting = structuredClone(incoming);
+ conflicting.views.find(entry => entry.view.id === first).view.id = newId('view');
+ await prepare(conflicting);
+ assert.match(h.$('interchange-error').textContent, /принадлежит другой записи или представлению/);
+ assert.equal(h.$('interchange-apply').disabled, true);
+ assert.deepEqual(h.capture(), original);
+
+ await prepare(incoming);
+ await inspect();
+ h.$('interchange-apply').click();
+ await tick();
+ assert.equal(h.store.snapshot.relationships.find(item => item.id === relation.relationshipId).label, 'After');
+ assert.deepEqual(h.store.exportFiles(), exportFiles(incoming));
+ assert.deepEqual(rows().sort(), expected.toSorted());
+ assert.equal(h.store.history.undo, original.history.undo + 1);
+ h.model.undo();
+ assert.deepEqual(h.store.exportFiles(), original.files);
 });
 
 const archiBytes = body => new TextEncoder().encode(`<archimate:model xmlns:archimate="http://www.archimatetool.com/archimate" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="5.0.0" id="source-model" name="Migration"><folder id="elements" name="Elements">${body}</folder></archimate:model>`);

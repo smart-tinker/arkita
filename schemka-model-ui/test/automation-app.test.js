@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './app-test-fixture.js';
+import { createProject, createStore } from '../../schemka-model-core/src/index.js';
+import { queryModel } from '../../schemka-model-core/src/automation.js';
 import { EXAMPLE_AUTOMATION } from '../../schemka-model-io/src/automation.js';
-import { deserializeProjectFile } from '../../schemka-model-io/src/project-file.js';
+import { deserializeProjectFile, serializeProjectFile } from '../../schemka-model-io/src/project-file.js';
 
 test('actual app automation dialog permits readonly query and applies an enabled package preview with one Undo', async t => {
   const h = await setup(t), before = await h.download(), state = deserializeProjectFile(before);
@@ -18,4 +20,179 @@ test('actual app automation dialog permits readonly query and applies an enabled
   assert.equal(h.$('automation-apply').disabled, false); h.$('automation-apply').click(); h.$('automation-close').click();
   assert.equal(deserializeProjectFile(await h.download()).project.name, `Changed ${state.project.name}`);
   h.$('undo').click(); assert.deepEqual(await h.download(), before);
+});
+
+test('actual app automation matches catalog and property search and runs only on request', async t => {
+  const store = createStore(createProject('Synthetic automation query'));
+  const run = command => store.execute(command, store.revision).created;
+  const { viewId: emptyView } = run({ type: 'createView', name: 'Empty view' });
+  const { viewId: drawnView } = run({ type: 'createView', name: 'Drawn view' });
+  function element(name, key, value, x) {
+    return run({
+      type: 'createElementAndOccurrence', viewId: drawnView, elementType: 'Node', name,
+      properties: [{ key, value }], bounds: { x, y: 40, width: 120, height: 60 }
+    });
+  }
+  const a = element('Drawn alpha', 'owner', 'ALPHA', 40);
+  const b = element('Drawn prefix decoy', 'owner', 'ALPHA2', 200);
+  const c = element('Unused alpha', 'owner', 'ALPHA', 360);
+  const d = element('Unused key decoy', 'other', 'ALPHA', 520);
+  for (const { occurrenceId } of [c, d]) run({ type: 'removeOccurrence', viewId: drawnView, occurrenceId });
+  const { relationshipId } = run({
+    type: 'createRelationshipAndConnection', viewId: drawnView, relationshipType: 'Association', label: 'Synthetic association',
+    source: { kind: 'occurrence', id: a.occurrenceId },
+    target: { kind: 'occurrence', id: b.occurrenceId }
+  });
+  const original = Buffer.from(serializeProjectFile(store.snapshot));
+  const manifest = {
+    ...EXAMPLE_AUTOMATION, id: 'arkita.test-explicit-run',
+    capabilities: ['model.read', 'model.write'],
+    steps: [{ action: 'rename', query: { kind: 'project' }, prefix: 'Manual only: ' }]
+  };
+  let savedBytes;
+  const h = await setup(t, {
+    async readExternalFiles(kind) {
+      assert.equal(kind, 'automation');
+      return { status: 'opened', files: [{ bytes: new TextEncoder().encode(JSON.stringify(manifest)) }] };
+    },
+    async openProject() {
+      return { status: 'opened', name: 'synthetic.arkita', bytes: Uint8Array.from(original) };
+    },
+    async saveProject(bytes) {
+      savedBytes = Buffer.from(bytes);
+      return { status: 'saved', name: 'synthetic.arkita' };
+    }
+  });
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const { $, document } = h;
+  const snapshot = () => ({
+    dirty: $('file-state').dataset.dirty, history: $('history-state').textContent,
+    undoDisabled: $('undo').disabled, redoDisabled: $('redo').disabled
+  });
+  async function saveBytes() {
+    savedBytes = undefined;
+    $('file-button').click();
+    $('save-project').click();
+    await tick();
+    assert.ok(savedBytes, $('file-feedback').textContent);
+    $('file-dialog').close();
+    return savedBytes;
+  }
+  function check(id, value) {
+    $(id).checked = value;
+    $(id).dispatchEvent(new h.window.Event('change', { bubbles: true }));
+  }
+  const openAutomation = () => {
+    const opener = $('automation-button');
+    opener.closest('.app-menu').open = true;
+    opener.click();
+    assert.equal($('automation-dialog').open, true);
+  };
+  const report = $('automation-report');
+  const beforeImport = await saveBytes();
+  const beforeImportState = snapshot();
+  openAutomation();
+  $('automation-editor').closest('details').open = true;
+  $('automation-import').click();
+  await tick();
+  assert.ok($('automation-install-report').textContent.includes(manifest.id));
+  assert.equal($('automation-choice').options.length, 0);
+  assert.equal(report.textContent, '');
+  check('automation-install-consent', true);
+  $('automation-install').click();
+  check('automation-enabled', true);
+  assert.equal($('automation-run').disabled, false);
+  assert.equal(report.textContent, '');
+  $('automation-close').click();
+  assert.deepEqual(snapshot(), beforeImportState);
+  assert.deepEqual(await saveBytes(), beforeImport);
+
+  $('file-button').click();
+  $('desktop-open-project').click();
+  await tick();
+  $('load-project').click();
+  await tick();
+  assert.equal($('file-dialog').open, false, $('file-feedback').textContent);
+  assert.equal(report.textContent, '');
+  assert.equal($('undo').disabled, true);
+  assert.equal($('redo').disabled, true);
+  const openedBytes = await saveBytes();
+  assert.deepEqual(openedBytes, original);
+  const openedSnapshot = deserializeProjectFile(openedBytes);
+  $('new-view').click();
+  $('new-view-name').value = 'Redo witness';
+  $('view-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  $('undo').click();
+  assert.equal($('redo').disabled, false);
+  const beforeQueries = snapshot();
+
+  document.querySelector('[data-view-scope="tree"][data-view-id="' + emptyView + '"]').click();
+  const catalogRows = [...document.querySelectorAll('.catalog button[data-element-id]')];
+  assert.deepEqual(catalogRows.map(row => row.dataset.elementId).sort(), [a, b, c, d].map(item => item.elementId).sort());
+  const unusedInCatalog = catalogRows.filter(row => row.querySelector('.unused-marker')?.textContent === '∅')
+    .map(row => row.dataset.elementId).sort();
+  const expectedUnused = [c.elementId, d.elementId].sort();
+
+  const command = document.querySelector('[data-command="model-search-advanced"]');
+  command.closest('.app-menu').open = true;
+  command.click();
+  assert.equal($('advanced-search-dialog').open, true);
+  $('advanced-properties').closest('details').open = true;
+  check('advanced-name', false);
+  check('advanced-documentation', false);
+  check('advanced-case', true);
+  check('advanced-whole', true);
+  h.change('advanced-kinds', 'element');
+  h.change('advanced-keys', 'owner');
+  $('advanced-query').value = 'ALPHA';
+  $('advanced-search-run').click();
+  await tick();
+  assert.equal($('advanced-search-error').textContent, '');
+  const propertiesInSearch = [...$('advanced-search-results').querySelectorAll('.advanced-search-result > p')]
+    .map(row => row.textContent.split(' · ').at(-1)).sort();
+  const expectedProperties = [a.elementId, c.elementId].sort();
+  $('advanced-search-close').click();
+
+  openAutomation();
+  $('automation-query').closest('details').open = true;
+  function query(options) {
+    $('automation-query').value = JSON.stringify(options);
+    $('automation-query-run').click();
+    assert.match($('automation-feedback').textContent, /Найдено/);
+    return JSON.parse(report.textContent);
+  }
+  const unusedInApi = queryModel(openedSnapshot, { kind: 'element', unused: true }).map(row => row.id).sort();
+  const propertiesInApi = queryModel(openedSnapshot, {
+    kind: 'element', propertyKey: 'owner', propertyValue: 'ALPHA'
+  }).map(row => row.id).sort();
+  assert.deepEqual(unusedInCatalog, expectedUnused);
+  assert.deepEqual(unusedInApi, expectedUnused);
+  assert.deepEqual(propertiesInSearch, expectedProperties);
+  assert.deepEqual(propertiesInApi, expectedProperties);
+  for (const [kind, id, viewId] of [
+    ['element', a.elementId], ['view', drawnView], ['occurrence', a.occurrenceId, drawnView], ['relationship', relationshipId]
+  ]) {
+    assert.deepEqual(query({ kind, ids: [id] }).map(row => [row.kind, row.id, row.viewId]), [[kind, id, viewId]]);
+  }
+  const lastQuery = report.textContent;
+  $('automation-query').value = '{"propertyValue":"ALPHA"}';
+  $('automation-query-run').click();
+  assert.match($('automation-feedback').textContent, /AUTOMATION_QUERY/);
+  assert.equal(report.textContent, lastQuery);
+  assert.equal($('automation-apply').disabled, true);
+
+  assert.equal($('automation-run').disabled, false);
+  $('automation-run').click();
+  for (let attempt = 0; attempt < 100 && !$('automation-cancel-run').disabled; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.match($('automation-feedback').textContent, /Проверьте изменения/);
+  const preview = JSON.parse(report.textContent);
+  assert.equal(preview.model, 'Synthetic automation query');
+  assert.equal(preview.changes[0].owners[0].after.name, 'Manual only: Synthetic automation query');
+  $('automation-close').click();
+  assert.deepEqual(snapshot(), beforeQueries);
+  assert.deepEqual(await saveBytes(), original);
+  $('redo').click();
+  assert.match($('views').textContent, /Redo witness/);
 });

@@ -23,6 +23,7 @@ import { installEditingTools } from './editing-tools.js';
 import { installVisualsUI } from './visuals-ui.js';
 import { installCatalogFolders } from './catalog-folders.js';
 import { DRAWING_COLLECTIONS } from '../../schemka-model-core/src/native-v4.js';
+import { hierarchyDescendants } from '../../schemka-model-core/src/native-v4-commands.js';
 import { drawingFor, visualGeometry, visualBounds, renderVisualNode, renderVisualConnector, applyDrawingStyles, applyDrawingGeometryStyles, refreshDrawingTextColors } from './visual-drawings.js';
 import { createCustomizationResolver, projectView, drawingSelectionDeletionImpact } from '../../schemka-model-core/src/index.js';
 import { installViewpointUI } from './viewpoint-ui.js';
@@ -93,6 +94,8 @@ const inline = createInlineEditor({ document, read: () => model.store.snapshot, 
   execute: command => model.execute(command), render: () => render(), report: text => status(text), restore: bookmark => restoreFocus(bookmark) });
 let gesture = null;
 let pendingDelete = null;
+let catalogueInspectorTarget = null;
+let whereUsedReturnTarget = null;
 let fit = false;
 let files;
 let git;
@@ -240,9 +243,8 @@ function panel(name) {
   if (name === 'canvas') { fitPendingCaptions(); minimap?.refresh(); }
   if (document.activeElement !== document.body && !document.activeElement.getClientRects().length) focusVisiblePanel();
 }
-function selectedObjects() {
+function selectedObjects(selected = model.selection) {
   const state = model.store.snapshot;
-  const selected = model.selection;
   if (!selected) return { state };
   const occurrence = selected.kind === 'occurrence' ? (model.view?.occurrences || []).find(item => item.id === selected.id) : null;
   const connection = selected.kind === 'connection' ? (model.view?.connections || []).find(item => item.id === selected.id) : null;
@@ -255,21 +257,37 @@ function closeInspector() {
   const dialog = $('inspector-panel');
   if (!dialog.open) return;
   inline.cancel(false);
+  catalogueInspectorTarget = null;
   dialog.close();
   if (document.activeElement === document.body || !document.activeElement?.getClientRects().length) focusVisiblePanel();
 }
-function openInspector(selection = model.selection) {
+function openInspector(selection = model.selection, inspectCatalogue = false) {
   if (workbenchBlocked()) return;
   if (catalogSelection?.count > 1 && catalogSelection.owners.some(ref => ref.kind === selection?.kind && ref.id === selection?.id)) { catalogSelection.openProperties(); return; }
   if (!selection) return;
-  catalogSelection?.reset();
+  if (!inspectCatalogue) catalogSelection?.reset();
   if (['project', 'view', 'folder'].includes(selection.kind)) { metadataUI.open(selection); return; }
+  if (inspectCatalogue) {
+    const { element, relationship } = selectedObjects(selection);
+    if (!element && !relationship) return;
+    catalogueInspectorTarget = selection;
+    renderInspector();
+    openDialog('inspector-panel');
+    return;
+  }
   select(selection, false);
   const { element, relationship } = selectedObjects();
   if (['visualNode', 'visualConnector'].includes(selection.kind)) visualsUI?.editSelected();
   else if (element || relationship) openDialog('inspector-panel');
 }
+function openCurrentProperties() {
+  const linked = preferenceState.behavior.linkedSelection;
+  const useCatalog = linked ? catalogSelection?.count > 1 : catalogSelection?.inScope;
+  const target = useCatalog && catalogSelection.primary;
+  openInspector(target || model.selection, !linked && Boolean(target));
+}
 function select(selection, announce = true, mode = 'replace') {
+  whereUsedReturnTarget = null;
   whereUsed?.cancel();
   closeInspector();
   objectProperties?.cancel();
@@ -304,12 +322,27 @@ function paintSelection(view = model.view) {
   $('selection-summary').textContent = model.selections.length > 1 ? `Выбрано: ${model.selections.length} · опора ${model.selection.id.slice(-8)}` : '';
   fragmentClipboard?.refresh();
 }
-function selectCatalogConcept(concept) {
-  const view = model.view;
-  const drawing = concept.kind === 'relationship' ? view?.connections.find(item => item.relationshipId === concept.id)
-    : view?.occurrences.find(item => item.concept.kind === concept.kind && item.concept.id === concept.id);
-  select(drawing ? { kind: concept.kind === 'relationship' ? 'connection' : 'occurrence', id: drawing.id } : concept);
+function selectFromCatalog(concept) {
+  if (preferenceState.behavior.linkedSelection) { selectCatalogConcept(concept); return; }
+  catalogSelection.setPrimary(concept);
   panel(detachedCatalog?.detached ? 'canvas' : 'catalog');
+  renderInspector();
+}
+function selectCatalogConcept(concept) {
+  const view = model.view, relationship = concept.kind === 'relationship';
+  const findDrawing = entry => relationship ? entry?.connections.find(item => item.relationshipId === concept.id)
+    : entry?.occurrences.find(item => item.concept.kind === concept.kind && item.concept.id === concept.id);
+  const drawing = findDrawing(view);
+  let explanation = '';
+  if (view && !drawing) {
+    const stored = model.store.snapshot.views.find(entry => entry.view.id === model.viewId);
+    explanation = view.view.viewpointId && findDrawing(stored)
+      ? 'Объект выбран. Рисунок в текущем виде скрыт фильтром viewpoint.'
+      : 'Объект выбран. В текущем виде нет рисунка этого объекта.';
+  }
+  select(drawing ? { kind: relationship ? 'connection' : 'occurrence', id: drawing.id } : concept, !explanation);
+  panel(detachedCatalog?.detached ? 'canvas' : 'catalog');
+  if (explanation) status(explanation, 'blocking');
 }
 function activateView(viewId) {
   whereUsed?.cancel();
@@ -343,7 +376,7 @@ function makeCatalogMemberRow(ref, item, { state, view, selected, records, catal
   row.dataset.focusKey = `row-${kind}-${id}`;
   row.dataset.catalogKind = kind; row.dataset.catalogId = id;
   const label = catalogLabel ?? (kind === 'relationship' ? linkName(item) : displayName(item));
-  const choose = button('', () => { cancelGesture(); if (kind === 'view') activateView(id); else selectCatalogConcept(ref); }, kind === 'view' ? 'view-button' : kind === 'relationship' ? 'relationship-button' : 'element-button');
+  const choose = button('', () => { cancelGesture(); if (kind === 'view') activateView(id); else selectFromCatalog(ref); }, kind === 'view' ? 'view-button' : kind === 'relationship' ? 'relationship-button' : 'element-button');
   choose.dataset[`${kind}Id`] = id; choose.dataset.focusKey = `${kind === 'view' ? 'tree' : kind}-${id}`;
   choose.dataset.renameKind = kind; choose.dataset.renameId = id;
   choose.setAttribute('aria-pressed', String(kind === 'view' ? model.viewId === id : selected?.kind === kind && selected.id === id));
@@ -416,10 +449,13 @@ function renderInspector() {
   const container = $('inspector-content');
   const advancedOpen = container.querySelector('.inspector-advanced')?.open ?? false;
   container.replaceChildren();
-  if (catalogSelection?.renderInspector(container)) { $('inspector-button').disabled = false; restoreFocus(bookmark); return; }
-  const { state, occurrence, connection, element, relationship, concept } = selectedObjects();
-  const visual = ['visualNode', 'visualConnector'].includes(model.selection?.kind) && drawingFor(model.view, model.selection);
-  $('inspector-button').disabled = !element && !relationship && !visual;
+  if (!catalogueInspectorTarget && (preferenceState.behavior.linkedSelection || catalogSelection?.inScope) && catalogSelection?.renderInspector(container)) { $('inspector-button').disabled = false; restoreFocus(bookmark); return; }
+  const target = catalogueInspectorTarget ?? model.selection;
+  const whereUsedReturn = { selection: target, inspectCatalogue: Boolean(catalogueInspectorTarget) };
+  const { state, occurrence, connection, element, relationship, concept } = selectedObjects(target);
+  const visual = ['visualNode', 'visualConnector'].includes(target?.kind) && drawingFor(model.view, target);
+  const catalogPrimary = !preferenceState.behavior.linkedSelection && catalogSelection?.inScope && catalogSelection.primary;
+  $('inspector-button').disabled = !element && !relationship && !visual && !catalogPrimary;
   if (visual) {
     container.append(node('h3', displayName(visual)), node('p', 'Рисунок текущего представления', 'inspector-note'),
       button('Изменить…', () => visualsUI.editSelected()), button('Оформление…', () => visualsUI.styleSelected()),
@@ -450,7 +486,10 @@ function renderInspector() {
     node('h3', 'Имя'), title);
   const identity = node('details', undefined, 'object-identity'); identity.append(node('summary', 'Идентификатор'), node('p', object.id, 'object-id'), node('p', 'Идентификатор закреплён за объектом: на него ссылаются отношения и рисунки. При смене типа он сохраняется.', 'inspector-note object-identity-explanation')); container.append(identity);
   objectProperties?.appendInspector(container, { concept: concept || { kind: 'relationship', id: relationship.id }, occurrence });
-  const usages = button('Где используется…', () => whereUsed.open(concept || { kind: 'relationship', id: relationship.id }));
+  const usages = button('Где используется…', () => {
+    whereUsedReturnTarget = whereUsedReturn;
+    if (!whereUsed.open(concept || { kind: 'relationship', id: relationship.id })) whereUsedReturnTarget = null;
+  });
   usages.dataset.inspectorAction = 'where-used'; container.append(usages);
   const analysis = button('Исследовать связи', () => { closeInspector(); modelAnalysis.open(concept || { kind: 'relationship', id: relationship.id }); });
   analysis.dataset.inspectorAction = 'analysis'; container.append(analysis);
@@ -513,7 +552,7 @@ function renderInspector() {
     for (const issue of geometry.diagnostics || []) container.append(node('p', `Геометрия · ${issue.ruleId}: ${issue.ruleId === 'anchor-occluded' ? 'Якорь скрыт под узлом; его положение сохранено, ручка доступна для перемещения.' : issue.ruleId === 'degenerate-route' ? 'У маршрута нет ненулевого участка; точки сохранены.' : 'Конец маршрута перекрыт узлом; координаты сохранены.'}`, 'inspector-note'));
   }
   customizationUI?.appendInspector(container, state, concept || { kind: 'relationship', id: relationship.id });
-  layoutEditor?.appendInspector(container);
+  if (!catalogueInspectorTarget) layoutEditor?.appendInspector(container);
   const advanced = node('details', undefined, 'inspector-advanced');
   advanced.open = advancedOpen;
   advanced.append(node('summary', 'Дополнительно'));
@@ -792,7 +831,23 @@ function askDelete(kind, id) {
   cancelGesture();
   const global = ['element', 'junction', 'relationship'].includes(kind);
   let lines, command;
-  if (global) {
+  if (kind === 'view') {
+    const state = model.store.snapshot;
+    const target = state.views.find(entry => entry.view.id === id);
+    if (!target) return;
+    const links = state.views.filter(entry => entry !== target).flatMap(entry => entry.visualNodes
+      .filter(item => item.kind === 'viewReference' && item.targetViewId === id)
+      .map(item => `Ссылка «${displayName(item)}» в представлении «${displayName(entry.view)}»`));
+    const folders = state.folders.filter(folder => folder.members.some(ref => ref.kind === 'view' && ref.id === id));
+    lines = [
+      `Удаляемое представление: «${displayName(target.view)}»`,
+      ...(links.length ? links : ['В других представлениях ссылок нет.']),
+      ...folders.map(folder => `Будет убрано из папки «${displayName(folder)}»`),
+    ];
+    command = { type: 'deleteView', viewId: id };
+    $('delete-title').textContent = 'Удалить представление из модели?';
+    $('delete-description').textContent = 'Будут удалены рисунки этого представления, ссылки на него и зависимые линии. Общие объекты и отношения сохранятся.';
+  } else if (global) {
     const impact = model.impact({ kind, id });
     const state = model.store.snapshot, viewIds = new Set(impact.viewIds);
     const relationshipNames = new Map(state.relationships.map(item => [item.id, displayName(item)]));
@@ -814,37 +869,72 @@ function askDelete(kind, id) {
     $('delete-title').textContent = kind === 'junction' ? 'Удалить junction из всей модели?' : kind === 'element' ? 'Удалить элемент из всей модели?' : 'Удалить отношение из всей модели?';
     $('delete-description').textContent = 'Будут удалены объект и все перечисленные зависимости во всех представлениях.';
   } else {
-    const impact = model.drawingImpact({ kind, id });
-    lines = [`Представление: ${displayName(model.view.view)}`, `Экземпляров: ${impact.occurrenceIds.length}`, `Соединений: ${impact.connectionIds.length}`, 'Общие элементы, junctions и отношения останутся в модели'];
-    command = kind === 'occurrence' ? { type: 'removeOccurrence', viewId: model.viewId, occurrenceId: id } : { type: 'removeConnection', viewId: model.viewId, connectionId: id };
-    $('delete-title').textContent = kind === 'occurrence' ? 'Убрать экземпляр из вида?' : 'Убрать соединение из вида?';
-    $('delete-description').textContent = 'Изменится только текущее представление. Остальные виды сохранятся.';
+    askDeleteSelection([{ kind, id }]);
+    return;
   }
   if (global && !preferenceState.behavior.deleteWarning) { perform(command, 'Удалено из модели · можно восстановить через «Отменить»'); return; }
   pendingDelete = { command, revision: model.store.revision, store: model.store, documentToken: projectSession.documentToken };
   $('delete-impact').replaceChildren(...lines.map(text => node('li', text)));
-  $('delete-confirm').textContent = global ? 'Удалить из модели' : 'Убрать из вида';
+  $('delete-confirm').textContent = kind === 'view' ? 'Удалить представление' : global ? 'Удалить из модели' : 'Убрать из вида';
   openDialog('delete-dialog');
 }
-function askDeleteSelection() {
+function askDeleteSelection(drawings = model.selections) {
   cancelGesture();
-  const drawings = model.selections.map(({ kind, id }) => ({ kind, id }));
-  const impact = drawingSelectionDeletionImpact(model.store.snapshot, { viewId: model.viewId, drawings });
-  pendingDelete = { command: { type: 'removeDrawings', viewId: model.viewId, drawings }, revision: model.store.revision, store: model.store, documentToken: projectSession.documentToken };
-  $('delete-title').textContent = 'Убрать выбранные рисунки из вида?';
-  $('delete-description').textContent = 'Зависимые линии также будут убраны. Дочерние рисунки сохранят положение. Изменение можно отменить одним действием.';
-  $('delete-impact').replaceChildren(...[
-    `Представление: ${displayName(model.view.view)}`, `Выбрано: ${drawings.length}`,
-    `Экземпляров: ${impact.occurrenceIds.length}`, `Соединений: ${impact.connectionIds.length}`,
-    `Визуальных объектов: ${(impact.visualNodeIds ?? []).length}`, `Визуальных линий: ${(impact.visualConnectorIds ?? []).length}`,
-    'Общие концепты и остальные виды сохранятся',
-  ].map(text => node('li', text)));
+  if (!model.viewId || !drawings.length) return;
+  drawings = drawings.map(({ kind, id }) => ({ kind, id }));
+  const store = model.store, state = store.snapshot, viewId = model.viewId;
+  const entry = state.views.find(item => item.view.id === viewId);
+  if (!entry) return;
+  const key = ref => `${ref.kind}:${ref.id}`;
+  const selected = new Set(drawings.map(key));
+  const nested = hierarchyDescendants(entry, drawings).filter(({ kind, item }) => !selected.has(`${kind}:${item.id}`));
+  const cascadeDrawings = [...drawings, ...nested.map(({ kind, item }) => ({ kind, id: item.id }))];
+  const policy = $('delete-policy'), keepChildren = $('delete-policy-keep'), cascadeChildren = $('delete-policy-cascade');
+  policy.hidden = nested.length === 0; keepChildren.checked = true; cascadeChildren.checked = false;
+  const revision = store.revision, documentToken = projectSession.documentToken;
+  const describe = ({ kind, item }) => {
+    const name = kind === 'occurrence' ? displayName(conceptRecord(state, item.concept))
+      : kind === 'connection' ? linkName(state.relationships.find(value => value.id === item.relationshipId))
+      : kind === 'visualNode' && item.kind === 'note' ? item.text || item.name || '(без названия)'
+      : displayName(item);
+    const type = { occurrence: 'Экземпляр', connection: 'Соединение', visualNode: 'Визуальный объект', visualConnector: 'Визуальная линия' }[kind];
+    return `${type}: «${short(name, 48)}» · ${item.id.slice(-8)}`;
+  };
+  const updatePreview = () => {
+    const removeChildren = nested.length > 0 && cascadeChildren.checked;
+    const commandDrawings = removeChildren ? cascadeDrawings : drawings;
+    const impact = drawingSelectionDeletionImpact(state, { viewId, drawings: commandDrawings });
+    pendingDelete = { command: { type: 'removeDrawings', viewId, drawings: commandDrawings }, revision, store, documentToken, viewId, updatePreview };
+    const removed = [
+      ...impact.occurrenceIds.map(id => ({ kind: 'occurrence', item: entry.occurrences.find(item => item.id === id) })),
+      ...impact.connectionIds.map(id => ({ kind: 'connection', item: entry.connections.find(item => item.id === id) })),
+      ...(impact.visualNodeIds ?? []).map(id => ({ kind: 'visualNode', item: entry.visualNodes.find(item => item.id === id) })),
+      ...(impact.visualConnectorIds ?? []).map(id => ({ kind: 'visualConnector', item: entry.visualConnectors.find(item => item.id === id) })),
+    ];
+    $('delete-description').textContent = nested.length
+      ? removeChildren
+        ? 'Будут удалены выбранные рисунки, их потомки и линии с удаляемыми концами.'
+        : 'Будут удалены выбранные рисунки и линии с удаляемыми концами. Остальные вложенные рисунки сохранятся; если их родитель удалён, они перейдут к ближайшему сохранённому контейнеру без изменения положения.'
+      : 'Будут удалены выбранные рисунки и линии с удаляемыми концами. Общие объекты и остальные представления сохранятся.';
+    $('delete-impact').replaceChildren(...[
+      `Представление: ${displayName(entry.view)}`, `Выбрано: ${drawings.length}`,
+      `Экземпляров: ${impact.occurrenceIds.length}`, `Соединений: ${impact.connectionIds.length}`,
+      `Визуальных объектов: ${(impact.visualNodeIds ?? []).length}`, `Визуальных линий: ${(impact.visualConnectorIds ?? []).length}`,
+      ...(nested.length ? [removeChildren ? `Потомки для каскадного удаления: ${nested.map(describe).join('; ')}` : `Вложенные рисунки будут сохранены: ${nested.map(describe).join('; ')}`] : []),
+      ...removed.map(item => `Будет убрано: ${describe(item)}`),
+      'Общие элементы, junctions, отношения и другие представления сохранятся',
+    ].map(text => node('li', text)));
+  };
+  const titles = { occurrence: 'Убрать экземпляр из вида?', connection: 'Убрать соединение из вида?', visualNode: 'Убрать визуальный объект из вида?', visualConnector: 'Убрать визуальную линию из вида?' };
+  $('delete-title').textContent = drawings.length === 1 ? titles[drawings[0].kind] ?? 'Убрать рисунок из вида?' : 'Убрать выбранные рисунки из вида?';
   $('delete-confirm').textContent = 'Убрать из вида';
+  updatePreview();
   openDialog('delete-dialog');
 }
+$('delete-policy').addEventListener('change', () => pendingDelete?.updatePreview?.());
 $('delete-confirm').addEventListener('click', () => {
   if (!pendingDelete) return;
-  if (pendingDelete.store !== model.store || pendingDelete.documentToken !== projectSession.documentToken || pendingDelete.revision !== model.store.revision) { $('delete-dialog').close(); status('Модель изменилась. Повторите проверку зависимостей.', 'blocking'); return; }
+  if (pendingDelete.store !== model.store || pendingDelete.documentToken !== projectSession.documentToken || pendingDelete.revision !== model.store.revision || (pendingDelete.viewId !== undefined && pendingDelete.viewId !== model.viewId)) { $('delete-dialog').close(); status('Модель изменилась. Повторите проверку зависимостей.', 'blocking'); return; }
   const result = perform(pendingDelete.command, 'Удалено · можно восстановить через «Отменить»');
   if (result) { $('delete-dialog').close(); panel('canvas'); focusSelected(); }
 });
@@ -1041,6 +1131,7 @@ svg.addEventListener('keydown', event => {
   const target = event.target.closest('[data-id]');
   if (target && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'Enter' || event.key === ' ')) {
     if (event.shiftKey) event.stopPropagation();
+    catalogSelection?.scopeFromCanvas();
     event.preventDefault(); select({ kind: target.dataset.kind, id: target.dataset.id }, true, event.shiftKey ? 'toggle' : 'replace');
   }
 });
@@ -1127,7 +1218,10 @@ function previewEndpoints(view, endpoints) {
   preview.replaceChildren(...children);
 }
 const menuActions = {
-  openProperties: openInspector,
+  openProperties(ref) {
+    const catalogue = ['element', 'junction', 'relationship', 'project', 'view', 'folder'].includes(ref.kind);
+    openInspector(ref, catalogue && !preferenceState.behavior.linkedSelection);
+  },
   moveConcept: ref => catalogFolders.chooseDestination(ref),
   cutConcept: ref => catalogFolders.cut(ref),
   duplicateConcept: ref => catalogFolders.duplicate(ref),
@@ -1246,7 +1340,7 @@ function propertyEditorBlocked() {
 }
 objectProperties = installObjectProperties({ document, model, openLink: url => documentationEditor.openLink(url), readResizeBehavior: () => preferenceState.behavior.resizeChildren, openDialog, render, status, blocked: propertyEditorBlocked });
 metadataUI = installMetadataUI({ document, model, readLocation: async () => { const token = projectSession.documentToken, result = await window.schemkaDesktop?.documentLocation?.(token); if (result?.status === 'error') throw Error(result.message || 'Путь недоступен'); return token === projectSession.documentToken && result?.status === 'ok' ? result.path : null; }, openDialog, documentationEditor, objectProperties, blocked: workbenchBlocked, status });
-catalogFolders = installCatalogFolders({ document, window, preferences, model, readSelection: () => catalogSelection?.owners ?? [], canvas: svg, render, status, openDialog, blocked: workbenchBlocked, selectConcept: selectCatalogConcept,
+catalogFolders = installCatalogFolders({ document, window, preferences, model, readSelection: () => catalogSelection?.owners ?? [], canvas: svg, render, status, openDialog, blocked: workbenchBlocked, selectConcept: selectFromCatalog,
   activateView, makeMemberRow: makeCatalogMemberRow,
   addConcept(concept, point = null) {
     if (concept.kind === 'relationship') relatedDrawingsUI.open(concept.id, point);
@@ -1256,7 +1350,7 @@ catalogFolders = installCatalogFolders({ document, window, preferences, model, r
 
 visualsUI = installVisualsUI({ document, window, model, readResizeBehavior: () => preferenceState.behavior.resizeChildren, readDefaults: () => preferenceState.defaults, canvas: svg, render, status, openDialog, blocked: workbenchBlocked,
   beforeChange: () => { viewport?.cancel(); cancelEditingGestures(); }, nextBounds,
-  openMetadata: owner => metadataUI.open(owner), activateView });
+  openMetadata: owner => metadataUI.open(owner), activateView, removeDrawing: ref => askDeleteSelection([ref]) });
 
 editingTools = installEditingTools({ document, window, model, readResizeBehavior: () => preferenceState.behavior.resizeChildren, readQuickAdd: () => preferenceState.behavior.quickAdd, readMagicOrder: () => preferenceState.behavior.magicOrder, readDefaults: () => preferenceState.defaults, canvas: svg, openDialog, render, status, blocked: workbenchBlocked,
   beforeChange: () => { viewport?.cancel(); cancelEditingGestures(); }, nextBounds,
@@ -1278,8 +1372,12 @@ whereUsed = installWhereUsed({ document, preferences, model, openDialog, status,
     focusSelected();
   },
   restoreFocus(unchanged) {
-    if (unchanged) { openInspector(); $('inspector-content').querySelector('[data-inspector-action="where-used"]')?.focus(); }
-    else focusSelected();
+    const target = whereUsedReturnTarget;
+    whereUsedReturnTarget = null;
+    if (unchanged) {
+      if (target) openInspector(target.selection, target.inspectCatalogue); else openCurrentProperties();
+      $('inspector-content').querySelector('[data-inspector-action="where-used"]')?.focus();
+    } else focusSelected();
   } });
 viewport = installViewport({ document, window, readMargin: () => preferenceState.gestures.margin, readZoomAtPointer: () => preferenceState.behavior.zoomAtPointer, canvas: svg, viewId: () => model.viewId, revision: () => model.store.revision, blocked: workbenchBlocked, beforeChange: cancelEditingGestures, status });
 viewTabs = installViewTabs({ document, window, model, activateView, render, blocked: workbenchBlocked, status });
@@ -1298,6 +1396,7 @@ modelAnalysis = installModelAnalysis({ document, window, preferences, model, ope
     else {
       select(target, false); panel('catalog');
       const item = catalogFolders.reveal(target);
+      if (!preferenceState.behavior.linkedSelection) catalogSelection.setPrimary(target);
       for (let ancestor = item?.parentElement; ancestor; ancestor = ancestor.parentElement) if (ancestor.tagName === 'DETAILS') ancestor.open = true;
       item?.scrollIntoView?.({ block: 'nearest' }); item?.focus();
     }
@@ -1313,7 +1412,8 @@ installWorkbench({ document, window, preferences, onDefaultPaste: () => fragment
 workspace = installWorkspace({ document, window, preferences, blocked: workbenchBlocked, status, openDialog, panel, beforeHelp: cancelGesture,
   canHelp: () => !inline.active && !files.transient && !git?.transient && !gesture && !model.drag && !internalDrag?.active && !viewport?.active });
 detachedCatalog = installDetachedCatalog({ document, window, model, session: projectSession, preferences, blocked: workbenchBlocked, status, panel,
-  activate(ref, action) { if (action === 'add') menuActions.addOccurrence(ref); else if (ref.kind === 'view') activateView(ref.id); else selectCatalogConcept(ref); } });
+  readCatalogPrimary: () => catalogSelection?.primary,
+  activate(ref, action) { if (action === 'add') menuActions.addOccurrence(ref); else if (ref.kind === 'view') activateView(ref.id); else selectFromCatalog(ref); } });
 modelSearch = installModelSearch({ document, preferences, model, panel, selectConcept: selectCatalogConcept, openConcept: openInspector, openMetadata: owner => metadataUI.open(owner), activateView, blocked: workbenchBlocked, status, openDialog, render,
   revealDrawing(ref) {
     if (model.viewId !== ref.viewId) activateView(ref.viewId);
@@ -1323,7 +1423,9 @@ modelSearch = installModelSearch({ document, preferences, model, panel, selectCo
     if (bounds) viewport?.reveal(bounds);
     if (!document.querySelector('dialog[open]')) focusSelected();
   } });
-catalogSelection = installCatalogSelection({ document, model, openDialog, status, blocked: workbenchBlocked, onPrimary: selectCatalogConcept, editProperties: owners => modelSearch.advanced.open({ owners }) });
+catalogSelection = installCatalogSelection({ document, model, openDialog, status, blocked: workbenchBlocked, linkedSelection: () => preferenceState.behavior.linkedSelection,
+  onPrimary(ref) { if (preferenceState.behavior.linkedSelection) selectCatalogConcept(ref); else renderInspector(); },
+  editProperties: owners => modelSearch.advanced.open({ owners }) });
 svg.addEventListener('pointerdown', () => catalogSelection.scopeFromCanvas(), true);
 fragmentClipboard = installFragmentClipboard({ document, model, readPasteMode: () => preferenceState.behavior.pasteMode, session: projectSession, desktop: window.schemkaDesktop, openDialog, blocked: () => workbenchBlocked('clipboard'), perform, render, status, focus: focusSelected,
   imageSnapshot: () => rasterizeViewSvg(snapshotViewSvg(model.store.snapshot, model.viewId), { document, window }),
@@ -1356,10 +1458,10 @@ function activatePaletteEntry(entry, point = null) {
 specializationTools = installSpecializationTools({ document, model, enabled: () => preferenceState.behavior.specializations, activate: activatePaletteEntry });
 detachedPalette = installDetachedPalette({ document, window, model, session: projectSession, canvas: svg, blocked: workbenchBlocked, status, activate: activatePaletteEntry, readSpecializations: () => preferenceState.behavior.specializations });
 preferencesUI = installPreferencesUI({ document, window, preferences, session: projectSession, openDialog, blocked: workbenchBlocked, status,
-  capabilities: ['roundedLines','dirtyMarker','lazyTree','treePageSize','resizeChildren','pasteMode','viewLabelTemplate','viewNames','explainTypeChange','animateGraph','renameAfterCreate','magicOrder','proposeNestingCreate','proposeNestingReuse','proposeNestingMove','nestingParentTypes','nestingChildTypes','selectionEffect','width','height','nodeStyle','lineStyle','legend','zoomAtPointer','motion','duration','deleteWarning','quickAdd','viewpointHints','specializations','statusBar','hints','uiFont','diagramFont','diagramFontSize','borderFromFill','colors','searchTrigger','naturalSort','captionWrap'] });
+  capabilities: ['roundedLines','dirtyMarker','lazyTree','treePageSize','resizeChildren','pasteMode','viewLabelTemplate','viewNames','explainTypeChange','animateGraph','renameAfterCreate','magicOrder','proposeNestingCreate','proposeNestingReuse','proposeNestingMove','nestingParentTypes','nestingChildTypes','selectionEffect','linkedSelection','width','height','nodeStyle','lineStyle','legend','zoomAtPointer','motion','duration','deleteWarning','quickAdd','viewpointHints','specializations','statusBar','hints','uiFont','diagramFont','diagramFontSize','borderFromFill','colors','searchTrigger','naturalSort','captionWrap'] });
 if (teamProfile || teamProfileError) { const note = document.createElement('p'); note.className = 'inspector-note'; note.textContent = teamProfileError || `Командный профиль: ${teamProfile.name} · ${teamProfile.revision}. Личные сохранённые настройки имеют приоритет.`; $('preferences-dialog').append(note); }
 preferences.subscribe(settings => { preferenceState = settings; cancelGesture(); applyPreferencePresentation(document, window, settings); paintStatus(); document.body.dataset.preferenceQuickAdd = String(settings.behavior.quickAdd); document.body.dataset.preferenceViewpointHints = String(settings.behavior.viewpointHints); contourCache = null; render(); if (preferenceStorageError) status(preferenceStorageError, 'error'); });
-$('inspector-button').addEventListener('click', () => openInspector(catalogSelection?.count > 1 ? catalogSelection.primary : model.selection));
+$('inspector-button').addEventListener('click', openCurrentProperties);
 $('inspector-close').addEventListener('click', closeInspector);
 $('inspector-panel').addEventListener('cancel', event => { event.preventDefault(); closeInspector(); });
 $('inspector-content').addEventListener('click', event => {
