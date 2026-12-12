@@ -319,6 +319,9 @@ async function run() {
     await checkMenuHelp('smart-link-dialog', 'palette', 'Создание элементов и связей');
     await checkMenuHelp('file-button', 'files', 'Сохранение и восстановление');
     await checkMenuHelp('save', 'files', 'Сохранение и восстановление');
+    await checkMenuHelp('model-search-focus', 'catalog', 'Каталог и поиск');
+    await checkMenuHelp('inspector-button', 'properties', 'Документация и свойства');
+    await checkMenuHelp('new-view', 'views', 'Представления и viewpoint');
     await checkMenuHelp('git-button', 'git', 'Работа через Git');
     await checkMenuHelp('fragment-copy', 'clipboard', 'Копирование фрагмента');
     await checkMenuHelp('workspace-button', 'workspace', 'Панели и клавиатура');
