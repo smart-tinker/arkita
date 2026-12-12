@@ -278,7 +278,9 @@ test('native merge report identifies all drawings in same-named views before and
    summary.click();
    await tick();
    assert.deepEqual(rows().sort(), expected.toSorted());
-   assert.ok(!report.textContent.includes(unrelated));
+   assert.ok(!summary.parentElement.textContent.includes(unrelated));
+   const unchanged = [...report.querySelectorAll('summary')].find(item => item.textContent === 'Неизменённые записи');
+   assert.ok(unchanged?.parentElement.querySelector('pre').textContent.split('\n').includes(unrelated));
  };
  await prepare(incoming);
  await inspect();
