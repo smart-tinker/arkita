@@ -25,6 +25,56 @@ const TUTORIAL = [
   ['Сохраните и откройте', 'Сохраните модель отдельным файлом, затем откройте её и проверьте представления и свойства. Только успешная запись подтверждает сохранение.', 'file-button'],
 ];
 
+const MENU_HELP_TOPICS = new Map([
+  ['new', 'files'],
+  ['open', 'files'],
+  ['save', 'files'],
+  ['save-as', 'files'],
+  ['document-backups-button', 'files'],
+  ['example', 'files'],
+  ['file-button', 'files'],
+  ['undo', 'canvas'],
+  ['redo', 'canvas'],
+  ['fit-button', 'canvas'],
+  ['zoom-in', 'canvas'],
+  ['zoom-out', 'canvas'],
+  ['zoom-value', 'canvas'],
+  ['minimap-toggle', 'canvas'],
+  ['occurrence-size-edit', 'canvas'],
+  ['alignment-button', 'canvas'],
+  ['clear-selection', 'canvas'],
+  ['fragment-cut', 'clipboard'],
+  ['fragment-copy-image', 'clipboard'],
+  ['fragment-copy', 'clipboard'],
+  ['fragment-paste-reuse', 'clipboard'],
+  ['fragment-paste-clone', 'clipboard'],
+  ['inspector-button', 'properties'],
+  ['project-metadata', 'properties'],
+  ['user-properties-manager', 'properties'],
+  ['customization-button', 'properties'],
+  ['model-search-focus', 'catalog'],
+  ['model-search-advanced', 'catalog'],
+  ['view-metadata', 'views'],
+  ['analysis-generation-selection', 'views'],
+  ['new-view', 'views'],
+  ['duplicate-view', 'views'],
+  ['viewpoint-button', 'views'],
+  ['smart-link-tool', 'palette'],
+  ['smart-link-dialog', 'palette'],
+  ['git-button', 'git'],
+  ['workspace-button', 'workspace'],
+  ['workspace-toggle-catalog', 'workspace'],
+  ['workspace-toggle-palette', 'workspace'],
+  ['workspace-reset', 'workspace'],
+  ['workspace-fullscreen', 'workspace'],
+  ['model-analysis-button', 'overview'],
+  ['help-button', 'overview'],
+  ['tutorial-button', 'overview'],
+  ['context-hints-toggle', 'overview'],
+  ['profile-button', 'overview'],
+  ['about-button', 'overview'],
+]);
+
 export function helpContext(element) {
   if (element?.closest('#model-search-region,.catalog')) return 'catalog';
   if (element?.closest('.toolbox')) return 'palette';
@@ -34,7 +84,8 @@ export function helpContext(element) {
   if (element?.closest('#view-tabs,#viewpoint-dialog')) return 'views';
   if (element?.closest('#view-panel')) return 'canvas';
   if (element?.closest('#workspace-dialog')) return 'workspace';
-  return 'overview';
+  const command = element?.closest('.app-menu [data-command]')?.dataset.command;
+  return MENU_HELP_TOPICS.get(command) ?? 'overview';
 }
 
 export function installWorkspace({ document, window, blocked, status, openDialog, panel, canHelp = () => true, beforeHelp = () => {}, preferences = null }) {

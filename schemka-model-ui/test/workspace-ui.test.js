@@ -104,6 +104,23 @@ test('F1 opens the relevant offline article without canceling text or mutating t
   assert.equal(h.$('help-dialog').querySelector('script,img,iframe'),null);
   h.$('help-dialog').close(); assert.equal(h.document.activeElement,input);
   for (const [id, topic] of [['palette-search','palette'],['canvas','canvas'],['workspace-catalog','workspace'],['documentation-dialog','properties'],['git-dialog','git']]) assert.equal(helpContext(h.$(id)),topic);
+  const menuTopics = [
+    [["new", "open", "save", "save-as", "document-backups-button", "example", "file-button"], 'files'],
+    [["undo", "redo", "fit-button", "zoom-in", "zoom-out", "zoom-value", "minimap-toggle", "occurrence-size-edit", "alignment-button", "clear-selection"], 'canvas'],
+    [["fragment-cut", "fragment-copy-image", "fragment-copy", "fragment-paste-reuse", "fragment-paste-clone"], 'clipboard'],
+    [["inspector-button", "project-metadata", "user-properties-manager", "customization-button"], 'properties'],
+    [["model-search-focus", "model-search-advanced"], 'catalog'],
+    [["view-metadata", "analysis-generation-selection", "new-view", "duplicate-view", "viewpoint-button"], 'views'],
+    [["smart-link-tool", "smart-link-dialog"], 'palette'],
+    [["git-button"], 'git'],
+    [["workspace-button", "workspace-toggle-catalog", "workspace-toggle-palette", "workspace-reset", "workspace-fullscreen"], 'workspace'],
+    [["model-analysis-button", "help-button", "tutorial-button", "context-hints-toggle", "profile-button", "about-button"], 'overview'],
+  ];
+  for (const [commands, topic] of menuTopics) for (const command of commands) {
+    const item = h.document.querySelector('.app-menu [data-command="' + command + '"]');
+    assert.ok(item, 'menu command ' + command);
+    assert.equal(helpContext(item), topic, command);
+  }
 });
 
 test('tutorial progress is explicit and repeatable without executing creation or changing the current model', t => {

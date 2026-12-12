@@ -282,6 +282,59 @@ async function run() {
     assert.ok(initial.views[1].occurrences.some(item => firstConcepts.has(item.concept.id)), 'both views share a concept');
     const initialViewIds = initial.views.map(item => item.view.id);
     const initialHistory = await page.locator('#history-state').textContent();
+    const helpDrawing = page.locator('#canvas .node').first();
+    await helpDrawing.click();
+    const helpSelection = async () => page.locator('#canvas .selected[data-kind]').evaluateAll(items =>
+      items.map(item => `${item.dataset.kind}:${item.dataset.id}`).sort()
+    );
+    const selectedBeforeHelp = await helpSelection();
+    assert.ok(selectedBeforeHelp.length, 'synthetic drawing is selected before contextual help');
+
+    const expectF1Article = async (topic, title) => {
+      await page.keyboard.press('F1');
+      const dialog = page.locator('#help-dialog');
+      await dialog.waitFor({ state: 'visible' });
+      assert.deepEqual(await page.locator('dialog[open]').evaluateAll(items => items.map(item => item.id)), ['help-dialog'], 'F1 opens help without running a menu command');
+      assert.equal(await page.locator('#help-article h3').textContent(), title, 'F1 selects the contextual help article');
+      const selectedTopic = page.locator(`[data-help-topic="${topic}"]`);
+      assert.equal(await selectedTopic.getAttribute('aria-pressed'), 'true');
+      assert.equal(await selectedTopic.evaluate(element => element === document.activeElement), true, 'F1 focuses the selected help topic');
+      assert.equal(await page.locator('.help-navigation').isVisible(), true, 'contextual help keeps common navigation');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+    };
+    const checkMenuHelp = async (command, topic, title) => {
+      const menu = page.locator('.app-menu').filter({ has: page.locator(`[data-command="${command}"]`) });
+      const summary = menu.locator(':scope > summary'), item = menu.locator(`[data-command="${command}"]`);
+      await summary.focus();
+      await page.keyboard.press('Enter');
+      for (let attempt = 0; attempt < 24; attempt += 1) {
+        if (await item.evaluate(element => element === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+      assert.equal(await item.evaluate(element => element === document.activeElement), true, 'keyboard reaches menu command ' + command);
+      await expectF1Article(topic, title);
+      assert.equal(await summary.evaluate(element => element === document.activeElement), true, 'Escape restores focus to the menu heading');
+    };
+    await checkMenuHelp('smart-link-dialog', 'palette', 'Создание элементов и связей');
+    await checkMenuHelp('file-button', 'files', 'Сохранение и восстановление');
+    await checkMenuHelp('save', 'files', 'Сохранение и восстановление');
+    await checkMenuHelp('model-search-focus', 'catalog', 'Каталог и поиск');
+    await checkMenuHelp('inspector-button', 'properties', 'Документация и свойства');
+    await checkMenuHelp('new-view', 'views', 'Представления и viewpoint');
+    await checkMenuHelp('git-button', 'git', 'Работа через Git');
+    await checkMenuHelp('fragment-copy', 'clipboard', 'Копирование фрагмента');
+    await checkMenuHelp('workspace-button', 'workspace', 'Панели и клавиатура');
+    await checkMenuHelp('about-button', 'overview', 'Начало работы');
+
+    const canvasHelp = page.locator('#canvas');
+    await canvasHelp.focus();
+    await expectF1Article('canvas', 'Диаграмма и выбор');
+    assert.equal(await canvasHelp.evaluate(element => element === document.activeElement), true, 'Escape restores Canvas focus');
+    assert.deepEqual(await helpSelection(), selectedBeforeHelp, 'F1 leaves selected drawings unchanged');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'F1 does not dirty the model');
+    assert.equal(await page.locator('#history-state').textContent(), initialHistory, 'F1 preserves command history');
+    assert.deepEqual(await saveThroughBrowser(), initialBytes, 'F1 preserves exact saved model bytes');
 
     const templateMenu = page.locator('.app-menu').filter({ has: page.locator('#templates-button') });
     if (!(await templateMenu.evaluate(menu => menu.open))) await templateMenu.locator(':scope > summary').click();
