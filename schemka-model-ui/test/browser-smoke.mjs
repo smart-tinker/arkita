@@ -218,6 +218,114 @@ async function verifyReportQueryNavigation(browser) {
     await page.close();
   }
 }
+
+async function verifyCatalogCategoryVisibility(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(10_000);
+  try {
+    const store = createStore(createProject('Synthetic catalog category visibility'));
+    const execute = command => store.execute(command, store.revision).created;
+    const { viewId } = execute({ type: 'createView', name: 'Catalog visibility' });
+    const business = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'BusinessActor', name: 'Business visibility marker', bounds: { x: 40, y: 40, width: 160, height: 80 } });
+    const application = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: 'Application visibility source', bounds: { x: 280, y: 40, width: 160, height: 80 } });
+    const applicationTarget = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: 'Application visibility target', bounds: { x: 520, y: 40, width: 160, height: 80 } });
+    const common = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'Grouping', name: 'Common visibility marker', bounds: { x: 760, y: 40, width: 160, height: 80 } });
+    execute({ type: 'createJunctionAndOccurrence', viewId, junctionType: 'AndJunction', name: 'Common junction visibility marker', bounds: { x: 280, y: 200, width: 40, height: 40 } });
+    const junctionId = store.snapshot.junctions[0].id;
+    const relationshipId = execute({
+      type: 'createRelationshipAndConnection', viewId, relationshipType: 'Association', label: 'Hidden relationship marker',
+      source: { kind: 'occurrence', id: application.occurrenceId }, target: { kind: 'occurrence', id: applicationTarget.occurrenceId }
+    }).relationshipId;
+    const bytes = Buffer.from(serializeProjectFile(store.snapshot));
+    const loadFixture = async () => {
+      await openFileDialog(page);
+      await page.locator('#project-file').setInputFiles({ name: 'catalog-visibility.arkita', mimeType: 'application/json', buffer: bytes });
+      await page.locator('#load-project').waitFor({ state: 'visible' }); await page.locator('#load-project').click();
+      await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    };
+    const save = async () => {
+      await openFileDialog(page); const pending = page.waitForEvent('download'); await page.locator('#save-project').click();
+      const download = await pending, saved = await readFile(await download.path());
+      await page.locator('#file-dialog [data-close]').click(); return saved;
+    };
+    const viewMenu = page.locator('.app-menu').filter({ has: page.locator('[data-command="workspace-button"]') });
+    const applyHidden = async hidden => {
+      if (!(await viewMenu.evaluate(menu => menu.open))) await viewMenu.locator(':scope > summary').click();
+      await viewMenu.locator('[data-command="workspace-button"]').click(); await page.locator('#workspace-dialog').waitFor({ state: 'visible' });
+      for (const key of ['elements','junctions','relationships','views']) {
+        const box = page.locator('#workspace-category-' + key), checked = !hidden.includes(key);
+        if (await box.isChecked() !== checked) await box.setChecked(checked);
+      }
+      await page.locator('#workspace-form button[type="submit"]').click(); await page.locator('#workspace-dialog').waitFor({ state: 'hidden' });
+    };
+    const failures = [];
+    const expectMember = async (kind,id,expected,label) => {
+      const row=page.locator('#catalog-folders [data-catalog-kind="' + kind + '"][data-catalog-id="' + id + '"]');
+      assert.equal(await row.count(),1,label + ' exists in the catalog');
+      const actual=await row.isVisible(); if(actual!==expected)failures.push(label + ': expected visible=' + expected + ', actual=' + actual);
+    };
+    await page.goto(url); await page.locator('#canvas .node').first().waitFor();
+    await page.waitForFunction(()=>document.querySelector('#file-state')?.dataset.dirty==='false');
+    await loadFixture();
+    const history=await page.locator('#history-state').textContent(), dirty=await page.locator('#file-state').getAttribute('data-dirty');
+    assert.equal(dirty,'false'); assert.deepEqual(await save(),bytes,'renderer opens and saves exact synthetic catalog fixture');
+
+    await applyHidden(['elements']);
+    await expectMember('element',business.elementId,false,'business-layer element');
+    await expectMember('element',application.elementId,false,'application-layer element');
+    await expectMember('element',common.elementId,false,'common element');
+    await expectMember('junction',junctionId,true,'unaffected junction in Common');
+    await expectMember('relationship',relationshipId,true,'unaffected relationship');
+
+    await applyHidden(['junctions']);
+    await expectMember('element',business.elementId,true,'business-layer element');
+    await expectMember('element',application.elementId,true,'application-layer element');
+    await expectMember('element',common.elementId,true,'unaffected common element');
+    await expectMember('junction',junctionId,false,'junction in Common');
+    await expectMember('relationship',relationshipId,true,'unaffected relationship');
+
+    await applyHidden(['elements','junctions','relationships']);
+    await expectMember('element',business.elementId,false,'business-layer element');
+    await expectMember('element',application.elementId,false,'application-layer element');
+    await expectMember('element',common.elementId,false,'common element');
+    await expectMember('junction',junctionId,false,'junction in Common');
+    await expectMember('relationship',relationshipId,false,'relationship category');
+
+    await page.locator('#model-search').fill(relationshipId);
+    const result=page.locator('#model-search-results [data-search-kind="relationship"][data-search-id="' + relationshipId + '"]');
+    await result.waitFor({state:'visible'});
+    assert.equal(await result.getAttribute('data-search-id'),relationshipId,'global search finds hidden relationship by exact ID');
+    await page.locator('#model-search-clear').click();
+    assert.equal(await page.locator('#history-state').textContent(),history,'category and search UI preserve history');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'),dirty,'category and search UI preserve dirty state');
+    assert.deepEqual(await save(),bytes,'category and search UI preserve exact model bytes');
+
+    await page.reload(); await page.locator('#canvas .node').first().waitFor();
+    await page.waitForFunction(()=>['elements','junctions','relationships'].every(key=>document.body.hasAttribute('data-hide-'+key)));
+    await loadFixture();
+    await expectMember('element',business.elementId,false,'persisted business-layer filter');
+    await expectMember('element',application.elementId,false,'persisted application-layer filter');
+    await expectMember('junction',junctionId,false,'persisted junction filter');
+    await expectMember('relationship',relationshipId,false,'persisted relationship filter');
+    assert.equal(await page.locator('#history-state').textContent(),history,'reopening fixture starts the same empty history');
+    assert.deepEqual(await save(),bytes,'reopen with saved filters preserves model bytes');
+
+    if(!(await viewMenu.evaluate(menu=>menu.open)))await viewMenu.locator(':scope > summary').click();
+    await viewMenu.locator('[data-command="workspace-reset"]').click();
+    await page.waitForFunction(()=>['elements','junctions','relationships'].every(key=>!document.body.hasAttribute('data-hide-'+key)));
+    await expectMember('element',business.elementId,true,'restored business-layer element');
+    await expectMember('element',application.elementId,true,'restored application-layer element');
+    await expectMember('element',common.elementId,true,'restored common element');
+    await expectMember('junction',junctionId,true,'restored junction in Common');
+    await expectMember('relationship',relationshipId,true,'restored relationship');
+    assert.equal(await page.locator('#workspace-filter-note').isVisible(),false,'restoring categories clears filter note');
+    assert.equal(await page.locator('#history-state').textContent(),history,'category recovery preserves history');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'),dirty,'category recovery preserves dirty state');
+    assert.deepEqual(await save(),bytes,'category recovery preserves exact model bytes');
+    assert.deepEqual(failures,[],'Chromium renders hidden and restored catalog records as expected');
+  } finally { await page.close(); }
+}
+
 async function run() {
   let chromium;
   try {
@@ -577,6 +685,7 @@ async function run() {
     assert.deepEqual(await saveThroughBrowser(), replacedBytes, 'ordinary Save → Open → Save preserves the replaced shared image bytes, ID and references');
     await verifyReportPdf(browser);
     await verifyReportQueryNavigation(browser);
+    await verifyCatalogCategoryVisibility(browser, url);
 
     const { endpointFixture } = await import('./endpoint-fixture.js');
     const endpoint = endpointFixture(), endpointStore = createStore(endpoint.state);

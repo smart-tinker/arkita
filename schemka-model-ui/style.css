@@ -1906,8 +1906,8 @@ button { border-radius:5px; }
 body[data-workspace-catalog="false"] .editor-shell > .catalog,
 body[data-workspace-palette="false"] .editor-shell > .toolbox,
 body[data-catalog-detached="true"] .editor-shell > .catalog,
-body[data-hide-elements] #tree-elements,
-body[data-hide-junctions] #tree-junctions,
+body[data-hide-elements] #catalog-folders [data-catalog-kind="element"],
+body[data-hide-junctions] #catalog-folders [data-catalog-kind="junction"],
 body[data-hide-relationships] #tree-relationships,
 body[data-hide-views] #tree-views { display:none; }
 @media (min-width:801px) {
