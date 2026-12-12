@@ -344,3 +344,67 @@ test(`${mode} app: external-link refusal stays accessible without changing inspe
   assertEditorState();
   assert.deepEqual(await h.download(), bytes);
 });
+
+test(`${mode} app: late direct-inspector error cannot replace a loaded model status`, async t => {
+  let resolveLate;
+  let calls = 0;
+  const h = await setup(t);
+  const fixture = richLifecycleFixture();
+  fixture.state.elements.find(item => item.id === fixture.a.elementId).properties.push(
+    { key: 'httpsLink', value: 'https://example.test/path' }
+  );
+  await h.load(Buffer.from(serializeProjectFile(fixture.state)));
+  h.$('preferences-button').click();
+  h.$('preferences-display-statusBar').checked = false;
+  submit(h, 'preferences');
+  h.window.schemkaDesktop = {
+    openExternalLink: () => {
+      calls++;
+      return new Promise(resolve => { resolveLate = resolve; });
+    }
+  };
+
+  h.document.querySelector(`[data-view-scope="tree"][data-view-id="${fixture.viewId}"]`).click();
+  selectDrawing(h, fixture.a.occurrenceId);
+  command(h, 'inspector-button');
+  const row = [...h.$('inspector-content').querySelectorAll('.property-table tbody tr')]
+    .find(item => item.querySelector('th[scope="row"]')?.textContent === 'httpsLink');
+  const link = [...row.querySelectorAll('button')].find(item => item.textContent === 'Открыть ссылку…');
+  assert.ok(link, 'The direct inspector action exposes the synthetic HTTPS link');
+  assert.equal(h.$('documentation-dialog').open, false, 'The direct action has no documentation-editor request');
+  link.click();
+  assert.equal(calls, 1);
+  assert.equal(typeof resolveLate, 'function');
+
+  h.$('inspector-close').click();
+  const replacement = structuredClone(fixture.state);
+  replacement.project.name = 'Replacement model after pending link';
+  replacement.views.find(item => item.view.id === fixture.viewId).view.name = 'Replacement view';
+  const replacementBytes = Buffer.from(serializeProjectFile(replacement));
+  await h.load(replacementBytes);
+
+  const status = h.$('status').textContent;
+  const history = h.$('history-state').textContent;
+  const dirty = h.$('file-state').dataset.dirty;
+  const feedback = h.$('external-feedback');
+  const alert = { hidden: feedback.hidden, text: feedback.textContent, kind: feedback.dataset.kind };
+  assert.equal(h.$('project-name').textContent, replacement.project.name);
+  assert.match(status, /Модель открыта\. Все виды и ID сохранены/);
+  assert.equal(dirty, 'false');
+  assert.equal(alert.hidden, true);
+
+  resolveLate({ status: 'error', message: 'Late error from the previous model' });
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(h.$('project-name').textContent, replacement.project.name);
+  assert.equal(h.$('status').textContent, status);
+  assert.equal(h.$('history-state').textContent, history);
+  assert.equal(h.$('file-state').dataset.dirty, dirty);
+  assert.deepEqual(
+    { hidden: feedback.hidden, text: feedback.textContent, kind: feedback.dataset.kind },
+    alert,
+    'A stale direct-inspector reply cannot replace or expose the new model feedback'
+  );
+  assert.deepEqual(await h.download(), replacementBytes);
+});
+
