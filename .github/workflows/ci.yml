@@ -41,6 +41,10 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Test Windows package-content controls
+        if: runner.os == 'Windows'
+        run: node .github/scripts/windows-package-content-check.cjs --self-test .
+
       - name: Run PR test profile (capacity tests run in Extended CI)
         env:
           ARKITA_TEST_PROFILE: pr
@@ -81,6 +85,8 @@ jobs:
       - name: Install and launch Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           $packages = @(Get-ChildItem -Path "release/windows" -Filter "Arkita-*-win-x64-setup.exe" -File)
           if ($packages.Count -ne 1) {
@@ -116,6 +122,58 @@ jobs:
             throw "Installed MIT license SHA-256 differs from source. Source=$sourceLicenseHash Installed=$installedLicenseHash"
           }
           Write-Output "Installed MIT license SHA-256 matches source: $installedLicenseHash."
+          $installedResources = Join-Path $installDir 'resources'
+          $installedAsar = Join-Path $installedResources 'app.asar'
+          $installedUnpacked = Join-Path $installedResources 'app.asar.unpacked'
+          $buildSha = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $buildSha -notmatch '^[0-9a-f]{40}
+          try {
+            $deadline = (Get-Date).AddSeconds(45)
+            do {
+              $app.Refresh()
+              if ($app.HasExited) {
+                throw "Installed Arkita exited before showing its main window (code $($app.ExitCode))."
+              }
+              if ($app.MainWindowHandle -ne 0) { break }
+              Start-Sleep -Milliseconds 500
+            } while ((Get-Date) -lt $deadline)
+            $app.Refresh()
+            if ($app.MainWindowHandle -eq 0) {
+              throw "Installed Arkita did not show a main window within 45 seconds."
+            }
+            Write-Output "Installed Arkita launched with a main window: $($app.MainWindowTitle)."
+          }
+          finally {
+            $app.Refresh()
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+          }
+
+  ci-gate:
+    name: CI gate
+    if: always()
+    needs: [validation]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every platform job to pass
+        env:
+          VALIDATION_RESULT: ${{ needs.validation.result }}
+        run: |
+          if [ "$VALIDATION_RESULT" != "success" ]; then
+            echo "Platform validation result: $VALIDATION_RESULT"
+            exit 1
+          fi
+) {
+            throw 'Could not identify the Windows package build SHA.'
+          }
+          $env:SOURCE_SHA = $buildSha
+          $env:BUILD_SHA = $buildSha
+          $env:CHECKER_SHA = $buildSha
+          $moduleCheck = & node .github/scripts/windows-package-content-check.cjs --verify-installed $installedAsar $installedUnpacked $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Installed Windows package-content check failed.'
+          }
+          $moduleCheck | Add-Content -Path $env:GITHUB_STEP_SUMMARY
           $app = Start-Process -FilePath $executable -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(45)
