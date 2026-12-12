@@ -16,7 +16,7 @@ const imageTypes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', we
 const imageMediaType = file => imageTypes[file.name?.split('.').at(-1).toLowerCase()] ?? file.type;
 
 /** Versioned drawing drafts stay outside the model until one complete user action commits. */
-export function installVisualsUI({ document, window, model, readDefaults = () => ({}), readResizeBehavior = () => 'retain', canvas, openDialog, render, status, blocked = () => false, beforeChange = () => {}, nextBounds = () => ({ x: 80, y: 80, width: 220, height: 120 }), openMetadata = () => {}, activateView = id => model.switchView(id) }) {
+export function installVisualsUI({ document, window, model, readDefaults = () => ({}), readResizeBehavior = () => 'retain', canvas, openDialog, render, status, blocked = () => false, beforeChange = () => {}, nextBounds = () => ({ x: 80, y: 80, width: 220, height: 120 }), openMetadata = () => {}, activateView = id => model.switchView(id), removeDrawing }) {
   const node = (tag, text, className) => { const element = document.createElement(tag); if (text !== undefined) element.textContent = text; if (className) element.className = className; return element; };
   const button = (id, text, action) => { const item = node('button', text); item.id = id; item.type = 'button'; item.addEventListener('click', action); return item; };
   const section = node('details', undefined, 'palette-domain visual-tools'), summary = node('summary', 'Аннотации и оформление'), tools = node('div', undefined, 'visual-tool-grid'); section.id = 'visual-tools'; section.append(summary, tools);
@@ -118,7 +118,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     if (original) {
       const actions = node('div', undefined, 'visual-inline-actions');
       actions.append(button('visual-metadata', 'Документация и свойства…', () => { if (!usable(request)) return; const owner = { kind: 'visualNode', viewId: request.viewId, id: ref.id }; cancel(); openMetadata(owner); }),
-        button('visual-delete', 'Удалить…', () => { if (!usable(request)) return; cancel(); confirmDelete(ref); })); fields.append(actions);
+        button('visual-delete', 'Удалить…', () => { if (usable(request)) removeDrawing(ref); })); fields.append(actions);
     }
     request.initial = { name: controls.name.value, text: controls.text?.value,instruction:controls.instruction?.value };
     controls.name.focus(); return true;
@@ -126,14 +126,9 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
   function connectorEditor(ref) {
     const item = drawing(model.store.snapshot, ref), request = show('connector', 'Визуальный соединитель'); if (!request || !item) return false;
     request.ref = ref; request.original = structuredClone(item); field('name', 'Подпись', item.name, 'textarea'); request.initial = { name: controls.name.value }; reference.textContent = 'Аннотация. Концы меняются перетаскиванием нового визуального соединителя.';
-    fields.append(button('visual-metadata', 'Документация и свойства…', () => { if (!usable(request)) return; cancel(); openMetadata({ kind: 'visualConnector', viewId: request.viewId, id: ref.id }); }), button('visual-delete', 'Удалить…', () => { if (!usable(request)) return; cancel(); confirmDelete(ref); })); return true;
+    fields.append(button('visual-metadata', 'Документация и свойства…', () => { if (!usable(request)) return; cancel(); openMetadata({ kind: 'visualConnector', viewId: request.viewId, id: ref.id }); }), button('visual-delete', 'Удалить…', () => { if (usable(request)) removeDrawing(ref); })); return true;
   }
-  function confirmDelete(ref) {
-    const impact = model.drawingImpact(ref), request = show('delete', 'Удалить рисунок?'); if (!request) return;
-    request.ref = ref; reference.textContent = 'Дочерние рисунки контейнера останутся на прежних местах. Связи с удаляемыми концами будут удалены.';
-    fields.append(node('p', `Зависимых линий: ${(impact.connectionIds?.length ?? 0) + (impact.visualConnectorIds?.length ?? 0)}.`)); apply.textContent = 'Удалить';
-  }
-  function removeSelected() { const ref = selection(); if (!ref || !['visualNode', 'visualConnector'].includes(ref.kind) || blocked()) return false; confirmDelete(ref); return Boolean(pending); }
+  function removeSelected() { const ref = selection(); if (!ref || !['visualNode', 'visualConnector'].includes(ref.kind) || blocked()) return false; removeDrawing(ref); return true; }
   function editSelected() { const ref = selection(), item = ref && drawing(model.store.snapshot, ref); if (!item) return false; return ref.kind === 'visualNode' ? nodeEditor(item.kind, ref) : ref.kind === 'visualConnector' ? connectorEditor(ref) : false; }
   function styleSelected() {
     const ref = selection(), state = model.store.snapshot, item = ref && drawing(state, ref), request = show('style', 'Оформление рисунка'); if (!request || !item) { if (request) cancel(); return false; }
@@ -322,7 +317,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
         }, 'Контейнер и явно выбранная связь сохранены · одна отмена.', request.ref);
       }
       else if (request.mode === 'style') { const style = readStyle(); if (controls.labelTemplate.value === request.initialTemplate && Object.hasOwn(request.original.style, 'labelTemplate')) style.labelTemplate = request.original.style.labelTemplate; commit(request, run => run({ type: 'updateDrawingStyle', viewId: request.viewId, drawing: request.ref, style }), 'Оформление сохранено · можно отменить.', request.ref); }
-      else if (request.mode === 'delete') commit(request, run => run({ type: request.ref.kind === 'visualNode' ? 'removeVisualNode' : 'removeVisualConnector', viewId: request.viewId, [request.ref.kind === 'visualNode' ? 'nodeId' : 'connectorId']: request.ref.id }), 'Рисунок удалён. Дети контейнера сохранены · можно отменить.');
+
       else if (request.mode === 'brush') commit(request, run => { for (const ref of request.refs) { const item = drawing(model.store.snapshot, ref); const style={...brush.style};if(ref.kind==='connection')for(const key of ['strokeDash','sourceEnding','targetEnding']){delete style[key];if(Object.hasOwn(item.style,key))style[key]=item.style[key];}if (JSON.stringify(item.style) !== JSON.stringify(style)) run({ type: 'updateDrawingStyle', viewId: request.viewId, drawing: ref, style }); } }, 'Оформление применено · можно отменить.');
     } catch (failure) { error.textContent = `Не сохранено: ${failure.message}`; }
   }
@@ -409,7 +404,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     if (gesture && !current(gesture)) clearGesture();
     const ref = selection(); document.getElementById('visual-edit').disabled = !ref || !['visualNode', 'visualConnector'].includes(ref.kind); document.getElementById('visual-style').disabled = !ref; document.getElementById('visual-lock').disabled = !ref; document.getElementById('visual-hierarchy').disabled = !ref || !['occurrence','visualNode'].includes(ref.kind); document.getElementById('visual-style-paste').disabled = !brush || !ref;
     for (const button of tools.querySelectorAll('button')) if (button.id.startsWith('visual-add-') || ['visual-connector-tool', 'visual-assets-button'].includes(button.id)) button.disabled = !model.view;
-    apply.textContent = pending?.mode === 'delete' ? 'Удалить' : 'Применить';
+    apply.textContent = 'Применить';
   }
   window.addEventListener('pagehide', cancel); refresh();
   return { create(kind,point = null) { return Object.hasOwn(names,kind) && nodeEditor(kind,null,point); }, routeImageDrop, refresh, cancel, editSelected, removeSelected, styleSelected, hierarchySelected, toggleLock, assets, get active() { return Boolean(pending || gesture); }, get enabled() { return armed; }, get generation() { return generation; } };
