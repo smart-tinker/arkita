@@ -141,22 +141,107 @@ test('app view navigation cancels a pending group preview and clears selection b
 });
 
 
-test('mixed drawing Delete previews dependencies, cancellation keeps bytes and confirm uses one Undo across the whole selection', async t => {
+test('mixed drawing Delete previews nested keep/cascade impact and commits one undoable view-only command', async t => {
   const { createStore } = await import('../../schemka-model-core/src/index.js');
   const data = richLifecycleFixture(), store = createStore(data.state), viewId = data.viewId;
-  const visualNodeId = store.execute({ type: 'createVisualNode', viewId, kind: 'group', name: 'Selected group', bounds: { x: 600, y: 300, width: 300, height: 200 } }, store.revision).created.visualNodeId;
-  const childId = store.execute({ type: 'createVisualNode', viewId, kind: 'note', parent: { kind: 'visualNode', id: visualNodeId }, text: 'Retained note', bounds: { x: 630, y: 330, width: 100, height: 60 } }, store.revision).created.visualNodeId;
-  store.execute({ type: 'createVisualConnector', viewId, source: { kind: 'visualNode', id: visualNodeId }, target: { kind: 'visualNode', id: childId }, routePoints: [], labelPosition: null }, store.revision);
-  const h = await setup(t); await h.load(serializeProjectFile(store.snapshot)); h.$('views').querySelector(`[data-view-id="${viewId}"]`).click();
-  const c = controls(h), bytes = await h.download(), before = deserializeProjectFile(bytes);
-  c.key(c.group(data.a.occurrenceId), 'Enter');
-  c.key(c.canvas.querySelector(`[data-kind="visualNode"][data-id="${visualNodeId}"]`), 'Enter', { shiftKey: true });
-  assert.equal(c.selected().length, 2); c.key(c.canvas, 'Delete'); assert.equal(h.$('delete-dialog').open, true); assert.match(h.$('delete-impact').textContent, /Визуальных линий: 1/);
+  const run = command => store.execute(command, store.revision).created;
+  const ancestorId = run({ type: 'createVisualNode', viewId, kind: 'group', name: 'Surviving ancestor', bounds: { x: 400, y: 200, width: 500, height: 400 } }).visualNodeId;
+  const outerId = run({ type: 'createVisualNode', viewId, kind: 'group', name: 'Selected outer', parent: { kind: 'visualNode', id: ancestorId }, zIndex: 4, bounds: { x: 470, y: 260, width: 330, height: 280 } }).visualNodeId;
+  const innerId = run({ type: 'createVisualNode', viewId, kind: 'group', name: 'Selected inner', parent: { kind: 'visualNode', id: outerId }, zIndex: 5, bounds: { x: 500, y: 290, width: 220, height: 180 } }).visualNodeId;
+  const childId = run({ type: 'createVisualNode', viewId, kind: 'note', name: 'Retained child', text: 'Retained child', parent: { kind: 'visualNode', id: innerId }, zIndex: 6, bounds: { x: 520, y: 320, width: 100, height: 60 } }).visualNodeId;
+  const siblingId = run({ type: 'createVisualNode', viewId, kind: 'note', name: 'Retained sibling', text: 'Retained sibling', parent: { kind: 'visualNode', id: outerId }, zIndex: 7, bounds: { x: 720, y: 430, width: 60, height: 50 } }).visualNodeId;
+  const removedLineId = run({ type: 'createVisualConnector', viewId, name: 'Removed endpoint line', source: { kind: 'visualNode', id: innerId }, target: { kind: 'visualNode', id: childId }, routePoints: [{ kind: 'bend', point: { x: 780, y: 370 } }], labelPosition: { x: 750, y: 360 } }).visualConnectorId;
+  const retainedLineId = run({ type: 'createVisualConnector', viewId, name: 'Retained child line', source: { kind: 'visualNode', id: childId }, target: { kind: 'visualNode', id: siblingId }, routePoints: [{ kind: 'bend', point: { x: 650, y: 450 } }], labelPosition: { x: 670, y: 440 } }).visualConnectorId;
+  const h = await setup(t); await h.load(serializeProjectFile(store.snapshot)); h.$('views').querySelector('[data-view-id="' + viewId + '"]').click();
+  const c = controls(h), bytes = await h.download(), before = deserializeProjectFile(bytes), beforeView = before.views.find(item => item.view.id === viewId);
+  const select = () => {
+    c.key(c.group(data.a.occurrenceId), 'Enter');
+    c.key(c.canvas.querySelector('[data-kind="visualNode"][data-id="' + outerId + '"]'), 'Enter', { shiftKey: true });
+    c.key(c.canvas.querySelector('[data-kind="visualNode"][data-id="' + innerId + '"]'), 'Enter', { shiftKey: true });
+    assert.equal(c.selected().length, 3);
+  };
+  const openDelete = () => { select(); c.key(c.canvas, 'Delete'); assert.equal(h.$('delete-dialog').open, true); };
+  openDelete();
+  assert.equal(h.$('delete-policy').hidden, false); assert.equal(h.$('delete-policy-keep').checked, true);
+  const keepPreview = h.$('delete-impact').textContent;
+  assert.match(keepPreview, /Retained child/); assert.match(keepPreview, /Retained sibling/);
+  assert.match(keepPreview, /Removed endpoint line/); assert.match(keepPreview, /Shared flow/);
   h.$('delete-dialog').close(); assert.deepEqual(await h.download(), bytes); assert.equal(h.$('undo').disabled, true);
-  c.key(c.canvas, 'Delete'); h.$('delete-confirm').click(); assert.equal(h.$('delete-dialog').open, false, h.$('status').textContent); assert.match(h.$('history-state').textContent, /1 действий/);
-  const afterBytes = await h.download(), after = deserializeProjectFile(afterBytes), entry = after.views.find(item => item.view.id === viewId);
-  assert.equal(entry.occurrences.some(item => item.id === data.a.occurrenceId), false); assert.equal(entry.visualNodes.some(item => item.id === visualNodeId), false);
-  assert.equal(entry.visualConnectors.length, 0); assert.deepEqual(entry.visualNodes.find(item => item.id === childId).bounds, { x: 630, y: 330, width: 100, height: 60 }); assert.equal(entry.visualNodes.find(item => item.id === childId).parent, null);
-  for (const collection of ['elements', 'junctions', 'relationships']) assert.deepEqual(after[collection], before[collection]); assert.deepEqual(after.views.filter(item => item.view.id !== viewId), before.views.filter(item => item.view.id !== viewId));
-  h.$('undo').click(); assert.deepEqual(await h.download(), bytes); h.$('redo').click(); assert.deepEqual(await h.download(), afterBytes);
+  openDelete(); h.$('delete-policy-cascade').click();
+  const cascadePreview = h.$('delete-impact').textContent;
+  assert.match(cascadePreview, /Потомки для каскадного удаления/); assert.match(cascadePreview, /Retained child/);
+  assert.match(cascadePreview, /Retained sibling/); assert.match(cascadePreview, /Визуальных объектов: 4/);
+  assert.match(cascadePreview, /Визуальных линий: 2/);
+  h.$('delete-dialog').close(); assert.deepEqual(await h.download(), bytes); assert.equal(h.$('undo').disabled, true);
+  openDelete(); h.$('delete-confirm').click(); assert.equal(h.$('delete-dialog').open, false, h.$('status').textContent);
+  assert.match(h.$('history-state').textContent, /1 действий/);
+  const keepBytes = await h.download(), kept = deserializeProjectFile(keepBytes), keptView = kept.views.find(item => item.view.id === viewId);
+  assert.equal(keptView.occurrences.some(item => item.id === data.a.occurrenceId), false);
+  assert.equal(keptView.occurrences.some(item => item.id === data.b.occurrenceId), true);
+  assert.equal(keptView.visualNodes.some(item => item.id === outerId || item.id === innerId), false);
+  assert.ok(keptView.visualNodes.some(item => item.id === ancestorId));
+  for (const id of [childId, siblingId]) {
+    const old = beforeView.visualNodes.find(item => item.id === id), now = keptView.visualNodes.find(item => item.id === id);
+    assert.deepEqual(now.bounds, old.bounds); assert.equal(now.zIndex, old.zIndex);
+    assert.deepEqual(now.parent, { kind: 'visualNode', id: ancestorId });
+  }
+  assert.equal(keptView.connections.length, 0);
+  assert.deepEqual(keptView.visualConnectors.map(item => item.id), [retainedLineId]);
+  assert.equal(keptView.visualConnectors.some(item => item.id === removedLineId), false);
+  const endpoints = new Set([...keptView.occurrences.map(item => 'occurrence:' + item.id), ...keptView.visualNodes.map(item => 'visualNode:' + item.id)]);
+  for (const line of [...keptView.connections, ...keptView.visualConnectors]) for (const endpoint of [line.source, line.target]) assert.ok(endpoints.has(endpoint.kind + ':' + endpoint.id));
+  for (const key of ['elements', 'junctions', 'relationships']) assert.deepEqual(kept[key], before[key]);
+  assert.deepEqual(kept.views.filter(item => item.view.id !== viewId), before.views.filter(item => item.view.id !== viewId));
+  h.$('undo').click(); assert.deepEqual(await h.download(), bytes);
+  h.$('redo').click(); assert.deepEqual(await h.download(), keepBytes); h.$('undo').click(); assert.deepEqual(await h.download(), bytes);
+  openDelete(); h.$('delete-policy-cascade').click(); h.$('delete-confirm').click();
+  const cascadeBytes = await h.download(), cascaded = deserializeProjectFile(cascadeBytes), cascadeView = cascaded.views.find(item => item.view.id === viewId);
+  assert.equal(cascadeView.occurrences.some(item => item.id === data.a.occurrenceId), false);
+  assert.deepEqual(cascadeView.visualNodes.map(item => item.id), [ancestorId]);
+  assert.equal(cascadeView.visualConnectors.length, 0); assert.equal(cascadeView.connections.length, 0);
+  for (const key of ['elements', 'junctions', 'relationships']) assert.deepEqual(cascaded[key], before[key]);
+  assert.deepEqual(cascaded.views.filter(item => item.view.id !== viewId), before.views.filter(item => item.view.id !== viewId));
+  h.$('undo').click(); assert.deepEqual(await h.download(), bytes);
+  h.$('redo').click(); assert.deepEqual(await h.download(), cascadeBytes);
+});
+
+test('visual editor deletion uses the shared keep-by-default preview', async t => {
+  const { createStore } = await import('../../schemka-model-core/src/index.js');
+  let groupId;
+  const { h, data, canvas, key } = await ready(t, data => {
+    const store = createStore(data.state), viewId = data.viewId;
+    groupId = store.execute({ type: 'createVisualNode', viewId, kind: 'group', name: 'Visual group', bounds: { x: 600, y: 300, width: 300, height: 200 } }, store.revision).created.visualNodeId;
+    store.execute({ type: 'createVisualNode', viewId, kind: 'note', name: 'Visual child', text: 'Visual child', parent: { kind: 'visualNode', id: groupId }, bounds: { x: 630, y: 330, width: 100, height: 60 } }, store.revision);
+    data.state = store.snapshot;
+  });
+  const bytes = await h.download();
+  key(canvas.querySelector('[data-kind="visualNode"][data-id="' + groupId + '"]'), 'Enter');
+  h.$('visual-tools').open = true; h.$('visual-edit').click();
+  assert.equal(h.$('visual-dialog').open, true); h.$('visual-delete').click();
+  assert.equal(h.$('visual-dialog').open, false); assert.equal(h.$('delete-dialog').open, true);
+  assert.equal(h.$('delete-policy').hidden, false); assert.equal(h.$('delete-policy-keep').checked, true);
+  h.$('delete-dialog').close(); assert.deepEqual(await h.download(), bytes); assert.equal(h.$('undo').disabled, true);
+});
+
+test('drawing deletion preserves locks and refuses a confirmation after the active view changes', async t => {
+  const { createStore } = await import('../../schemka-model-core/src/index.js');
+  let groupId;
+  const { h, data, canvas, group, key } = await ready(t, data => {
+    const store = createStore(data.state), viewId = data.viewId;
+    groupId = store.execute({ type: 'createVisualNode', viewId, kind: 'group', name: 'Locked child group', bounds: { x: 600, y: 300, width: 300, height: 200 } }, store.revision).created.visualNodeId;
+    store.execute({ type: 'createVisualNode', viewId, kind: 'note', name: 'Locked note', text: 'Locked note', locked: true, parent: { kind: 'visualNode', id: groupId }, bounds: { x: 630, y: 330, width: 100, height: 60 } }, store.revision);
+    data.state = store.snapshot;
+  });
+  const bytes = await h.download();
+  key(canvas.querySelector('[data-kind="visualNode"][data-id="' + groupId + '"]'), 'Enter'); key(canvas, 'Delete');
+  assert.equal(h.$('delete-dialog').open, true); assert.equal(h.$('delete-policy-keep').checked, true);
+  h.$('delete-confirm').click();
+  assert.equal(h.$('delete-dialog').open, true); assert.match(h.$('status').textContent, /Unlock the drawing/);
+  h.$('delete-dialog').close(); assert.deepEqual(await h.download(), bytes); assert.equal(h.$('undo').disabled, true);
+  key(group(data.a.occurrenceId), 'Enter'); key(canvas, 'Delete');
+  assert.equal(h.$('delete-dialog').open, true);
+  h.$('views').querySelector('[data-view-id="' + data.otherViewId + '"]').click();
+  h.$('delete-confirm').click();
+  assert.equal(h.$('delete-dialog').open, false); assert.match(h.$('status').textContent, /Модель изменилась/);
+  assert.deepEqual(await h.download(), bytes); assert.equal(h.$('undo').disabled, true);
 });
