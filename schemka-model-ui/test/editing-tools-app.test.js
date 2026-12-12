@@ -189,56 +189,45 @@ test('inversion survives a deferred close event and one Undo restores all bytes'
 });
 
 
-test('diagram-select-same unions selected types in this view and preserves the model', async t => {
+test('diagram-select-same selects visible matching types in the active view without editing the model', async t => {
   const h = await setup(t), f = richLifecycleFixture(), store = createStore(f.state);
   const run = command => store.execute(command, store.revision).created;
-  const sameCollaboration = run({ type: 'addOccurrence', viewId: f.viewId, concept: { kind: 'element', id: f.a.elementId }, bounds: { x: 40, y: 210, width: 220, height: 90 } });
-  const sameRole = run({ type: 'addOccurrence', viewId: f.viewId, concept: { kind: 'element', id: f.b.elementId }, bounds: { x: 360, y: 210, width: 190, height: 85 } });
-  const sameFlow = run({ type: 'addConnection', viewId: f.viewId, relationshipId: f.relation.relationshipId,
-    source: { kind: 'occurrence', id: sameCollaboration.occurrenceId }, target: { kind: 'occurrence', id: sameRole.occurrenceId } });
-  const sameNameDifferentType = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Node',
-    name: store.snapshot.elements.find(item => item.id === f.a.elementId).name, bounds: { x: 620, y: 210, width: 150, height: 80 } });
-  const hiddenSameType = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Collaboration', name: 'Removed matching collaboration', bounds: { x: 620, y: 350, width: 220, height: 90 } });
-  run({ type: 'removeOccurrence', viewId: f.viewId, occurrenceId: hiddenSameType.occurrenceId });
-  const currentView = store.snapshot.views.find(entry => entry.view.id === f.viewId);
-  const otherView = store.snapshot.views.find(entry => entry.view.id === f.otherViewId);
+  const nameOf = id => store.snapshot.elements.find(item => item.id === id).name;
+  const sameNameCollaboration = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Collaboration', name: nameOf(f.b.elementId), bounds: { x: 40, y: 210, width: 210, height: 90 } });
+  const otherCollaboration = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Collaboration', name: 'Independent collaboration', bounds: { x: 280, y: 210, width: 210, height: 90 } });
+  const sameNameRole = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Role', name: nameOf(f.a.elementId), bounds: { x: 520, y: 210, width: 190, height: 85 } });
+  const sameFlow = run({ type: 'createRelationshipAndConnection', viewId: f.viewId, relationshipType: 'Flow', label: 'Independent flow',
+    source: { kind: 'occurrence', id: otherCollaboration.occurrenceId }, target: { kind: 'occurrence', id: f.b.occurrenceId } });
+  const hiddenNode = run({ type: 'createElementAndOccurrence', viewId: f.viewId, elementType: 'Node', name: 'Viewpoint-hidden node', bounds: { x: 720, y: 210, width: 150, height: 80 } });
+  const hiddenFlow = run({ type: 'createRelationshipAndConnection', viewId: f.viewId, relationshipType: 'Flow', label: 'Viewpoint-hidden flow',
+    source: { kind: 'occurrence', id: hiddenNode.occurrenceId }, target: { kind: 'occurrence', id: f.b.occurrenceId } });
+  const viewpointId = run({ type: 'createViewpoint', definition: { name: 'Selection fixture', documentation: 'Synthetic', stakeholders: ['Editor'], concerns: ['Visible type selection'], purpose: ['informing'], content: ['details'],
+    selection: { elementTypes: ['Collaboration', 'Role'], junctionTypes: [], relationshipTypes: ['Flow'] }, representation: { kind: 'diagram', notation: 'archimate', labels: 'name-and-type' } } }).viewpointId;
+  run({ type: 'setViewpoint', viewId: f.viewId, viewpointId });
+  const bytes = Buffer.from(serializeProjectFile(store.snapshot)), modelState = deserializeProjectFile(bytes);
+  const savedView = modelState.views.find(entry => entry.view.id === f.viewId);
+  const otherView = modelState.views.find(entry => entry.view.id === f.otherViewId);
   const otherCollaboration = otherView.occurrences.find(item => item.concept.id === f.a.elementId);
-  const otherRole = otherView.occurrences.find(item => item.concept.id === f.b.elementId);
   const otherFlow = otherView.connections.find(item => item.relationshipId === f.relation.relationshipId);
-  assert.ok(otherCollaboration && otherRole && otherFlow);
-  assert.equal(store.snapshot.elements.find(item => item.id === hiddenSameType.elementId).type, 'Collaboration');
-  assert.equal(currentView.occurrences.some(item => item.id === hiddenSameType.occurrenceId), false);
-  const bytes = Buffer.from(serializeProjectFile(store.snapshot));
-  await h.load(bytes);
-  h.document.querySelector(`[data-view-id="${f.viewId}"]`).click();
-  const select = (ref, shiftKey = false) => {
-    const item = h.$('canvas').querySelector(`[data-kind="${ref.kind}"][data-id="${ref.id}"]`);
-    assert.ok(item, `Expected visible ${ref.kind} ${ref.id}`);
-    item.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true, cancelable: true }));
-  };
-  const selected = () => [...h.$('canvas').querySelectorAll('[aria-pressed="true"][data-kind][data-id]')]
-    .map(item => `${item.dataset.kind}:${item.dataset.id}`).sort();
-  select({ kind: 'occurrence', id: f.a.occurrenceId });
-  select({ kind: 'occurrence', id: f.b.occurrenceId }, true);
-  select({ kind: 'connection', id: f.relation.connectionId }, true);
-  assert.deepEqual(selected(), [`occurrence:${f.a.occurrenceId}`, `occurrence:${f.b.occurrenceId}`, `connection:${f.relation.connectionId}`].sort());
-  const before = { dirty: h.$('file-state').dataset.dirty, history: h.$('history-state').textContent,
-    undo: h.$('undo').disabled, redo: h.$('redo').disabled };
-  const savedBefore = await h.download(); assert.deepEqual(savedBefore, bytes);
+  assert.notEqual(sameNameCollaboration.elementId, f.a.elementId); assert.notEqual(otherCollaboration.elementId, f.a.elementId);
+  assert.notEqual(sameFlow.relationshipId, f.relation.relationshipId); assert.notEqual(hiddenFlow.relationshipId, f.relation.relationshipId);
+  assert.equal(nameOf(sameNameCollaboration.elementId), nameOf(f.b.elementId)); assert.equal(nameOf(sameNameRole.elementId), nameOf(f.a.elementId));
+  assert.ok(savedView.occurrences.some(item => item.id === hiddenNode.occurrenceId));
+  assert.ok(savedView.connections.some(item => item.id === hiddenFlow.connectionId));
+  assert.ok(modelState.relationships.some(item => item.id === hiddenFlow.relationshipId && item.type === 'Flow'));
+  await h.load(bytes); h.document.querySelector(`[data-view-id="${f.viewId}"]`).click();
+  const canvas = h.$('canvas'), selected = () => [...canvas.querySelectorAll('.selected[data-kind]')].map(item => `${item.dataset.kind}:${item.dataset.id}`).sort();
+  assert.ok(canvas.querySelector(`[data-kind="occurrence"][data-id="${sameNameRole.occurrenceId}"]`));
+  assert.equal(canvas.querySelector(`[data-kind="connection"][data-id="${hiddenFlow.connectionId}"]`), null, 'The same-type connection is present in the model but hidden by this view\'s viewpoint');
+  const select = (kind, id, shiftKey = false) => { const item = canvas.querySelector(`[data-kind="${kind}"][data-id="${id}"]`); assert.ok(item); item.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true, cancelable: true })); };
+  select('occurrence', f.a.occurrenceId); select('connection', f.relation.connectionId, true);
+  assert.deepEqual(selected(), [`occurrence:${f.a.occurrenceId}`, `connection:${f.relation.connectionId}`].sort());
+  const before = { dirty: h.$('file-state').dataset.dirty, history: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled };
   h.$('diagram-tools-button').click(); h.$('diagram-select-same').click();
-  const expected = [`occurrence:${f.a.occurrenceId}`, `occurrence:${sameCollaboration.occurrenceId}`,
-    `occurrence:${f.b.occurrenceId}`, `occurrence:${sameRole.occurrenceId}`,
-    `connection:${f.relation.connectionId}`, `connection:${sameFlow.connectionId}`].sort();
-  const actual = selected();
-  assert.deepEqual(actual, expected);
-  assert.equal(h.$('selection-summary').textContent, `Выбрано: ${expected.length} · опора ${h.$('selection-summary').textContent.split('опора ')[1]}`);
-  for (const ref of [
-    `occurrence:${sameNameDifferentType.occurrenceId}`, `occurrence:${hiddenSameType.occurrenceId}`,
-    `occurrence:${otherCollaboration.id}`, `occurrence:${otherRole.id}`, `connection:${otherFlow.id}`
-  ]) assert.ok(!actual.includes(ref), `Must not select ${ref}`);
-  assert.deepEqual({ dirty: h.$('file-state').dataset.dirty, history: h.$('history-state').textContent,
-    undo: h.$('undo').disabled, redo: h.$('redo').disabled }, before);
+  const expected = [`occurrence:${f.a.occurrenceId}`, `occurrence:${sameNameCollaboration.occurrenceId}`, `occurrence:${otherCollaboration.occurrenceId}`, `connection:${f.relation.connectionId}`, `connection:${sameFlow.connectionId}`].sort();
+  assert.deepEqual(selected(), expected);
+  assert.match(h.$('selection-summary').textContent, /^Выбрано: 5 · опора /);
+  for (const ref of [`occurrence:${sameNameRole.occurrenceId}`, `connection:${hiddenFlow.connectionId}`, `occurrence:${otherCollaboration.id}`, `connection:${otherFlow.id}`]) assert.ok(!expected.includes(ref));
+  assert.deepEqual({ dirty: h.$('file-state').dataset.dirty, history: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled }, before);
   assert.deepEqual(await h.download(), bytes);
-  assert.deepEqual({ dirty: h.$('file-state').dataset.dirty, history: h.$('history-state').textContent,
-    undo: h.$('undo').disabled, redo: h.$('redo').disabled }, before);
 });
