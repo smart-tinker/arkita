@@ -28,7 +28,15 @@ export function installMetadataUI({ document, model, openDialog, documentationEd
     for (const { key, value } of item.properties) {
       const row = node('tr'), cell = node('th', key || '⟨пустое имя⟩'), text = node('td', value); cell.scope = 'row';
       if (/^(?:https?|file):\/\/\S+$/iu.test(value)) {
-        const link = node('button', 'Открыть ссылку…'); link.type = 'button'; link.addEventListener('click', () => documentationEditor.openLink(value)); text.append(link);
+        const link = node('button', 'Открыть ссылку…'); link.type = 'button';
+        link.addEventListener('click', () => {
+          if (/^file:/iu.test(value) && !text.querySelector('.inline-note')) {
+            const feedback = node('p', 'Файловые ссылки не открываются. Используйте HTTP/HTTPS ссылку.', 'inline-note');
+            feedback.setAttribute('role', 'alert'); text.append(feedback);
+          }
+          documentationEditor.openLink(value);
+        });
+        text.append(link);
       }
       row.append(cell, text); body.append(row);
     }
