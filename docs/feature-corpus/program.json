@@ -10179,15 +10179,21 @@
       "title": "Командная строка для повторяемых задач",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#extensions"
+        "docs/feature-corpus/RELEASE-0.6.0.md#extensions",
+        "docs/feature-corpus/extensions.md#a-ext-024-installed-windows-cli-evidence",
+        "https://github.com/smart-tinker/arkita/issues/23#installed-windows-cli-on-12-december-2026",
+        "https://github.com/smart-tinker/arkita/actions/runs/48934285691"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Windows PASS applies to installed alpha.2 CLI on the recorded synthetic v4 fixture. Installed main, GUI, old-format migration, and malformed input paired with an existing output in one invocation are UNRUN.",
       "issue": 57,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "closed_criteria": [
+        "Предоставить документированный запуск выбранных операций проверки/экспорта без ручной работы в GUI. Для начала достаточно существующей валидации и одного экспортера; код возврата и структурированный отчёт различают успех, предупреждения и ошибку.",
+        "Невалидный вход не перезаписывает выход; порядок действий явный и проверяется на кириллических путях."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on installed Windows 0.8.0-alpha.2 from c71001c9ecad7aef60ac74d52743e37b27f48cd5, package run 48934285691, receipt SHA-256 3a08d5197efa5e6ee1d61b5acdd5d7564014f07a70d21c772f6dadf9f993d3d7. On Cyrillic paths, validate returned exit 0/CLI_OK and fresh CSV export returned exit 2/CLI_WARNINGS and six files. Malformed input with a fresh output returned exit 1/JSON_SYNTAX and created no directory. In a separate valid-input test, an existing output returned exit 1/EEXIST with all six CSVs and a binary marker unchanged. Both inputs retained their hashes. Source on main b071d0da6093ef8fa7d97f1910c9d69b7b7d26d3 retains the CLI path and validates before creating output.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
