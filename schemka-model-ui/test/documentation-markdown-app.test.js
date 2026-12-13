@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { setup, production } from './app-test-fixture.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/project-file.js';
+import { reportMarkdown } from '../../schemka-model-io/src/report-markdown.js';
 test(`${production ? 'production' : 'source'} app documentation Markdown preview stays inert and preserves raw/no-op and exact Undo`, async t => {
  const h=await setup(t),state=conceptProject(); state.elements[0].documentation='# Заголовок\r\n\r\n- Первый\r\n- Второй\r\n\r\n[Сайт](https://example.test)\r\n<img onerror=bad()>\r\n'; const before=Buffer.from(serializeProjectFile(state)); await h.load(before);
  const open=()=>{h.document.querySelector(`[data-element-id="${state.elements[0].id}"]`).click();h.document.querySelector('[data-inspector-action="documentation"]').click();assert.equal(h.$('documentation-dialog').open,true);};
@@ -42,4 +43,50 @@ test('app: a file URL in the Markdown preview is explained without host calls or
   assert.equal(h.document.querySelector('#view-tabs [aria-selected="true"]').dataset.viewId, viewId);
   assert.equal(calls.length, 0);
   assert.deepEqual(await h.download(), before);
+});
+
+
+test('app: preview refusal follows parsed Markdown link targets, not file-like text', async t => {
+  const h = await setup(t), state = conceptProject(), before = Buffer.from(serializeProjectFile(state)), calls = [];
+  await h.load(before);
+  h.window.schemkaDesktop = { openExternalLink: async (...args) => { calls.push(args); return { status: 'opened' }; } };
+  const occurrenceId = state.views[0].occurrences[0].id;
+  const drawing = h.$('canvas').querySelector('[data-id="' + occurrenceId + '"]');
+  drawing.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.equal(drawing.getAttribute('aria-pressed'), 'true');
+  h.document.querySelector('[data-inspector-action="documentation"]').click();
+  const dialog = h.$('documentation-dialog'), preview = h.$('documentation-preview'), value = h.$('documentation-value');
+  const cases = [
+    ['file target', 'See [Local file](file:///example.txt)', true],
+    ['profile target', 'See [Profile](profile://example.test)', false],
+    ['inline code', 'See `[Not a link](file:///inline.txt)`', false],
+    ['fenced code', '```md\n[Not a link](file:///fenced.txt)\n```', false],
+    ['HTTPS query', 'See [Remote](https://example.test/?next=file://example.txt)', false],
+  ];
+  const shown = [];
+  let baseline;
+  const selection = () => [...h.$('canvas').querySelectorAll('[aria-pressed="true"][data-id]')].map(item => item.getAttribute('data-id')).sort();
+  for (let index = 0; index < cases.length; index++) {
+    if (index) h.$('documentation-edit').click();
+    value.value = cases[index][1];
+    value.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+    if (!index) baseline = {
+      selection: selection(),
+      history: h.$('history-state').textContent,
+      dirty: h.$('file-state').dataset.dirty,
+      viewId: h.document.querySelector('#view-tabs [aria-selected="true"]').dataset.viewId,
+    };
+    h.$('documentation-view').click();
+    shown.push({ case: cases[index][0], visible: Boolean(preview.querySelector('.inline-note')) });
+  }
+  dialog.dispatchEvent(new h.window.Event('cancel', { cancelable: true }));
+  assert.equal(dialog.open, false);
+  assert.deepEqual(selection(), baseline.selection);
+  assert.equal(h.$('history-state').textContent, baseline.history);
+  assert.equal(h.$('file-state').dataset.dirty, baseline.dirty);
+  assert.equal(h.document.querySelector('#view-tabs [aria-selected="true"]').dataset.viewId, baseline.viewId);
+  assert.equal(calls.length, 0);
+  assert.deepEqual(await h.download(), before);
+  assert.deepEqual(shown, cases.map(([name, _markdown, visible]) => ({ case: name, visible })),
+    'Only a parsed file:// Markdown target produces preview refusal feedback');
 });
