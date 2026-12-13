@@ -22,8 +22,8 @@ export function installDocumentationEditor({ document, model, session = null, op
     if (!exact(pending)) { error.textContent = 'Модель, представление или выделение изменились. Закройте диалог и начните правку заново.'; return false; }
     if (reading && rawValue().length > LIMITS.string) { error.textContent = `Документация не должна превышать ${LIMITS.string} единиц UTF-16.`; return false; }
     if (reading) {
-      preview.innerHTML = reportMarkdown(rawValue(), { externalLinks: true });
-      if (/file:\/\//iu.test(rawValue())) {
+      preview.innerHTML = reportMarkdown(rawValue(), { externalLinks: true, markFileLinks: true });
+      if (preview.querySelector('.file-link-refused')) {
         const feedback = document.createElement('p');
         feedback.className = 'inline-note';
         feedback.setAttribute('role', 'alert');
