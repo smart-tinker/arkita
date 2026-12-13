@@ -1108,6 +1108,8 @@ const canvas = canvasFixture();
     const shapes = ellipseProject.views.find(entry => entry.view.id === ellipseView).occurrences;
     const paints = [{ shape: 'ellipse' }, { shape: 'rounded' }, { shape: 'ellipse', fill: '#aabbcc', stroke: '#223344' }];
     shapeIds.forEach((id, index) => { shapes.find(item => item.id === id).style = paints[index]; });
+    const tableConceptId = shapes.find(item => item.id === shapeIds[0]).concept.id;
+    ellipseProject.elements.find(item => item.id === tableConceptId).properties = [{ key: 'Theme proof', value: 'Preserved' }];
     const ellipseBytes = Buffer.from(serializeProjectFile(ellipseProject));
     await openFileDialog(page);
     await page.locator('#project-file').setInputFiles({ name: 'ellipse.arkita', mimeType: 'application/json', buffer: ellipseBytes });
@@ -1128,6 +1130,10 @@ const canvas = canvasFixture();
         return value + weight * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
       }, 0);
     };
+    const contrastRatio = (foreground, background) => {
+      const [one, two] = [luminance(foreground), luminance(background)];
+      return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+    };
     for (const theme of ['dark', 'light']) {
       const themeControl = page.locator('#theme-mode');
       await themeControl.selectOption(theme);
@@ -1137,6 +1143,13 @@ const canvas = canvasFixture();
         assert.equal(await group.evaluate(item => item.matches(':focus, :focus-visible, .selected, [aria-pressed="true"]')),
           false, `${theme}: baseline shapes have neither focus nor selection`);
       }
+      const disabledUndo = page.locator('#undo');
+      assert.equal(await disabledUndo.isDisabled(), true, `${theme}: the empty-history Undo control is disabled`);
+      assert.equal(await disabledUndo.isVisible(), true, `${theme}: disabled Undo remains visible`);
+      const disabledOpacity = await disabledUndo.evaluate(item => getComputedStyle(item).opacity);
+      const enabledOpacity = await page.locator('#help-button').evaluate(item => getComputedStyle(item).opacity);
+      assert.equal(disabledOpacity, '0.43', `${theme}: disabled Undo has the authored disabled treatment`);
+      assert.notEqual(disabledOpacity, enabledOpacity, `${theme}: disabled Undo is distinguishable from an enabled control`);
       const normal = await appearance(rounded);
       assert.notEqual(normal.stroke, 'none', `${theme}: reference Role has a visible border`);
       assert.deepEqual(await appearance(ellipse), normal, `${theme}: unstyled ellipse matches the Role notation paint`);
@@ -1170,6 +1183,26 @@ const canvas = canvasFixture();
       assert.notEqual(focused.dash, 'none', `${theme}: focus has a dashed outline`);
       await page.keyboard.press('Enter');
       assert.equal(await ellipse.getAttribute('aria-pressed'), 'true');
+      await page.getByText('Правка', { exact: true }).click();
+      await page.locator('[data-command="inspector-button"]').click();
+      const propertyTable = page.locator('#inspector-content .property-table');
+      await propertyTable.waitFor({ state: 'visible' });
+      assert.equal(await propertyTable.locator('tbody tr').count(), 1, `${theme}: inspector shows the synthetic property row`);
+      assert.equal(await propertyTable.locator('tbody th').textContent(), 'Theme proof');
+      assert.equal(await propertyTable.locator('tbody td').textContent(), 'Preserved');
+      const tablePaint = await propertyTable.evaluate(table => {
+        const name = table.querySelector('tbody th'), value = table.querySelector('tbody td');
+        return {
+          nameText: getComputedStyle(name).color,
+          nameFill: getComputedStyle(name).backgroundColor,
+          valueText: getComputedStyle(value).color,
+          surface: getComputedStyle(table.closest('dialog')).backgroundColor
+        };
+      });
+      assert.ok(contrastRatio(tablePaint.nameText, tablePaint.nameFill) >= 4.5, `${theme}: property table heading is readable`);
+      assert.ok(contrastRatio(tablePaint.valueText, tablePaint.surface) >= 4.5, `${theme}: property table value is readable`);
+      await page.locator('#inspector-close').click();
+      await page.locator('#inspector-panel').waitFor({ state: 'hidden' });
       await page.locator('#theme-mode').focus();
       const selected = await appearance(ellipse);
       assert.equal(selected.stroke, focused.stroke, `${theme}: selection retains the notation highlight`);
