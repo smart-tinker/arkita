@@ -32,7 +32,9 @@ test('automation import reports the source line of a step without an action', ()
   const input = JSON.stringify({ ...EXAMPLE_AUTOMATION, steps: [...EXAMPLE_AUTOMATION.steps, {}] }, null, 2);
   const line = input.split('\n').indexOf('    {}') + 1;
   assert.ok(line > 1);
-  assert.throws(() => readAutomation(input), { code: 'AUTOMATION_STEP', step: 2, line });
+  for (const source of [input, input.replaceAll('\n', '\r\n')]) {
+    assert.throws(() => readAutomation(source), { code: 'AUTOMATION_STEP', step: 2, line });
+  }
 });
 
 test('repeated query output is bounded independently from a valid model and reports canonical step line', async () => {
