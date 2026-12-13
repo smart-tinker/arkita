@@ -90,3 +90,19 @@ test('app: preview refusal follows parsed Markdown link targets, not file-like t
   assert.deepEqual(shown, cases.map(([name, _markdown, visible]) => ({ case: name, visible })),
     'Only a parsed file:// Markdown target produces preview refusal feedback');
 });
+
+
+test('report Markdown opt-in marks only parsed file URL targets', () => {
+  const cases = [
+    'See [Local file](file:///example.txt)',
+    'See [Profile](profile://example.test)',
+    'See `[Not a link](file:///inline.txt)`',
+    '```md\n[Not a link](file:///fenced.txt)\n```',
+    'See [Remote](https://example.test/?next=file://example.txt)',
+  ];
+  const marked = cases.map(markdown => reportMarkdown(markdown, {
+    externalLinks: true, markFileLinks: true,
+  }).includes('class="file-link-refused"'));
+  assert.deepEqual(marked, [true, false, false, false, false]);
+  assert.match(reportMarkdown(cases[4], { externalLinks: true, markFileLinks: true }), /<a href="https:\/\//);
+});
