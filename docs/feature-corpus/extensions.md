@@ -91,3 +91,18 @@ marker unchanged. Both input hashes were unchanged.
 [The CLI validates before creating output](https://github.com/smart-tinker/arkita/blob/b071d0da6093ef8fa7d97f1910c9d69b7b7d26d3/scripts/arkita-cli.mjs#L20-L28).
 Malformed input paired with an existing destination, migration, GUI, and the
 installed build of current main remain UNRUN.
+
+## A-EXT-030 model query evidence
+
+[PR #227](https://github.com/smart-tinker/arkita/pull/227) and independent QA verified `49e01cb6127ee1161f0906393cc8f8c95ca9d2e3`. Test 39 in
+[CI 48955912623](https://github.com/smart-tinker/arkita/actions/runs/48955912623) passed on Ubuntu and Windows at checkout
+`55222e337929fedb15bc703f2f59883b4ca99a20`, whose tree matches merge `93b7ffb9e7907b41ea6c7df0794e2b841f405879`.
+The [documented read API](../AUTOMATION-AND-HOST.md#запросы-и-команды)
+resolves concepts, views, occurrences and relationships by stable IDs.
+For the same synthetic model, the app test independently checks the exact
+unused concept IDs and exact `owner=ALPHA` matches against API and visible UI
+results. An invalid query preserves report and model state, saved bytes and
+Undo/Redo. Package import and model open leave the report idle. An explicit
+run produces the expected preview. See the [issue evidence review](https://github.com/smart-tinker/arkita/issues/23#evidence-review-on-12-december-2026).
+
+JSDOM uses a stubbed desktop bridge and opens the renderer File dialog through the hidden #file-button. The visible File-menu route, native dialogs, installed Windows and userVM are UNRUN.

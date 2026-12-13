@@ -10383,15 +10383,24 @@
       "title": "Программные запросы к модели",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#extensions"
+        "docs/feature-corpus/RELEASE-0.6.0.md#extensions",
+        "docs/feature-corpus/extensions.md#a-ext-030-model-query-evidence",
+        "docs/AUTOMATION-AND-HOST.md#запросы-и-команды",
+        "https://github.com/smart-tinker/arkita/pull/227",
+        "https://github.com/smart-tinker/arkita/actions/runs/48955912623",
+        "https://github.com/smart-tinker/arkita/issues/23#evidence-review-on-12-december-2026"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "JSDOM uses a stubbed desktop bridge and opens the renderer File dialog through the hidden #file-button. The visible File-menu route, native dialogs, installed Windows and userVM are UNRUN.",
       "issue": 57,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Начать с ограниченного документированного API чтения concept/view/occurrence/relationship по стабильным ID.",
+        "Запросы на неиспользуемые концепты и применённые свойства имеют те же результаты, что UI на том же снимке.",
+        "Ошибка запроса не меняет модель; модель и импортированный файл не могут сами запустить скрипт."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Core and JSDOM scoped PASS with independent review on 49e01cb6127ee1161f0906393cc8f8c95ca9d2e3. CI 48955912623 test 39 passed on Ubuntu and Windows at 55222e337929fedb15bc703f2f59883b4ca99a20; its tree matches merge 93b7ffb9e7907b41ea6c7df0794e2b841f405879. On main 6d127f4dcc21bf0c3e39ed3f17f002e6c2a77606, the query contract and renderer regression are retained. The test verifies stable concept/view/occurrence/relationship IDs, API/UI parity for unused concepts and exact applied properties, failure without mutation, and no automatic execution on import or open.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
