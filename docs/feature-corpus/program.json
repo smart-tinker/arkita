@@ -7793,15 +7793,24 @@
       "title": "Показ или скрытие строки состояния",
       "family": "preferences",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#preferences"
+        "docs/feature-corpus/RELEASE-0.6.0.md#preferences",
+        "docs/feature-corpus/advanced.md#a-adv-116--показ-или-скрытие-строки-состояния",
+        "https://github.com/smart-tinker/arkita/issues/22#issuecomment-7628251753",
+        "https://github.com/smart-tinker/arkita/actions/runs/48786949267",
+        "https://github.com/smart-tinker/arkita/actions/runs/48709907575",
+        "https://github.com/smart-tinker/arkita/pull/96",
+        "https://github.com/smart-tinker/arkita/pull/154"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed main and a separate renderer alert after dismissing the RC8 native recovery dialog are UNRUN. Windows PASS is scoped to the recorded RC8 and RC5 synthetic scenarios.",
       "issue": 56,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "closed_criteria": [
+        "Скрытие освобождает место и сохраняется локально.",
+        "Ошибки записи и блокирующие состояния доступны также вне строки состояния."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on both numbered clauses for installed Windows. RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea (package run 48786949267): local hidden state persisted after restart, restored on request, and freed 31 px; the separate native recovery dialog remained available with the status bar hidden, and rollback restored 7261 bytes, SHA-256 5c7093276792d24d0dc65b83a1678a786dda6910d535719e317914fe3f56bcac. RC5 c3d533f919e2794e0e71b93547d7c1cc1d30570b (package run 48709907575): blocked search during inline rename remained visible, view and selection stayed put, and cancel preserved bytes and history. Main 5a5ee2cf47efbe9d03857e44a438b04a9fe97c37 retains the status rendering and relevant search and file actions. Native provenance applies to the exact installed candidates.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
