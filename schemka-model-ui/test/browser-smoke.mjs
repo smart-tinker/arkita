@@ -553,24 +553,28 @@ async function verifyCanvasPaneDetach(browser, url) {
       const result = await pending;
       popupWaitError ||= result.error?.message || '';
       const contextPages = page.context().pages().length;
-      const diagnostic = await page.evaluate(() => {
-        const t = window.__canvasPanePointerTrace, button = document.querySelector('#canvas-detach');
-        const statuses = [...document.querySelectorAll('[role="status"],[role="alert"]')].map(node => node.textContent.trim()).filter(Boolean).slice(-6);
-        return {
-          stage: t?.stage, before: t?.before, events: t?.events,
-          openCalls: t?.openCalls, openResult: t?.openResult, openActivation: t?.openActivation,
-          popupWaitError, instrumentationError: t?.instrumentationError,
-          after: {
-            pageFocus: document.hasFocus(), active: document.activeElement?.id || document.activeElement?.tagName,
-            detachHidden: button?.hidden, returnHidden: document.querySelector('#canvas-return')?.hidden,
-            placeholder: Boolean(document.querySelector('#canvas-pane-placeholder')),
-            canvasInOwner: Boolean(document.querySelector('#view-panel')?.contains(document.querySelector('#canvas'))),
-            statuses
-          }
-        };
-      });
-      await page.evaluate(() => window.__canvasPanePointerTrace?.restoreOpen?.());
-      console.error(`FAIL: canvas pane pointer detach ${JSON.stringify({ ...diagnostic, cause: error.message, contextPages, rendererErrors: errors.slice(-5) })}`);
+      let diagnostic = {}, diagnosticError = '', restoreError = '';
+      try {
+        diagnostic = await page.evaluate(popupWaitError => {
+          const t = window.__canvasPanePointerTrace, button = document.querySelector('#canvas-detach');
+          const statuses = [...document.querySelectorAll('[role="status"],[role="alert"]')].map(node => node.textContent.trim()).filter(Boolean).slice(-6);
+          return {
+            stage: t?.stage, before: t?.before, events: t?.events,
+            openCalls: t?.openCalls, openResult: t?.openResult, openActivation: t?.openActivation,
+            popupWaitError, instrumentationError: t?.instrumentationError,
+            after: {
+              pageFocus: document.hasFocus(), active: document.activeElement?.id || document.activeElement?.tagName,
+              detachHidden: button?.hidden, returnHidden: document.querySelector('#canvas-return')?.hidden,
+              placeholder: Boolean(document.querySelector('#canvas-pane-placeholder')),
+              canvasInOwner: Boolean(document.querySelector('#view-panel')?.contains(document.querySelector('#canvas'))),
+              statuses
+            }
+          };
+        }, popupWaitError);
+      } catch (failure) { diagnosticError = failure.message; }
+      try { await page.evaluate(() => window.__canvasPanePointerTrace?.restoreOpen?.()); }
+      catch (failure) { restoreError = failure.message; }
+      console.error(`FAIL: canvas pane pointer detach ${JSON.stringify({ ...diagnostic, cause: error.message, popupWaitError, diagnosticError, restoreError, contextPages, rendererErrors: errors.slice(-5) })}`);
       throw error;
     }
   };
