@@ -88,6 +88,37 @@ test('CSV canonical set roundtrips Unicode/newlines/duplicate keys/relationship 
  const original=exportFiles(source); exportCSV(source,{spreadsheet:true,flatten:true}); assert.deepEqual(exportFiles(source),original);
 });
 
+test('CSV export refuses invalid Unicode in any mode without changing the project', () => {
+ const cases = [
+  { field: 'name', file: 'arkita-elements.csv', change: element => { element.name = 'Name \uD800'; } },
+  { field: 'value', file: 'arkita-properties.csv', change: element => { element.properties.push({ key: 'late', value: 'Value \uDC00' }); } }
+ ];
+ for (const { field, file, change } of cases) {
+  const source = portableGraph();
+  change(source.elements[0]);
+  const store = createStore(source);
+  store.execute({ type: 'renameProject', name: 'Edited project' }, store.revision);
+  const before = store.exportFiles(), history = { ...store.history }, revision = store.revision;
+  for (const options of [{}, { flatten: true }, { spreadsheet: true }]) {
+   assert.throws(() => exportCSV(store.snapshot, options), error =>
+    error.code === 'CSV_INVALID' && error.message.includes(file) && error.message.includes('поле ' + field));
+   assert.deepEqual(store.exportFiles(), before);
+   assert.deepEqual(store.history, history);
+   assert.equal(store.revision, revision);
+  }
+ }
+});
+
+test('Canonical CSV preserves Cyrillic, emoji, quotes and a literal replacement character', () => {
+ const source = portableGraph(), name = '"Кириллица" 🙂 \uFFFD';
+ source.elements[0].name = name;
+ const before = exportFiles(source);
+ const result = previewCSVImport(createProject('Target'), exportCSV(source).files);
+ const element = result.snapshot.elements.find(item => item.id === source.elements[0].id);
+ assert.equal(element.name, name);
+ assert.deepEqual(exportFiles(source), before);
+});
+
 test('CSV roundtrip preserves notation relationship types, IDs, endpoint kinds, raw multiplicities and profile applications', () => {
  const id = fixtureId, state = createProject('Notation fields');
  state.project.id = id('prj', 500);
