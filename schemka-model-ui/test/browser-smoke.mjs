@@ -506,6 +506,71 @@ async function verifyCanvasPaneDetach(browser, url) {
     await page.locator('#view-panel').waitFor({ state: 'visible' });
   };
   const trackPopup = child => { popup = child; watch(child); };
+  const detachByPointer = async stage => {
+    await page.evaluate(stage => {
+      const button = document.querySelector('#canvas-detach'), rect = button?.getBoundingClientRect();
+      const name = node => node && `${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ''}`;
+      const hit = rect && document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      const trace = window.__canvasPanePointerTrace = {
+        stage, events: [], openCalls: 0,
+        before: {
+          rect: rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          hit: name(hit), hitInside: Boolean(hit && (hit === button || button.contains(hit))),
+          hidden: button?.hidden, disabled: button?.disabled,
+          display: button && getComputedStyle(button).display,
+          pageFocus: document.hasFocus(), active: name(document.activeElement),
+          placeholder: Boolean(document.querySelector('#canvas-pane-placeholder'))
+        }
+      };
+      for (const type of ['pointerdown', 'click']) button?.addEventListener(type, event =>
+        trace.events.push({ type, target: name(event.target), trusted: event.isTrusted, activation: navigator.userActivation?.isActive ?? null }),
+      { capture: true, once: true });
+      const descriptor = Object.getOwnPropertyDescriptor(window, 'open'), nativeOpen = window.open;
+      try {
+        Object.defineProperty(window, 'open', {
+          configurable: true, enumerable: descriptor?.enumerable ?? true, writable: true,
+          value: function (...args) {
+            trace.openCalls++;
+            trace.openActivation = navigator.userActivation?.isActive ?? null;
+            const result = Reflect.apply(nativeOpen, window, args);
+            trace.openResult = Boolean(result);
+            return result;
+          }
+        });
+        trace.restoreOpen = () => { if (descriptor) Object.defineProperty(window, 'open', descriptor); else delete window.open; };
+      } catch (error) { trace.instrumentationError = error.message; }
+    }, stage);
+    const pending = page.waitForEvent('popup');
+    try {
+      await page.locator('#canvas-detach').click();
+      const child = await pending;
+      await page.evaluate(() => window.__canvasPanePointerTrace?.restoreOpen?.());
+      trackPopup(child);
+      return child;
+    } catch (error) {
+      pending.catch(() => {});
+      const contextPages = page.context().pages().length;
+      const diagnostic = await page.evaluate(() => {
+        const t = window.__canvasPanePointerTrace, button = document.querySelector('#canvas-detach');
+        const statuses = [...document.querySelectorAll('[role="status"],[role="alert"]')].map(node => node.textContent.trim()).filter(Boolean).slice(-6);
+        return {
+          stage: t?.stage, before: t?.before, events: t?.events,
+          openCalls: t?.openCalls, openResult: t?.openResult, openActivation: t?.openActivation,
+          instrumentationError: t?.instrumentationError,
+          after: {
+            pageFocus: document.hasFocus(), active: document.activeElement?.id || document.activeElement?.tagName,
+            detachHidden: button?.hidden, returnHidden: document.querySelector('#canvas-return')?.hidden,
+            placeholder: Boolean(document.querySelector('#canvas-pane-placeholder')),
+            canvasInOwner: Boolean(document.querySelector('#view-panel')?.contains(document.querySelector('#canvas'))),
+            statuses
+          }
+        };
+      });
+      await page.evaluate(() => window.__canvasPanePointerTrace?.restoreOpen?.());
+      console.error(`FAIL: canvas pane pointer detach ${JSON.stringify({ ...diagnostic, cause: error.message, contextPages, rendererErrors: errors.slice(-5) })}`);
+      throw error;
+    }
+  };
   try {
     await page.goto(url);
     await page.locator('#canvas .node').first().waitFor();
@@ -539,9 +604,7 @@ async function verifyCanvasPaneDetach(browser, url) {
     assert.equal(dirty, 'false', 'the fixture starts clean');
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
 
-    const firstPopup = page.waitForEvent('popup');
-    await page.locator('#canvas-detach').click();
-    trackPopup(await firstPopup);
+    await detachByPointer('initial pointer detach');
     await popup.locator('#canvas').waitFor();
     await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas');
     assert.deepEqual(await readPane(popup), before, 'pointer detach preserves selection, view, zoom/pan, and overlay context');
@@ -626,6 +689,16 @@ async function verifyCanvasPaneDetach(browser, url) {
     await popup.keyboard.press('Space');
     await firstReturn;
     assert.deepEqual(await readPane(page), before, 'keyboard return restores the same pane state');
+
+    await detachByPointer('mouse detach after keyboard return');
+    await popup.locator('#canvas').waitFor();
+    const repeatedPointerReturn = returned(popup);
+    await page.locator('#canvas-pane-placeholder button').click();
+    await repeatedPointerReturn;
+    await page.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas-detach');
+    assert.deepEqual(await readPane(page), before, 'repeated mouse detach after keyboard return preserves state and restores focus');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.equal(await page.locator('#history-state').textContent(), history);
 
 
 
