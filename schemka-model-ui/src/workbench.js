@@ -4,7 +4,7 @@ export function shortcutKey(event) {
 }
 
 /** Menus and shortcuts use the same guarded controls as the visible editor. */
-export function installWorkbench({ document, window, files, blocked, status, preferences = null, onDefaultPaste = null, onHelp = null, onHistory = null }) {
+export function installWorkbench({ document, window, canvasPane = null, files, blocked, status, preferences = null, onDefaultPaste = null, onHelp = null, onHistory = null }) {
   const $ = id => document.getElementById(id);
   const closeMenus = () => { for (const menu of document.querySelectorAll('.app-menu[open]')) menu.open = false; };
   function run(command) {
@@ -35,7 +35,7 @@ export function installWorkbench({ document, window, files, blocked, status, pre
       status('Завершите или отмените текущую правку перед этой командой.', 'blocking');
     }
   }, true);
-  document.addEventListener('keydown', event => {
+  const onKeydown = event => {
     if (event.key === 'Escape') closeMenus();
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey) return;
     if (preferences) {
@@ -55,7 +55,10 @@ export function installWorkbench({ document, window, files, blocked, status, pre
     const key = shortcutKey(event);
     const command = key === 's' ? event.shiftKey ? 'save-as' : 'save' : key === 'o' ? 'open' : key === 'n' ? 'new' : null;
     if (command) { event.preventDefault(); run(command); }
-  }, true);
+
+  };
+  if (canvasPane) canvasPane.listenDocumentBoth('keydown', onKeydown, true);
+  else document.addEventListener('keydown', onKeydown, true);
   for (const menu of document.querySelectorAll('.app-menu')) menu.addEventListener('toggle', () => {
     if (menu.open) for (const button of menu.querySelectorAll('[data-command]')) {
       const command = button.dataset.command;

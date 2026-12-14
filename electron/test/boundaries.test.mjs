@@ -146,6 +146,23 @@ test('close guard cancels by default, blocks active writes and allows only expli
   assert.match(prompt.detail, /Сохранить как/); assert.doesNotMatch(prompt.detail, /копии восстановления останутся/);
 });
 
+test('only the exact canvas-pane popup is allowed', () => {
+  const { window } = windowFixture(); let popup, received;
+  const options = { title: 'Arkita — полотно', minWidth: 760, minHeight: 540 };
+  window.webContents.setWindowOpenHandler = fn => { popup = fn; };
+  installWindowGuards(window, { showMessageBoxSync() { return 0; } }, { busy: false, hasDirectoryIssue: false }, {
+    canvasPane: { frameName: 'arkita-canvas-pane', options(details) { received = details; return options; } }
+  });
+  assert.deepEqual(popup({ url: 'about:blank', frameName: 'arkita-canvas-pane' }),
+    { action: 'allow', overrideBrowserWindowOptions: options });
+  assert.equal(received.frameName, 'arkita-canvas-pane');
+  for (const details of [
+    { url: 'https://example.com', frameName: 'arkita-canvas-pane' },
+    { url: 'about:blank', frameName: 'other' },
+    { url: 'about:blank', frameName: '' }
+  ]) assert.deepEqual(popup(details), { action: 'deny' });
+});
+
 test('normal application launches acquire a single-instance guard before creating a window', async () => {
   for (const owns of [false, true]) {
     const app = new EventEmitter(); let quits = 0, claims = 0, restores = 0, shows = 0, focuses = 0;

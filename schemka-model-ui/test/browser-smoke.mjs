@@ -435,6 +435,152 @@ async function verifyTutorialHandoffs(browser, url) {
     await page.close();
   }
 }
+async function verifyCanvasPaneDetach(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(10_000);
+  const errors = [];
+  const watch = target => {
+    target.on('pageerror', error => errors.push(error.message));
+    target.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  };
+  watch(page);
+  let popup;
+  const save = async () => {
+    await openFileDialog(page);
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-project').click();
+    const download = await pending;
+    const bytes = await readFile(await download.path());
+    await page.locator('#file-dialog [data-close]').click();
+    return bytes;
+  };
+  const readPane = async target => ({
+    selected: await target.locator('#canvas .selected[data-kind]').evaluateAll(items =>
+      items.map(item => `${item.dataset.kind}:${item.dataset.id}`).sort()
+    ),
+    viewId: await target.locator('#view-tabs [aria-selected="true"]').getAttribute('data-view-id'),
+    viewBox: await target.locator('#canvas').getAttribute('viewBox'),
+    analysis: await target.locator('#model-analysis-panel').evaluate(panel => ({
+      open: !panel.hidden,
+      root: document.querySelector('#analysis-root').textContent,
+      depth: document.querySelector('#analysis-depth').value,
+      direction: document.querySelector('#analysis-direction').value
+    })),
+    minimapOpen: await target.locator('#minimap-panel').evaluate(panel => !panel.hidden)
+  });
+  const returned = async child => {
+    const closed = child.waitForEvent('close');
+    await closed;
+    await page.locator('#view-panel').waitFor({ state: 'visible' });
+  };
+  const trackPopup = child => { popup = child; watch(child); };
+  try {
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    const bytes = await save();
+    const history = await page.locator('#history-state').textContent();
+    const dirty = await page.locator('#file-state').getAttribute('data-dirty');
+    await page.locator('#open-all-views').click();
+    await page.locator('#open-views-dialog [data-confirm]').click();
+    await page.locator('#open-views-dialog').waitFor({ state: 'hidden' });
+    const originalBox = await page.locator('#canvas').getAttribute('viewBox');
+    await page.locator('#canvas .node').first().click();
+    await page.locator('#canvas').hover({ position: { x: 240, y: 150 } });
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -120);
+    await page.keyboard.up('Control');
+    await page.mouse.wheel(24, 18);
+    assert.notEqual(await page.locator('#canvas').getAttribute('viewBox'), originalBox, 'zoom and pan create a non-default camera state');
+    await page.locator('#model-analysis-button').click();
+    await page.locator('#analysis-depth').selectOption('2');
+    await page.locator('#analysis-direction').selectOption('outgoing');
+    await page.locator('#minimap-toggle').click();
+    await page.locator('#minimap-panel').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#minimap-toggle').getAttribute('aria-expanded'), 'true');
+    const before = await readPane(page);
+    assert.ok(before.selected.length, 'a drawing is selected before detach');
+    assert.equal(before.analysis.open, true);
+    assert.equal(before.minimapOpen, true);
+    assert.notEqual(before.analysis.root, '', 'analysis has a current root');
+    assert.equal(before.analysis.depth, '2');
+    assert.equal(before.analysis.direction, 'outgoing');
+    assert.equal(dirty, 'false', 'the fixture starts clean');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+
+    const firstPopup = page.waitForEvent('popup');
+    await page.locator('#canvas-detach').focus();
+    await page.keyboard.press('Enter');
+    trackPopup(await firstPopup);
+    await popup.locator('#canvas').waitFor();
+    await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas');
+    assert.deepEqual(await readPane(popup), before, 'keyboard detach preserves selection, view, zoom/pan, and overlay context');
+    await popup.setViewportSize({ width: 920, height: 680 });
+    assert.deepEqual(await readPane(popup), before, 'resize does not reset pane state or overlays');
+    const viewIds = await popup.locator('#view-tabs [role="tab"]').evaluateAll(items => items.map(item => item.dataset.viewId));
+    assert.ok(viewIds.length > 1, 'the detached pane retains its view tabs');
+    const otherViewId = viewIds.find(id => id !== before.viewId);
+    await popup.locator(`#view-tabs [data-view-id="${otherViewId}"]`).click();
+    await popup.locator(`#view-tabs [data-view-id="${otherViewId}"][aria-selected="true"]`).waitFor();
+    await popup.locator(`#view-tabs [data-view-id="${before.viewId}"]`).click();
+    await popup.locator(`#view-tabs [data-view-id="${before.viewId}"][aria-selected="true"]`).waitFor();
+    assert.deepEqual(await readPane(popup), before, 'view tabs remain interactive and return to the original view context');
+
+    await popup.locator('#inspector-button').click();
+    await page.locator('#inspector-panel').waitFor({ state: 'visible' });
+    await page.locator('#inspector-close').click();
+    await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'inspector-button');
+    const selectedNode = popup.locator('#canvas .node').first();
+    await selectedNode.focus();
+    await popup.keyboard.press('F2');
+    const nameEditor = popup.locator('.inline-editor input').first();
+    await nameEditor.waitFor();
+    await nameEditor.fill('Detached canvas undo check');
+    await nameEditor.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#file-state')?.dataset.dirty === 'true');
+    assert.notEqual(await page.locator('#history-state').textContent(), history, 'a child-window edit reaches the owner history');
+    await popup.keyboard.press('Control+Z');
+    await page.waitForFunction(() => document.querySelector('#file-state')?.dataset.dirty === 'false');
+    assert.equal(await page.locator('#history-state').textContent(), history, 'one Undo restores the original history position');
+    assert.deepEqual(await readPane(popup), before, 'Undo restores the original selected pane state');
+
+    const firstReturn = returned(popup);
+    await popup.locator('#canvas-return').focus();
+    await popup.keyboard.press('Space');
+    await firstReturn;
+    assert.deepEqual(await readPane(page), before, 'keyboard return restores the same pane state');
+
+    const menuPopup = page.waitForEvent('popup');
+    await page.getByText('Вид', { exact: true }).click();
+    await page.locator('#canvas-detach-menu').click();
+    trackPopup(await menuPopup);
+    await popup.locator('#canvas').waitFor();
+    const menuReturn = returned(popup);
+    await page.locator('#canvas-return-menu').press('Enter');
+    await menuReturn;
+    assert.deepEqual(await readPane(page), before, 'owner-menu return restores pane state');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.equal(await page.locator('#history-state').textContent(), history);
+    await page.getByText('Вид', { exact: true }).click();
+
+    const closePopup = page.waitForEvent('popup');
+    await page.locator('#canvas-detach').click();
+    trackPopup(await closePopup);
+    await popup.locator('#canvas').waitFor();
+    const closeEvent = returned(popup);
+    await popup.evaluate(() => window.close());
+    await closeEvent;
+    assert.deepEqual(await readPane(page), before, 'closing the child window recovers the pane in its owner');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.equal(await page.locator('#history-state').textContent(), history);
+    assert.deepEqual(await save(), bytes, 'detach, resize, edit, Undo, return, and close preserve exact Save Blob bytes');
+    assert.deepEqual(errors, [], 'canvas detach and recovery produce no renderer errors');
+    console.log('PASS: canvas pane detach/return, resize, owner dialog focus, child-window edit/Undo, owner-menu return, close recovery, exact bytes/history/dirty');
+  } finally {
+    if (popup && !popup.isClosed()) await popup.close();
+    await page.close();
+  }
+}
+
 async function run() {
   let chromium;
   try {
@@ -1324,6 +1470,7 @@ const canvas = canvasFixture();
     assert.deepEqual(await saveThroughBrowser(), ellipseBytes, 'ellipse appearance checks preserve model bytes');
 
     await verifyTutorialHandoffs(browser, url);
+    await verifyCanvasPaneDetach(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
     console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
