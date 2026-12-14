@@ -36,6 +36,51 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Download and extract Node headers with locked node-gyp
+        shell: pwsh
+        run: |
+          npm ls node-gyp tar --all
+          if ($LASTEXITCODE -ne 0) { throw "Invalid node-gyp or tar dependency tree." }
+          $headersDir = Join-Path $env:RUNNER_TEMP "arkita-node-headers-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          node node_modules/node-gyp/bin/node-gyp.js install --target=22.22.2 "--devdir=$headersDir"
+          if ($LASTEXITCODE -ne 0) { throw "Downloading and extracting Node headers failed." }
+          $header = Join-Path $headersDir "22.22.2/include/node/node.h"
+          if (-not (Test-Path -LiteralPath $header -PathType Leaf)) { throw "Extracted node.h is missing." }
+
+      - name: Check app-builder tar extraction
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          @'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs/promises');
+          const os = require('node:os');
+          const path = require('node:path');
+          const tar = require('tar');
+          const { extractArchive } = require('app-builder-lib/out/util/electronGet.js');
+
+          async function main() {
+            const work = await fs.mkdtemp(path.join(os.tmpdir(), 'arkita-app-builder-tar-'));
+            try {
+              const input = path.join(work, 'toolset');
+              const archive = path.join(work, 'toolset.tar.gz');
+              const output = path.join(work, 'extracted');
+              const expected = Buffer.from('synthetic build tool metadata\n', 'utf8');
+              await fs.mkdir(input);
+              await fs.writeFile(path.join(input, 'receipt.txt'), expected);
+              await tar.create({ cwd: work, file: archive, gzip: true }, ['toolset']);
+              await extractArchive(archive, output);
+              assert.deepEqual(await fs.readFile(path.join(output, 'receipt.txt')), expected);
+              console.log('app-builder tar extraction passed: stripped the toolset directory and preserved file bytes');
+            } finally {
+              await fs.rm(work, { recursive: true, force: true });
+            }
+          }
+
+          main().catch(error => { console.error(error); process.exitCode = 1; });
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { throw "app-builder tar extraction failed." }
+
       - name: Run PR test profile (capacity tests run in Extended CI)
         env:
           ARKITA_TEST_PROFILE: pr
