@@ -540,15 +540,18 @@ async function verifyCanvasPaneDetach(browser, url) {
         trace.restoreOpen = () => { if (descriptor) Object.defineProperty(window, 'open', descriptor); else delete window.open; };
       } catch (error) { trace.instrumentationError = error.message; }
     }, stage);
-    const pending = page.waitForEvent('popup');
+    const pending = page.waitForEvent('popup').then(child => ({ child }), error => ({ error }));
+    let popupWaitError = '';
     try {
       await page.locator('#canvas-detach').click();
-      const child = await pending;
+      const result = await pending;
+      if (result.error) { popupWaitError = result.error.message; throw result.error; }
       await page.evaluate(() => window.__canvasPanePointerTrace?.restoreOpen?.());
-      trackPopup(child);
-      return child;
+      trackPopup(result.child);
+      return result.child;
     } catch (error) {
-      pending.catch(() => {});
+      const result = await pending;
+      popupWaitError ||= result.error?.message || '';
       const contextPages = page.context().pages().length;
       const diagnostic = await page.evaluate(() => {
         const t = window.__canvasPanePointerTrace, button = document.querySelector('#canvas-detach');
@@ -556,7 +559,7 @@ async function verifyCanvasPaneDetach(browser, url) {
         return {
           stage: t?.stage, before: t?.before, events: t?.events,
           openCalls: t?.openCalls, openResult: t?.openResult, openActivation: t?.openActivation,
-          instrumentationError: t?.instrumentationError,
+          popupWaitError, instrumentationError: t?.instrumentationError,
           after: {
             pageFocus: document.hasFocus(), active: document.activeElement?.id || document.activeElement?.tagName,
             detachHidden: button?.hidden, returnHidden: document.querySelector('#canvas-return')?.hidden,
