@@ -94,6 +94,55 @@ test('csv-new resolves forward references across files before proposing the new 
  assert.deepEqual(h.capture(), before);
 });
 
+test('native import previews both property policies and preserves duplicate rows through Apply and Undo', async t => {
+ const kept = { key: 'owner', value: 'local only' };
+ const localRows = [{ key: 'tag', value: 'old A' }, kept, { key: 'tag', value: 'old B' }];
+ const incomingRows = [{ key: 'tag', value: 'new A' }, { key: 'tag', value: 'new B' }];
+
+ for (const [policy, expected] of [['replace', incomingRows], ['merge', [kept, ...incomingRows]]]) {
+  await t.test(policy, async t => {
+   const h = setup(t);
+   const { elementId } = h.model.execute({
+    type: 'createElementInModel', elementType: 'Service', name: 'Shared', properties: localRows,
+   }).created;
+   const incoming = structuredClone(h.store.snapshot);
+   incoming.elements[0].properties = incomingRows;
+   h.dom.window.schemkaDesktop.readExternalFiles = async () => ({
+    status: 'opened', files: [{ name: 'Incoming.arkita', bytes: serializeProjectFile(incoming) }],
+   });
+   h.change('interchange-action', 'native');
+   h.change('interchange-properties', policy);
+   const before = h.capture(), bytes = serializeProjectFile(h.store.snapshot);
+
+   h.$('interchange-prepare').click(); await tick();
+   assert.equal(h.$('interchange-error').textContent, '');
+   assert.equal(h.$('interchange-apply').disabled, false);
+   const summary = [...h.$('interchange-report').querySelectorAll('summary')]
+    .find(item => item.textContent.includes(elementId));
+   assert.ok(summary);
+   summary.click();
+   await tick();
+   const detail = summary.parentElement;
+   assert.equal(detail.open, true);
+   const preview = JSON.parse(detail.querySelector('pre').textContent);
+   assert.equal(preview.before.id, elementId);
+   assert.equal(preview.after.id, elementId);
+   assert.deepEqual(preview.before.properties, localRows);
+   assert.deepEqual(preview.after.properties, expected);
+   assert.deepEqual(h.capture(), before);
+
+   h.$('interchange-apply').click(); await tick();
+   const applied = h.store.snapshot.elements.find(item => item.id === elementId);
+   assert.deepEqual(applied.properties.map(({ key, value }) => ({ key, value })), expected);
+   assert.equal(h.store.history.undo, before.history.undo + 1);
+
+   h.model.undo();
+   assert.equal(h.store.history.undo, before.history.undo);
+   assert.deepEqual(serializeProjectFile(h.store.snapshot), bytes);
+  });
+ }
+});
+
 test('native scope report names retained targets and skipped incoming records truthfully',async t=>{
  const h=setup(t),targetFolderId=h.model.execute({type:'createFolder',name:'Local folder'}).created.folderId,elementId=h.model.execute({type:'createElementInModel',elementType:'Role',name:'Local element'}).created.elementId;
  const before=h.capture(),sourceStore=createStore(h.store.snapshot);sourceStore.execute({type:'createFolder',name:'Incoming-only folder'},sourceStore.revision);const source=structuredClone(sourceStore.snapshot);source.project.name='Incoming model';source.elements.find(item=>item.id===elementId).name='Incoming element';source.folders.find(item=>item.id===targetFolderId).name='Incoming folder';
