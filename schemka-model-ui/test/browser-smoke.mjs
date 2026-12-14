@@ -326,6 +326,115 @@ async function verifyCatalogCategoryVisibility(browser, url) {
   } finally { await page.close(); }
 }
 
+async function verifyTutorialHandoffs(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(10_000);
+  const pageErrors = [], failedRequests = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') pageErrors.push(message.text()); });
+  page.on('requestfailed', request => failedRequests.push(request.url()));
+  page.on('response', response => { if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`); });
+
+  const save = async () => {
+    const fileMenu = page.locator('.app-menu').filter({ has: page.locator('[data-command="open"]') });
+    if (await fileMenu.evaluate(menu => menu.open)) await fileMenu.locator(':scope > summary').click();
+    await openFileDialog(page);
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-project').click();
+    const download = await pending, bytes = await readFile(await download.path());
+    await page.locator('#file-dialog [data-close]').click();
+    return bytes;
+  };
+  const openTutorial = async () => {
+    const menu = page.locator('.app-menu').filter({ has: page.locator('[data-command="tutorial-button"]') });
+    if (!(await menu.evaluate(element => element.open))) await menu.locator(':scope > summary').click();
+    await menu.locator('[data-command="tutorial-button"]').click();
+    await page.locator('#help-dialog').waitFor({ state: 'visible' });
+    await page.locator('#help-tutorial').waitFor({ state: 'visible' });
+  };
+
+  try {
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    await page.waitForFunction(() => document.querySelector('#file-state')?.dataset.dirty === 'false');
+    const cleanBytes = await save(), modelName = 'Tutorial dirty model';
+    const expected = createStore(deserializeProjectFile(cleanBytes));
+    expected.execute({ type: 'renameProject', name: modelName }, expected.revision);
+    const expectedDirtyBytes = Buffer.from(serializeProjectFile(expected.snapshot));
+
+    await page.locator('#project-name').click();
+    const rename = page.locator('.inline-editor input');
+    await rename.fill(modelName);
+    await rename.press('Enter');
+    await page.waitForFunction(name => document.querySelector('#file-state')?.dataset.dirty === 'true' && document.querySelector('#project-name')?.textContent === name, modelName);
+    const history = await page.locator('#history-state').textContent();
+    const viewCount = await page.locator('.view-tab').count();
+    assert.equal(await page.locator('#undo').isDisabled(), false, 'dirty fixture enables the tutorial Undo target');
+    const assertPreserved = async label => {
+      assert.equal(await page.locator('#project-name').textContent(), modelName, label + ': previous model remains open');
+      assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'true', label + ': dirty state is preserved');
+      assert.equal(await page.locator('#history-state').textContent(), history, label + ': command history is preserved');
+      assert.equal(await page.locator('.view-tab').count(), viewCount, label + ': views are preserved');
+    };
+
+    const stepTitles = ['Откройте модель', 'Добавьте элемент', 'Создайте отношение', 'Покажите концепт в другом виде', 'Проверьте историю', 'Сохраните и откройте'];
+    const handoff = async (step, selector, label) => {
+      await openTutorial();
+      const items = page.locator('#help-tutorial li');
+      assert.equal(await items.count(), 6, 'tutorial exposes all six steps');
+      assert.equal((await items.nth(step).locator('label').textContent()).trim(), stepTitles[step], label + ': expected tutorial step');
+      await items.nth(step).locator('button').click();
+      await page.locator('#help-dialog').waitFor({ state: 'hidden' });
+      await page.waitForFunction(targetSelector => { const target = document.querySelector(targetSelector); return target && target === document.activeElement; }, selector);
+      assert.equal(await page.locator(selector).isVisible(), true, label + ': real command target is visible');
+      assert.equal(await page.locator('#file-dialog').evaluate(dialog => dialog.open), false, label + ': handoff does not execute a command');
+      assert.equal(await page.locator('#link-dialog').evaluate(dialog => dialog.open), false);
+      assert.equal(await page.locator('#view-dialog').evaluate(dialog => dialog.open), false);
+      await assertPreserved(label);
+    };
+    const closeFileDialog = async () => {
+      await page.locator('#file-dialog [data-close]').click();
+      await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    };
+    const cancelReplacement = async label => {
+      await page.locator('#replace-project').waitFor({ state: 'visible' });
+      assert.match(await page.locator('#replace-description').textContent(), /изменения будут потеряны/i, label + ': replacement warns about the dirty model');
+      await page.locator('#cancel-load').click();
+      await page.locator('#replace-project').waitFor({ state: 'hidden' });
+      await assertPreserved(label + ' Cancel');
+      await closeFileDialog();
+    };
+
+    await handoff(0, '[data-command="new"]', 'New');
+    await page.keyboard.press('Enter');
+    await cancelReplacement('New');
+
+    await handoff(0, '[data-command="new"]', 'New / Example menu');
+    const example = page.locator('[data-command="example"]');
+    await example.waitFor({ state: 'visible' });
+    for (let attempt = 0; attempt < 8 && !(await example.evaluate(item => item === document.activeElement)); attempt += 1) await page.keyboard.press('Tab');
+    assert.equal(await example.evaluate(item => item === document.activeElement), true, 'Example is keyboard-reachable from the tutorial File menu');
+    await assertPreserved('Example is reached without automatic execution');
+    await page.keyboard.press('Enter');
+    await cancelReplacement('Example');
+
+    for (const [step, selector, label] of [
+      [1, '#palette-search', 'Palette search'],
+      [2, '[data-command="smart-link-dialog"]', 'Create relationship'],
+      [3, '#new-view', 'New view'],
+      [4, '#undo', 'Undo'],
+      [5, '[data-command="file-button"]', 'File'],
+    ]) await handoff(step, selector, label);
+
+    await assertPreserved('leaving the tutorial');
+    assert.deepEqual(await save(), expectedDirtyBytes, 'tutorial handoffs and cancelled New/Example preserve exact dirty-model bytes');
+    assert.equal(await page.locator('#history-state').textContent(), history, 'byte readback preserves command history');
+    assert.deepEqual(pageErrors, [], 'tutorial handoffs report no uncaught renderer errors');
+    assert.deepEqual(failedRequests, [], 'tutorial handoffs make no failed or HTTP-error requests');
+  } finally {
+    await page.close();
+  }
+}
 async function run() {
   let chromium;
   try {
@@ -1214,9 +1323,10 @@ const canvas = canvasFixture();
     assert.equal(await page.locator('#undo').isDisabled(), true, 'theme, focus and SVG export leave history empty');
     assert.deepEqual(await saveThroughBrowser(), ellipseBytes, 'ellipse appearance checks preserve model bytes');
 
+    await verifyTutorialHandoffs(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
-    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes`);
+    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
   } finally {
     await browser?.close();
     if (server.exitCode === null) {
