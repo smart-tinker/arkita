@@ -93,7 +93,7 @@ export function installCanvasPaneWindow({ document, window, pane, onStatus = () 
       const current = activeWindow();
       const timerHost = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame'].includes(key) ? window : current;
       const value = Reflect.get(timerHost, key, timerHost);
-      return typeof value === 'function' ? (...args) => Reflect.get(timerHost, key, timerHost).apply(timerHost, args) : value;
+      return typeof value === 'function' ? value.bind(timerHost) : value;
     }
   });
 
