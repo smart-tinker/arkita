@@ -53,6 +53,14 @@ let isReady = false, claims = 0, readyCalls = 0, partitions = 0, assetCalls = 0,
 let requestPermission, checkPermission, requestFilter, beforeRequest, menu, partitionName;
 let restores = 0, shows = 0, focuses = 0, files, gitBusy = false;
 const failure = Error(`startup ${scenario}`);
+const canvasPaneSaveFailure = Object.assign(new Error('Synthetic canvas bounds save denied'), { code: 'EACCES' });
+let canvasPaneSaveAttempts = 0, savedCanvasPaneBounds = null;
+const primaryDisplay = { workArea: { x: 0, y: 0, width: 1280, height: 850 } };
+const displays = scenario === 'canvas-pane-bounds'
+  ? [{ workArea: { x: -1600, y: 0, width: 1600, height: 900 } }, primaryDisplay]
+  : [primaryDisplay];
+const screenEvents = new Map();
+const screen = { on: (name, listener) => screenEvents.set(name, listener), getAllDisplays: () => displays, getPrimaryDisplay: () => primaryDisplay };
 const dialogFailure = Error('error dialog failed');
 const assetHandler = () => 'local asset';
 const app = new EventEmitter();
@@ -129,6 +137,7 @@ class BrowserWindow extends EventEmitter {
       allowRunningInsecureContent: false, webviewTag: false, navigateOnDragDrop: false });
     const { webPreferences: _preferences, ...dimensions } = options;
     assert.deepEqual(dimensions, { x: 0, y: 0, width: 1280, height: 850, minWidth: 760, minHeight: 540, title: 'Arkita' });
+    this.normalBounds = { x: dimensions.x, y: dimensions.y, width: dimensions.width, height: dimensions.height };
     this.webContents = new EventEmitter(); this.webContents.mainFrame = { url: APP_URL };
     this.webContents.setWindowOpenHandler = fn => { this.popup = fn; };
     this.webContents.send = (channel, ...args) => this.webContents.emit(channel, ...args);
@@ -136,6 +145,9 @@ class BrowserWindow extends EventEmitter {
     windows.push(this); events.push('window');
   }
   isDestroyed() { return this.closed; }
+  getNormalBounds() { return this.normalBounds; }
+  setBounds(bounds) { this.normalBounds = bounds; }
+  setMinimumSize(width, height) { this.minimumSize = [width, height]; }
   setTitle(title) { this.title = title; }
   close() {
     let blocked = false; this.emit('close', { preventDefault() { blocked = true; } });
@@ -162,7 +174,7 @@ const synthetic = exports => new vm.SyntheticModule(Object.keys(exports), functi
   for (const [name, value] of Object.entries(exports)) this.setExport(name, value);
 }, { context });
 const modules = {
-  electron: synthetic({ app, BrowserWindow, dialog, clipboard: {}, ClipboardItem: class {}, nativeImage: {}, screen: { on() {}, getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1280, height: 850 } }] },
+  electron: synthetic({ app, BrowserWindow, dialog, clipboard: {}, ClipboardItem: class {}, nativeImage: {}, screen,
     ipcMain: { handle: (name, fn) => { assert.equal(ipc.has(name), false); ipc.set(name, fn); } },
     Menu: { setApplicationMenu: value => { menu = value; } },
     protocol: { registerSchemesAsPrivileged: schemes => {
@@ -184,7 +196,14 @@ const modules = {
   './catalog-service.mjs': synthetic({ createCatalogService: () => ({ closed() {}, ready: () => ({ status: 'error', code: 'IPC_SENDER' }), activate: () => ({ status: 'error', code: 'IPC_SENDER' }), childDock: () => ({ status: 'error', code: 'IPC_SENDER' }) }) }),
   './print-service.mjs': synthetic({ createPrintService: () => async () => ({ status: 'cancelled' }) }),
   './clipboard-service.mjs': synthetic({ createClipboardService: ({ ClipboardItem }) => { assert.equal(typeof ClipboardItem, 'function'); return { closed(record) { clipboardClosed.push(record.window); }, read: async () => { throw Object.assign(Error('native clipboard rejected'), { code: 'CLIPBOARD_DENIED' }); } }; } }),
-  './document-preferences.mjs': synthetic({ createDocumentPreferences: () => ({ status: async () => ({ status: 'ok' }), remember: async () => {}, backup: async () => {}, windowBounds: async () => null, setWindowBounds: async () => {} }) }),
+  './document-preferences.mjs': synthetic({ createDocumentPreferences: () => ({ status: async () => ({ status: 'ok' }), remember: async () => {}, backup: async () => {},
+    windowBounds: async name => scenario === 'canvas-pane-bounds' ? name === 'main' ? { x: 0, y: 0, width: 1280, height: 850 } : { x: 5000, y: 5000, width: 1000, height: 700 } : null,
+    setWindowBounds: async (bounds, name) => {
+      if (scenario !== 'canvas-pane-bounds' || name !== 'canvas-pane') return;
+      canvasPaneSaveAttempts++;
+      if (canvasPaneSaveAttempts === 1) throw canvasPaneSaveFailure;
+      savedCanvasPaneBounds = bounds;
+    } }) }),
   './document-registry.mjs': synthetic({ createDocumentRegistry, launchFiles }),
   'node:path': synthetic({ default: path }),
   'node:process': synthetic({ default: { platform: 'win32', argv, resourcesPath: path.join(root, 'test-resources') } }),
@@ -338,7 +357,7 @@ if (scenario === 'lock-lost') {
       assert.equal(Buffer.from(opened.bytes).toString(), modelBytes.get(secondPath));
     }
   } else {
-  if (scenario === 'ready' || scenario === 'load-fails' || scenario === 'dialog-fails') {
+  if (scenario === 'ready' || scenario === 'load-fails' || scenario === 'dialog-fails' || scenario === 'canvas-pane-bounds') {
     assert.equal(windows.length, 1); assert.deepEqual(loaded, [APP_URL]);
     assertGuards(windows[0]); assert.ok(files);
     for (const handler of ipc.values()) assert.equal((await handler({ sender: {} })).code, 'IPC_SENDER');
@@ -382,13 +401,56 @@ if (scenario === 'lock-lost') {
     assert.equal(dialogs.length, 1); assert.match(dialogs[0][1], /crashed/);
     assert.deepEqual(clipboardClosed, [first]);
     app.emit('window-all-closed'); assert.equal(quits, 1);
-  } else {
+  } else if (scenario !== 'canvas-pane-bounds') {
     assert.equal(errors.length, scenario === 'dialog-fails' ? 2 : 1); assert.ok(errors[0].includes(failure));
     if (scenario === 'dialog-fails') assert.ok(errors[1].includes(dialogFailure));
     assert.equal(dialogs.length, 1); assert.match(dialogs[0][0], /Arkita/); assert.equal(dialogs[0][1], failure.message);
     assert.deepEqual(exits, [1]);
   }
 }
+}
+if (scenario === 'canvas-pane-bounds') {
+  const diagnostics = [], originalConsoleError = console.error;
+  console.error = (...args) => diagnostics.push(args);
+  try {
+    const owner = windows[0], opened = owner.popup({ url: 'about:blank', frameName: 'arkita-canvas-pane' });
+    assert.equal(opened.action, 'allow');
+    const expectedBounds = { x: 280, y: 150, width: 1000, height: 700 };
+    const childOptions = opened.overrideBrowserWindowOptions;
+    assert.deepEqual({ x: childOptions.x, y: childOptions.y, width: childOptions.width, height: childOptions.height }, expectedBounds,
+      'the canvas child uses the primary work area even when it is not first in getAllDisplays()');
+    let childBounds = { x: 5000, y: 5000, width: 1000, height: 700 };
+    const child = new EventEmitter();
+    child.webContents = new EventEmitter(); child.webContents.setWindowOpenHandler = () => {};
+    child.isDestroyed = () => false; child.getNormalBounds = () => childBounds;
+    child.setBounds = bounds => { childBounds = bounds; };
+    child.setMinimumSize = (width, height) => { child.minimumSize = [width, height]; };
+    owner.webContents.emit('did-create-window', child, { url: 'about:blank', frameName: 'arkita-canvas-pane' });
+    screenEvents.get('display-metrics-changed')();
+    assert.deepEqual(childBounds, expectedBounds, 'display changes recover the child to the primary work area');
+    assert.deepEqual(child.minimumSize, [760, 540]);
+
+    childBounds = { x: 40, y: 50, width: 900, height: 600 };
+    child.emit('move');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await checkpoint();
+    assert.equal(canvasPaneSaveAttempts, 1);
+    assert.equal(diagnostics.length, 1);
+    assert.ok(diagnostics[0].includes(canvasPaneSaveFailure), 'rejected persistence is reported without breaking the bounds watcher');
+
+    childBounds = { x: 60, y: 70, width: 1000, height: 650 };
+    child.emit('resize');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await checkpoint();
+    assert.equal(canvasPaneSaveAttempts, 2);
+    assert.deepEqual(savedCanvasPaneBounds, childBounds, 'a later successful canvas bounds write is retained');
+    assert.equal(diagnostics.length, 1);
+
+    child.emit('closed');
+    await checkpoint();
+    assert.equal(canvasPaneSaveAttempts, 3);
+    assert.equal(diagnostics.length, 1, 'closing the child remains safe after a rejected preferences write');
+  } finally { console.error = originalConsoleError; }
 }
 console.log(`Verified actual main module: ${scenario}`);
 } finally { if (fixture) await fs.rm(fixture, { recursive: true, force: true }); }

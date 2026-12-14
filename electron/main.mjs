@@ -80,8 +80,8 @@ async function createDocument(initial = { kind: 'new' }) {
   next.webContents.on('did-create-window', (child, details) => {
     if (details.url !== 'about:blank' || details.frameName !== 'arkita-canvas-pane') { child.close(); return; }
     canvasPaneWindows.add(child);
-    const initial = visibleWindowBounds(canvasPaneBounds, screen.getAllDisplays());
-    watchWindowBounds(child, nextBounds => { canvasPaneBounds = nextBounds; void preferences.setWindowBounds(nextBounds, 'canvas-pane'); }, initial);
+    const initial = visibleWindowBounds(canvasPaneBounds, screen.getAllDisplays(), { primaryDisplay: screen.getPrimaryDisplay() });
+    watchWindowBounds(child, nextBounds => { canvasPaneBounds = nextBounds; return preferences.setWindowBounds(nextBounds, 'canvas-pane'); }, initial);
     installWindowGuards(child, dialog, { busy: false, hasDirectoryIssue: false });
     child.once('closed', () => canvasPaneWindows.delete(child));
   });
@@ -92,7 +92,7 @@ async function createDocument(initial = { kind: 'new' }) {
     get hasDirectoryIssue() { return record.files.hasDirectoryIssue; },
     requestSaveClose() { record.closeRequest = randomUUID(); next.webContents.send('schemka:save-and-close', record.closeRequest); },
   }, { canvasPane: { frameName: 'arkita-canvas-pane', options: () => {
-    const bounds = visibleWindowBounds(canvasPaneBounds, screen.getAllDisplays());
+    const bounds = visibleWindowBounds(canvasPaneBounds, screen.getAllDisplays(), { primaryDisplay: screen.getPrimaryDisplay() });
     return { parent: next, ...bounds, minWidth: Math.min(760, bounds.width), minHeight: Math.min(540, bounds.height), title: 'Arkita — полотно',
       webPreferences: { preload: path.join(root, 'electron/preload.cjs'), session: local,
         nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true,
@@ -109,7 +109,7 @@ for (const name of ['display-removed', 'display-metrics-changed']) screen.on(nam
   const displays = screen.getAllDisplays();
   for (const record of documents.records) if (!record.window.isDestroyed()) record.window.setBounds(visibleWindowBounds(record.window.getNormalBounds(), displays));
   for (const child of canvasPaneWindows) if (!child.isDestroyed()) {
-    const bounds = visibleWindowBounds(child.getNormalBounds(), displays);
+    const bounds = visibleWindowBounds(child.getNormalBounds(), displays, { primaryDisplay: screen.getPrimaryDisplay() });
     child.setMinimumSize(Math.min(760, bounds.width), Math.min(540, bounds.height));
     child.setBounds(bounds);
   }

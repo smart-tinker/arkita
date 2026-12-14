@@ -582,10 +582,15 @@ async function verifyCanvasPaneDetach(browser, url) {
     assert.equal(await page.locator('#history-state').textContent(), historyBeforeTools);
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirtyBeforeTools);
 
-    await popup.locator('#inspector-button').click();
-    await page.locator('#inspector-panel').waitFor({ state: 'visible' });
-    await page.locator('#inspector-close').click();
-    await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'inspector-button');
+    await popup.locator('#new-view').click();
+    await page.locator('#view-dialog').waitFor({ state: 'visible' });
+    assert.equal(await popup.locator('#view-dialog').count(), 0, 'the dialog remains in the owner window');
+    await page.keyboard.press('Escape');
+    await page.locator('#view-dialog').waitFor({ state: 'hidden' });
+    await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'new-view');
+    assert.equal(await popup.locator('.view-tab').count(), viewIds.length, 'cancelling the owner view dialog preserves the pane tabs');
+    assert.equal(await page.locator('#history-state').textContent(), history, 'closing the owner dialog does not alter history');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty, 'closing the owner dialog does not dirty the model');
     const selectedNode = popup.locator('#canvas .node').first();
     await selectedNode.focus();
     await popup.keyboard.press('F2');
@@ -605,6 +610,18 @@ async function verifyCanvasPaneDetach(browser, url) {
     await popup.keyboard.press('Space');
     await firstReturn;
     assert.deepEqual(await readPane(page), before, 'keyboard return restores the same pane state');
+
+    const pointerPopup = page.waitForEvent('popup');
+    await page.locator('#canvas-detach').click();
+    trackPopup(await pointerPopup);
+    await popup.locator('#canvas').waitFor();
+    const pointerReturn = returned(popup);
+    await page.locator('#canvas-pane-placeholder button').click();
+    await pointerReturn;
+    await page.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas-detach');
+    assert.deepEqual(await readPane(page), before, 'pointer return restores pane state and focus to the initiating control');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.equal(await page.locator('#history-state').textContent(), history);
 
     const menuPopup = page.waitForEvent('popup');
     await page.getByText('Вид', { exact: true }).click();
