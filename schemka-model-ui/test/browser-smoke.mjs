@@ -540,12 +540,11 @@ async function verifyCanvasPaneDetach(browser, url) {
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
 
     const firstPopup = page.waitForEvent('popup');
-    await page.locator('#canvas-detach').focus();
-    await page.keyboard.press('Enter');
+    await page.locator('#canvas-detach').click();
     trackPopup(await firstPopup);
     await popup.locator('#canvas').waitFor();
     await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas');
-    assert.deepEqual(await readPane(popup), before, 'keyboard detach preserves selection, view, zoom/pan, and overlay context');
+    assert.deepEqual(await readPane(popup), before, 'pointer detach preserves selection, view, zoom/pan, and overlay context');
     await popup.setViewportSize({ width: 920, height: 680 });
     assert.deepEqual(await readPane(popup), before, 'resize does not reset pane state or overlays');
     const viewIds = await popup.locator('#view-tabs [role="tab"]').evaluateAll(items => items.map(item => item.dataset.viewId));
@@ -559,6 +558,23 @@ async function verifyCanvasPaneDetach(browser, url) {
     await verifyDetachedDragBreakpoint(1280, 850, false, before);
     await verifyDetachedDragBreakpoint(850, 851, true, before);
     await page.setViewportSize({ width: 1280, height: 800 });
+    await popup.setViewportSize({ width: 920, height: 680 });
+
+    const pointerReturn = returned(popup);
+    await page.locator('#canvas-pane-placeholder button').click();
+    await pointerReturn;
+    await page.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas-detach');
+    assert.deepEqual(await readPane(page), before, 'pointer return restores pane state and focus to the initiating control');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.equal(await page.locator('#history-state').textContent(), history);
+
+    const keyboardPopup = page.waitForEvent('popup');
+    await page.locator('#canvas-detach').focus();
+    await page.keyboard.press('Enter');
+    trackPopup(await keyboardPopup);
+    await popup.locator('#canvas').waitFor();
+    await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas');
+    assert.deepEqual(await readPane(popup), before, 'keyboard detach after pointer return preserves the same pane');
     await popup.setViewportSize({ width: 920, height: 680 });
 
     await popup.waitForFunction(() => !document.getElementById('analysis-export')?.disabled);
@@ -611,17 +627,7 @@ async function verifyCanvasPaneDetach(browser, url) {
     await firstReturn;
     assert.deepEqual(await readPane(page), before, 'keyboard return restores the same pane state');
 
-    const pointerPopup = page.waitForEvent('popup');
-    await page.locator('#canvas-detach').click();
-    trackPopup(await pointerPopup);
-    await popup.locator('#canvas').waitFor();
-    const pointerReturn = returned(popup);
-    await page.locator('#canvas-pane-placeholder button').click();
-    await pointerReturn;
-    await page.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas-detach');
-    assert.deepEqual(await readPane(page), before, 'pointer return restores pane state and focus to the initiating control');
-    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
-    assert.equal(await page.locator('#history-state').textContent(), history);
+
 
     const menuPopup = page.waitForEvent('popup');
     await page.getByText('Вид', { exact: true }).click();
@@ -637,7 +643,8 @@ async function verifyCanvasPaneDetach(browser, url) {
     await page.getByText('Вид', { exact: true }).click();
 
     const closePopup = page.waitForEvent('popup');
-    await page.locator('#canvas-detach').click();
+    await page.getByText('Вид', { exact: true }).click();
+    await page.locator('#canvas-detach-menu').click();
     trackPopup(await closePopup);
     await popup.locator('#canvas').waitFor();
     const closeEvent = returned(popup);
