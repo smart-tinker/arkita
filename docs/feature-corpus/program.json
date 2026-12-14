@@ -258,16 +258,22 @@
       "title": "Встроенные пошаговые учебные сценарии",
       "family": "workspace",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#workspace",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md",
+        "schemka-model-ui/src/workspace-ui.js",
+        "schemka-model-ui/test/workspace-ui.test.js",
+        "schemka-model-ui/test/browser-smoke.mjs"
       ],
-      "remaining": "Содержание tutorial и завершённость сценария не сопоставлены с критерием; нужен отдельный readback.",
+      "remaining": "Установленная/native Windows-приёмка остаётся UNRUN; Windows renderer smoke в CI пропущен. Issue #9 остаётся открытым для остальных критериев корпуса.",
       "issue": 43,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Каждый шаг соответствует реально доступной команде Arkita и объясняет ожидаемый результат.",
+        "Выход и возврат к сценарию безопасны для пользовательской модели; автоматический шаг не выполняется повторно без явного действия."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Reviewed exact main a62f4dc7c045c2aacdca06d683d7a6b76a05c427. workspace-ui.js defines six instructional steps and real handoff targets: File New/Example, palette search/add, relationship dialog, new view/reused concept, Undo/Redo, File save/open; each description states the action and expected check. workspace-ui.test.js verifies explicit progress marks survive close/reopen, reset only on explicit reset, and handoff-close reveals the palette without changing model state. Merged PR #263 head b411bdcb66ee8eef3a291333eadbf5f84894e694 (base b38b867d9760b7309aa99b0efbfd4191ce3f7b70, merge e03f992618a0b9185918a4b168c0f954af754a3b) adds browser-smoke coverage for all six targets, no automatic command/dialog on handoff, New/Example replacement Cancel, dirty model/history/view preservation, and exact Save Blob bytes. Exact PR CI 49278584521, CodeQL 49278584515, Dependency Review 49278584536 and independent scoped review PASS. Exact current-main CI 49389375527 and CodeQL 49389375529 SUCCESS on a62f4dc7c045c2aacdca06d683d7a6b76a05c427. This accepts only the two source/renderer clauses; installed/native Windows acceptance remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
