@@ -49,6 +49,51 @@ test('csv-new generates an ID for a blank-ID row and rejects an invalid package 
  assert.deepEqual(h.capture(), before);
 });
 
+test('csv-new resolves forward references across files before proposing the new model', async t => {
+ const sourceId = newId('el'), targetId = newId('el'), baseId = newId('rel'), dependentId = newId('rel');
+ const csv = (table, header, ...rows) => ({
+  name: 'arkita-' + table + '.csv',
+  bytes: new TextEncoder().encode(['arkita-csv,1,' + table + ',canonical', header, ...rows, ''].join('\r\n')),
+ });
+ const elements = csv('elements', 'id,type,name', sourceId + ',Service,Source', targetId + ',Service,Target', ',Service,Generated');
+ const relationships = referencedId => csv('relationships', 'id,type,label,sourceKind,sourceId,targetKind,targetId',
+  [dependentId, 'Association', 'Dependent', 'relationship', referencedId, 'element', targetId].join(','),
+  [baseId, 'Association', 'Base', 'element', sourceId, 'element', targetId].join(','));
+ let files = [relationships(newId('rel')), elements];
+ const h = setup(t, 'interchange', { readExternalFiles: async () => ({ status: 'opened', files }) });
+ h.model.execute({ type: 'createElementInModel', elementType: 'Service', name: 'Local only' });
+ h.change('interchange-action', 'csv-new');
+ const before = h.capture();
+
+ h.$('interchange-prepare').click(); await tick();
+ assert.match(h.$('interchange-error').textContent, /arkita-relationships\.csv:3 · source: Не разрешается конец отношения/);
+ assert.equal(h.$('interchange-apply').disabled, true);
+ assert.deepEqual(h.calls, []);
+ assert.deepEqual(h.capture(), before);
+
+ files = [relationships(baseId), elements];
+ h.$('interchange-prepare').click(); await tick();
+ assert.equal(h.$('interchange-error').textContent, '');
+ assert.equal(h.$('interchange-apply').disabled, false);
+ assert.deepEqual(h.calls, []);
+ assert.deepEqual(h.capture(), before);
+
+ h.$('interchange-apply').click(); await tick();
+ assert.deepEqual(h.calls.map(([kind]) => kind), ['propose']);
+ const proposal = h.calls[0][1], imported = deserializeProjectFile(proposal.bytes);
+ assert.equal(proposal.unsaved, true);
+ assert.equal(proposal.source, 'import');
+ assert.deepEqual(imported.elements.map(({name}) => name).sort(), ['Generated', 'Source', 'Target']);
+ assert.match(imported.elements.find(({name}) => name === 'Generated').id, /^el-/);
+ assert.equal(imported.elements.find(({name}) => name === 'Source').id, sourceId);
+ assert.equal(imported.elements.find(({name}) => name === 'Target').id, targetId);
+ const refs = entry => [entry.type, entry.source.kind, entry.source.id, entry.target.kind, entry.target.id];
+ assert.equal(imported.relationships.length, 2);
+ assert.deepEqual(refs(imported.relationships.find(({id}) => id === baseId)), ['Association', 'element', sourceId, 'element', targetId]);
+ assert.deepEqual(refs(imported.relationships.find(({id}) => id === dependentId)), ['Association', 'relationship', baseId, 'element', targetId]);
+ assert.deepEqual(h.capture(), before);
+});
+
 test('native scope report names retained targets and skipped incoming records truthfully',async t=>{
  const h=setup(t),targetFolderId=h.model.execute({type:'createFolder',name:'Local folder'}).created.folderId,elementId=h.model.execute({type:'createElementInModel',elementType:'Role',name:'Local element'}).created.elementId;
  const before=h.capture(),sourceStore=createStore(h.store.snapshot);sourceStore.execute({type:'createFolder',name:'Incoming-only folder'},sourceStore.revision);const source=structuredClone(sourceStore.snapshot);source.project.name='Incoming model';source.elements.find(item=>item.id===elementId).name='Incoming element';source.folders.find(item=>item.id===targetFolderId).name='Incoming folder';
