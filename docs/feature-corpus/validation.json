@@ -38,7 +38,7 @@
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "61d931d885d0204cdff26cc75df54191561a62842c06d6df163906849ab8019c",
+    "docs/feature-corpus/program.json": "9ac276bcb91ae7e527ae3ccf5843bcb236a34202e6474a580904162f4f2414ce",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
     "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "43bf23fac29587e18219b723e340c4e830489b2fa928efd9f7221a3199147e10"
   },
@@ -198,5 +198,15 @@
     "criteria": 40,
     "result": "All 40 mapped criteria remain acceptance-pending; closed_criteria is empty and Windows acceptance is UNRUN.",
     "scope": "GitHub-only documentation sync from prior map base 789f29f797bb13585e8e1227245617d3c704efb6 to current main 1663354c4e0bedeec0db4718922597179bd1cf7b. Updates current-main evidence for A-EDITOR-051/056 from merged PR #104 and A-EDITOR-057 from merged PR #129; the other mapped criteria are carried forward without a fresh source review. All 339 registry IDs/order/statuses, 9 exclusions and alias A-EDITOR-126 of A-ADV-020 are preserved. Issue #14 remains open; no criterion is closed. No application tests, runtime, package, browser or native Windows/userVM acceptance were run. Historical checked_at/result and baseline checks remain unchanged; only program.json and the issue-14 map SHA-256 entries were refreshed."
+  },
+  "issue9_a_editor_008_update": {
+    "updated_at": "2026-12-14",
+    "scope": "Evidence-only update for A-EDITOR-008 from merged tutorial handoff coverage and exact current-main source/CI. Preserve the two original card clauses; change only this record. Preserve all 339 IDs/order, nine exclusions, alias, and every other status. Current counts: 30 accepted, 299 acceptance-pending, 9 excluded, 1 alias.",
+    "result": "Both source/renderer clauses accepted. windows_acceptance remains unrun; installed/native Windows acceptance is not claimed.",
+    "main_sha": "a62f4dc7c045c2aacdca06d683d7a6b76a05c427",
+    "merged_feature_pr_head": "b411bdcb66ee8eef3a291333eadbf5f84894e694",
+    "feature_pr_ci": 49278584521,
+    "main_ci": 49389375527,
+    "main_codeql": 49389375529
   }
 }
