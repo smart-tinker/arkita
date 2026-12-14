@@ -64,8 +64,16 @@ export function exportCSV(state, { delimiter = ',', prefix = 'arkita', bom = fal
   if (![',', ';', '\t'].includes(delimiter) || !/^[\p{L}\p{N}][\p{L}\p{N}_. -]{0,79}$/u.test(prefix) || /[. ]$/.test(prefix)) fail('CSV_OPTIONS', 'Некорректный разделитель или префикс файлов.');
   const mode = spreadsheet ? 'spreadsheet-text' : flatten ? 'flattened' : 'canonical';
   const files = Object.entries(csvTables(state)).map(([table, { header, rows }]) => {
-    const transformed = rows.map(row => row.map(value => { value = String(value); if (flatten) value = value.replace(/\r\n|\r|\n/g, ' '); return spreadsheet && value ? `'${value}` : value; }));
-    return { name: `${prefix}-${table}.csv`, bytes: encoder.encode(csv([['arkita-csv', String(CSV_VERSION), table, mode], header, ...transformed], delimiter, bom)) };
+    const name = `${prefix}-${table}.csv`;
+    const transformed = rows.map((row, rowIndex) => row.map((value, column) => {
+      let text = String(value);
+      if (!text.isWellFormed()) {
+        fail('CSV_INVALID', `${name}, запись ${rowIndex + 1}, поле ${header[column]}: некорректный Unicode. Исправьте текст и повторите экспорт.`);
+      }
+      if (flatten) text = text.replace(/\r\n|\r|\n/g, ' ');
+      return spreadsheet && text ? `'${text}` : text;
+    }));
+    return { name, bytes: encoder.encode(csv([['arkita-csv', String(CSV_VERSION), table, mode], header, ...transformed], delimiter, bom)) };
   });
   return { files, mode, losses: [
     ...(collectArchiMappings(state).length ? ['Исходные ID, типы и домены Archi (archiSource) не входят в выгрузку. Для сохранения прослеживаемости используйте .arkita; таблицу соответствий сохраните отдельно.'] : []),
