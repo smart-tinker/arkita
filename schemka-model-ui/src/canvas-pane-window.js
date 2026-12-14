@@ -131,7 +131,7 @@ export function installCanvasPaneWindow({ document, window, pane, onStatus = () 
     }, { once: true });
   }
   function returnToOwner(closePopup = false) {
-    if (!livePopup() || returning) return;
+    if (!popup || returning) return;
     returning = true;
     const child = popup;
     child.removeEventListener('pagehide', pageHide);
