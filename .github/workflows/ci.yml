@@ -41,6 +41,17 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Download and extract Node headers with locked node-gyp
+        shell: pwsh
+        run: |
+          npm ls node-gyp tar --all
+          if ($LASTEXITCODE -ne 0) { throw "Invalid node-gyp or tar dependency tree." }
+          $headersDir = Join-Path $env:RUNNER_TEMP "arkita-node-headers-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          node node_modules/node-gyp/bin/node-gyp.js install --target=22.22.2 "--devdir=$headersDir"
+          if ($LASTEXITCODE -ne 0) { throw "Downloading and extracting Node headers failed." }
+          $header = Join-Path $headersDir "22.22.2/include/node/node.h"
+          if (-not (Test-Path -LiteralPath $header -PathType Leaf)) { throw "Extracted node.h is missing." }
+
       - name: Test Windows package-content controls
         if: runner.os == 'Windows'
         run: node .github/scripts/windows-package-content-check.cjs --self-test .
