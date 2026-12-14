@@ -23,7 +23,7 @@
 ## Решения, от которых зависят реализации
 
 - **ArchiMate4 truth source:** All Adapt cards reuse the current bounded profile/rule system. Do not import a3.2 relation matrix, specialization semantics, viewpoints or implicit nesting unchanged.
-- **Properties representation:** Current properties are a unique-key JSON map. Archi allows repeated keys and ordering. Preserve current contract unless an explicit versioned migration is approved; imports must report unrepresentable repeats. Global manager is one card shared with §88.
+- **Properties representation:** Native V4 stores ordered property rows and preserves repeated keys. Legacy V2/V3 use unique-key maps. Any future uniqueness requirement needs a new data-format version and explicit migration. Global manager is one card shared with §88.
 - **Shared identity and transaction history:** Navigation, generated views, CSV/merge, templates and copying must share existing concept/drawing identity and command validation. Pure navigation/settings must not create model Undo entries.
 - **Images and package schema:** Embedded resources affect native files, directories, Git layout, version compatibility and size limits. Design one resource contract before Canvas/templates/profile icons; do not introduce parallel asset stores.
 - **Multiple documents:** Current renderer has one model/session. Multiple open models need an explicit session/Undo/path ownership design, not a second hidden controller.
@@ -1116,14 +1116,14 @@
 
 **Приёмка:**
 
-1. Preview показывает удаляемые и сохраняемые значения по текущему unique-key контракту. Непредставимые повторные ключи внешнего источника диагностируются до применения; их поддержка потребовала бы отдельной версии формата.
+1. Preview показывает значения свойств до и после применения. В V4 режим replace заменяет весь список свойств целевой записи, представленной во входной модели. Режим merge сохраняет локальные строки, ключи которых отсутствуют во входящем списке, затем добавляет все входящие строки в их исходном порядке, включая повторы ключей.
 2. Выбранная политика детерминирована и полностью обратима.
 
 **Зависимости:** A-ADV-055.
 
 **Происхождение решения:** Arkita design derived from a documented Archi replacement policy.
 
-**Факт по коду:** Импорт другой произвольной native-модели в открытую с выбором области/свойств и отчётом отсутствует: обычный open заменяет документ. Существуют Git receive и трёхсторонний merge base/local/remote с preview конфликтов — это отдельный уже работающий поток, который следует переиспользовать где уместно, а не повторно строить Git. Правило «отсутствие в импортируемом файле не удаляет» не меняет намеренную передачу удалений в Git merge.
+**Факт по коду:** Нативный импорт поддерживает выбор области и политики свойств и показывает значения до и после. Импорт сохраняет допустимые повторы ключей V4. Уникальность ключей возможна только в будущей версии формата с явной миграцией, без изменения контракта чтения V4. Git receive и трёхсторонний merge остаются отдельным потоком со своими правилами удаления.
 
 **Доказательства:** [schemka-model-ui/index.html](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/index.html), [schemka-model-ui/src/file-actions.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/file-actions.js), [schemka-model-io/src/index.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-io/src/index.js), [schemka-model-core/src/format.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-core/src/format.js), [electron/main.mjs](https://github.com/smart-tinker/arkita/blob/main/electron/main.mjs), [electron/preload.cjs](https://github.com/smart-tinker/arkita/blob/main/electron/preload.cjs), [schemka-model-core/src/git-merge.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-core/src/git-merge.js), [schemka-model-ui/src/git-actions.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/git-actions.js), [electron/git-service.mjs](https://github.com/smart-tinker/arkita/blob/main/electron/git-service.mjs).
 
