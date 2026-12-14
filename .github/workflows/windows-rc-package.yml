@@ -101,6 +101,25 @@ jobs:
           "release_channel=$env:RELEASE_CHANNEL" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "build_sha=$actualSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
+      - name: Check out verifier from workflow SHA
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow-source
+          persist-credentials: false
+
+      - name: Verify workflow verifier checkout
+        id: verifier
+        shell: pwsh
+        env:
+          EXPECTED_VERIFIER_SHA: ${{ github.workflow_sha }}
+        run: |
+          $verifierSha = (& git -C workflow-source rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $verifierSha -cne $env:EXPECTED_VERIFIER_SHA) {
+            throw "Checked out verifier $verifierSha, expected $env:EXPECTED_VERIFIER_SHA."
+          }
+          "verifier_sha=$verifierSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
       - name: Set up Node.js 22
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -108,6 +127,19 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Test Windows package-content verifier controls
+        shell: pwsh
+        env:
+          SOURCE_SHA: ${{ steps.request.outputs.source_sha }}
+          BUILD_SHA: ${{ steps.source.outputs.build_sha }}
+          CHECKER_SHA: ${{ steps.verifier.outputs.verifier_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          $verifier = Join-Path $env:GITHUB_WORKSPACE 'workflow-source/.github/scripts/windows-package-content-check.cjs'
+          & node $verifier --self-test $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) { throw 'Synthetic package-content controls failed.' }
+          Write-Output "Verifier=$env:CHECKER_SHA workflow_sha=$env:WORKFLOW_SHA source_sha=$env:SOURCE_SHA build_sha=$env:BUILD_SHA"
 
       - name: Build NSIS installer
         run: npm run package:win
@@ -119,6 +151,8 @@ jobs:
           PACKAGE_VERSION: ${{ steps.source.outputs.version }}
           SOURCE_SHA: ${{ steps.request.outputs.source_sha }}
           BUILD_SHA: ${{ steps.source.outputs.build_sha }}
+          CHECKER_SHA: ${{ steps.verifier.outputs.verifier_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
           RELEASE_CHANNEL: ${{ steps.source.outputs.release_channel }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
@@ -184,6 +218,15 @@ jobs:
             throw 'Standalone resources/LICENSE differs from the source LICENSE.'
           }
 
+          $installedResources = Join-Path $installDir 'resources'
+          $installedAsarUnpacked = Join-Path $installedResources 'app.asar.unpacked'
+          $verifier = Join-Path $env:GITHUB_WORKSPACE 'workflow-source/.github/scripts/windows-package-content-check.cjs'
+          $moduleCheck = & node $verifier --verify-installed $installedAsar $installedAsarUnpacked $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Installed Windows package-content check failed.'
+          }
+          $moduleCheck | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+
           $installerHash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           $installerSize = $installerInfo.Length
           "installer_sha256=$installerHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
@@ -201,7 +244,9 @@ jobs:
           - Installer: $([IO.Path]::GetFileName($installer))
           - Size: $installerSize bytes
           - SHA-256: $installerHash
-          - NSIS container, silent install, installed app.asar byte match, app.asar MIT metadata, and standalone resources/LICENSE: PASS
+          - NSIS container, silent install, installed app.asar byte match, app.asar MIT metadata, standalone resources/LICENSE, app.asar index and optional app.asar.unpacked module checks: PASS
+          - Checker source SHA: $env:CHECKER_SHA (workflow_sha $env:WORKFLOW_SHA)
+          - Verified installed resources: $installedAsar; $installedAsarUnpacked
           - Exact-package userVM acceptance: UNRUN
           - Owner publication decision: pending
           "@ | Add-Content -Path $env:GITHUB_STEP_SUMMARY
@@ -213,6 +258,10 @@ jobs:
         env:
           PACKAGE_VERSION: ${{ steps.source.outputs.version }}
           EXPECTED_ASAR_SHA256: ${{ steps.verify.outputs.asar_sha256 }}
+          SOURCE_SHA: ${{ steps.request.outputs.source_sha }}
+          BUILD_SHA: ${{ steps.source.outputs.build_sha }}
+          CHECKER_SHA: ${{ steps.verifier.outputs.verifier_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           $name = "Arkita-$env:PACKAGE_VERSION-win-x64-portable.exe"
           $unpacked = (Resolve-Path 'release/windows/win-unpacked').Path
@@ -239,10 +288,23 @@ jobs:
           const resources = path.join(path.dirname(process.execPath), 'resources');
           assert.equal(digest(path.join(resources, 'app.asar')), process.env.EXPECTED_ASAR_SHA256.toLowerCase());
           assert.equal(digest(path.join(resources, 'LICENSE')), process.env.EXPECTED_LICENSE_SHA256.toLowerCase());
-          fs.writeFileSync(process.env.PORTABLE_PROOF, 'verified', { flag: 'wx' });
+          const { inspectUnpacked } = require(process.env.ARKITA_PACKAGE_VERIFIER);
+          const unpacked = inspectUnpacked(path.join(resources, 'app.asar.unpacked'));
+          fs.writeFileSync(process.env.PORTABLE_PROOF, JSON.stringify({
+            result: 'PASS',
+            sourceSha: process.env.SOURCE_SHA,
+            buildSha: process.env.BUILD_SHA,
+            checkerSha: process.env.CHECKER_SHA,
+            workflowSha: process.env.WORKFLOW_SHA,
+            resources,
+            archive: path.join(resources, 'app.asar'),
+            archiveSha256: digest(path.join(resources, 'app.asar')),
+            unpacked
+          }), { flag: 'wx' });
           '@ | Set-Content -LiteralPath $probe -Encoding utf8
           $env:EXPECTED_PORTABLE_EXE = $portable.FullName
           $env:EXPECTED_LICENSE_SHA256 = (Get-FileHash LICENSE -Algorithm SHA256).Hash
+          $env:ARKITA_PACKAGE_VERIFIER = Join-Path $env:GITHUB_WORKSPACE 'workflow-source/.github/scripts/windows-package-content-check.cjs'
           $env:PORTABLE_PROOF = Join-Path $output 'portable-proof.txt'
           $env:ELECTRON_RUN_AS_NODE = '1'
           try {
@@ -256,12 +318,18 @@ jobs:
             }
           } finally {
             Remove-Item Env:ELECTRON_RUN_AS_NODE
+            Remove-Item Env:ARKITA_PACKAGE_VERIFIER
           }
+          $portableProof = Get-Content -LiteralPath $env:PORTABLE_PROOF -Raw | ConvertFrom-Json
+          if ($portableProof.result -cne 'PASS' -or $portableProof.sourceSha -cne $env:SOURCE_SHA -or $portableProof.buildSha -cne $env:BUILD_SHA -or $portableProof.checkerSha -cne $env:CHECKER_SHA -or $portableProof.workflowSha -cne $env:WORKFLOW_SHA) {
+            throw 'Portable verification proof has mismatched source or verifier provenance.'
+          }
+          $portableProof | ConvertTo-Json -Depth 6 | Add-Content -Path $env:GITHUB_STEP_SUMMARY
           "name=$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "path=$($portable.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "size=$($portable.Length)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          "Portable wrapper launch, matching app.asar (MIT) and standalone resources/LICENSE: PASS. $name, $($portable.Length) bytes, SHA-256 $hash." | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+          "Portable wrapper launch, app.asar identity, actual extracted app.asar.unpacked module scan, verified app.asar MIT metadata and standalone resources/LICENSE: PASS. $name, $($portable.Length) bytes, SHA-256 $hash." | Add-Content -Path $env:GITHUB_STEP_SUMMARY
 
       - name: Create or reuse exact hidden draft release and upload verified packages
         shell: pwsh

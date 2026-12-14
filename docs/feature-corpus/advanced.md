@@ -2212,7 +2212,7 @@
 
 #### A-ADV-116 — Показ или скрытие строки состояния
 
-**Класс:** Independent. **Покрытие:** absent.
+**Класс:** Independent. **Покрытие:** implemented-in-code.
 
 **Источник:** Guide5.10 §Appearance, Colours, and Fonts Preferences / Appearance, печатные стр.159.
 
@@ -2223,9 +2223,11 @@
 1. Скрытие освобождает место и сохраняется локально.
 2. Ошибки записи и блокирующие состояния доступны также вне строки состояния.
 
-**Факт по коду:** Строка состояния присутствует постоянно, файлы и ошибки также имеют собственные диалоги. Команды скрытия/показа status bar и сохранённой настройки видимости нет.
+**Факт по коду:** Видимость строки состояния хранится в локальной настройке оформления. При скрытой строке важные сообщения доступны в отдельном alert, а отказ записи может открыть нативный диалог восстановления.
 
 **Доказательства:** [package.json](https://github.com/smart-tinker/arkita/blob/main/package.json), [schemka-model-ui/index.html](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/index.html), [schemka-model-ui/src/app.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/app.js), [schemka-model-ui/style.css](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/style.css), [schemka-model-ui/src/file-actions.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/file-actions.js).
+
+**Установленный Windows, проверенные сценарии:** RC8 `2cf2ba8859e05a5a330f0ca713a1d33065878fea` подтвердил скрытие после перезапуска, восстановление строки и 31 px дополнительной высоты рабочего поля. При отказе записи отдельный нативный диалог оставался видимым, восстановление вернуло исходные 7261 байт. RC5 `c3d533f919e2794e0e71b93547d7c1cc1d30570b` подтвердил видимое сообщение о блокировке поиска при inline-переименовании с сохранением вида и выбора. Установленный main и отдельный renderer alert после закрытия нативного диалога не проверены. [Результаты #22](https://github.com/smart-tinker/arkita/issues/22#issuecomment-7628251753) · [Сборка RC8](https://github.com/smart-tinker/arkita/actions/runs/48786949267) · [Сборка RC5](https://github.com/smart-tinker/arkita/actions/runs/48709907575).
 
 #### A-ADV-117 — Не переносить Mac native row heights как отдельную Windows функцию
 

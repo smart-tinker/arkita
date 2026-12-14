@@ -17,7 +17,31 @@ const recordKind = path => {
   return 'record';
 };
 
-export function transferChanges(before, after) {
+function indexNativeImpact(snapshot) {
+  const viewsByRecord = new Map();
+  const connectionsByRelationship = new Map();
+  for (const entry of snapshot.views) {
+    const view = { id: entry.view.id, name: entry.view.name };
+    const recordIds = new Set([view.id]);
+    for (const drawing of [...entry.occurrences, ...entry.connections, ...entry.visualNodes, ...entry.visualConnectors]) {
+      recordIds.add(drawing.id);
+      if (drawing.concept) recordIds.add(drawing.concept.id);
+      if (drawing.relationshipId) recordIds.add(drawing.relationshipId);
+    }
+    for (const id of recordIds) {
+      if (!viewsByRecord.has(id)) viewsByRecord.set(id, []);
+      viewsByRecord.get(id).push(view);
+    }
+    for (const connection of entry.connections) {
+      const { relationshipId } = connection;
+      if (!connectionsByRelationship.has(relationshipId)) connectionsByRelationship.set(relationshipId, []);
+      connectionsByRelationship.get(relationshipId).push({ viewId: view.id, viewName: view.name, connectionId: connection.id });
+    }
+  }
+  return { viewsByRecord, connectionsByRelationship };
+}
+
+export function transferChanges(before, after, nativeImpact) {
   const left = new Map(exportFiles(before).map(file => [file.path, JSON.parse(file.content)]));
   const right = new Map(exportFiles(after).map(file => [file.path, JSON.parse(file.content)]));
   return [...new Set([...left.keys(), ...right.keys()])].sort().flatMap(path => {
@@ -26,7 +50,7 @@ export function transferChanges(before, after) {
     const item = b ?? a;
     return [{ path, id: item.id, label: recordLabel(item),
       kind: !a ? 'added' : !b ? 'removed' : 'updated', before: a ?? null, after: b ?? null,
-      affectedViews: after.views.filter(entry => entry.view.id === item.id || [...entry.occurrences, ...entry.connections, ...entry.visualNodes, ...entry.visualConnectors].some(drawing => drawing.id === item.id || drawing.concept?.id === item.id || drawing.relationshipId === item.id)).map(entry => ({ id: entry.view.id, name: entry.view.name })) }];
+      affectedViews: nativeImpact ? nativeImpact.viewsByRecord.get(item.id) ?? [] : after.views.filter(entry => entry.view.id === item.id || [...entry.occurrences, ...entry.connections, ...entry.visualNodes, ...entry.visualConnectors].some(drawing => drawing.id === item.id || drawing.concept?.id === item.id || drawing.relationshipId === item.id)).map(entry => ({ id: entry.view.id, name: entry.view.name })) }];
   });
 }
 
@@ -72,7 +96,14 @@ export function previewNativeMerge(target, source, { ids = 'reuse', updateExisti
   const snapshot = importFiles([...result].map(([path, value]) => ({ path, content: canonicalJSON(value) })));
   checkImportedRelationships(target, snapshot);
   const sourceIds = new Set(exportFiles(source).map(file => JSON.parse(file.content).id));
-  const changes = transferChanges(target, snapshot).map(change => ({ ...change, sourceId: change.id === target.project.id ? source.project.id : reverseIds.get(change.id) ?? (sourceIds.has(change.id) ? change.id : null) }));
+  const impact = indexNativeImpact(snapshot);
+  const changes = transferChanges(target, snapshot, impact).map(change => ({
+    ...change,
+    sourceId: change.id === target.project.id ? source.project.id : reverseIds.get(change.id) ?? (sourceIds.has(change.id) ? change.id : null),
+    ...(recordKind(change.path) === 'relationship'
+      ? { affectedConnections: impact.connectionsByRelationship.get(change.id) ?? [] }
+      : {}),
+  }));
   const changed = new Set(changes.map(change => change.id)), unchangedRecords = [...considered].filter(id => !changed.has(id));
   return { snapshot, changes, unchangedRecords, kept, skipped, ids: mapped.ids, losses: [], unchanged: changes.length === 0 };
 }

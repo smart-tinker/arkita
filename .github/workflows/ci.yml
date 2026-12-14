@@ -41,6 +41,21 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Download and extract Node headers with locked node-gyp
+        shell: pwsh
+        run: |
+          npm ls node-gyp tar --all
+          if ($LASTEXITCODE -ne 0) { throw "Invalid node-gyp or tar dependency tree." }
+          $headersDir = Join-Path $env:RUNNER_TEMP "arkita-node-headers-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          node node_modules/node-gyp/bin/node-gyp.js install --target=22.22.2 "--devdir=$headersDir"
+          if ($LASTEXITCODE -ne 0) { throw "Downloading and extracting Node headers failed." }
+          $header = Join-Path $headersDir "22.22.2/include/node/node.h"
+          if (-not (Test-Path -LiteralPath $header -PathType Leaf)) { throw "Extracted node.h is missing." }
+
+      - name: Test Windows package-content controls
+        if: runner.os == 'Windows'
+        run: node .github/scripts/windows-package-content-check.cjs --self-test .
+
       - name: Run PR test profile (capacity tests run in Extended CI)
         env:
           ARKITA_TEST_PROFILE: pr
@@ -81,6 +96,8 @@ jobs:
       - name: Install and launch Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           $packages = @(Get-ChildItem -Path "release/windows" -Filter "Arkita-*-win-x64-setup.exe" -File)
           if ($packages.Count -ne 1) {
@@ -116,6 +133,21 @@ jobs:
             throw "Installed MIT license SHA-256 differs from source. Source=$sourceLicenseHash Installed=$installedLicenseHash"
           }
           Write-Output "Installed MIT license SHA-256 matches source: $installedLicenseHash."
+          $installedResources = Join-Path $installDir 'resources'
+          $installedAsar = Join-Path $installedResources 'app.asar'
+          $installedUnpacked = Join-Path $installedResources 'app.asar.unpacked'
+          $buildSha = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $buildSha -notmatch '^[0-9a-f]{40}$') {
+            throw 'Could not identify the Windows package build SHA.'
+          }
+          $env:SOURCE_SHA = $buildSha
+          $env:BUILD_SHA = $buildSha
+          $env:CHECKER_SHA = $buildSha
+          $moduleCheck = & node .github/scripts/windows-package-content-check.cjs --verify-installed $installedAsar $installedUnpacked $env:GITHUB_WORKSPACE
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Installed Windows package-content check failed.'
+          }
+          $moduleCheck | Add-Content -Path $env:GITHUB_STEP_SUMMARY
           $app = Start-Process -FilePath $executable -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(45)

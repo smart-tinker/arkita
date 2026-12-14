@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createProject, createStore, exportFiles } from '../../schemka-model-core/src/index.js';
+import { newId } from '../../schemka-model-core/src/format.js';
 import { createController } from '../src/controller.js';
 import { createProjectSession } from '../src/project-session.js';
 import { installInterchangeUI } from '../src/interchange-ui.js';
@@ -45,6 +46,51 @@ test('csv-new generates an ID for a blank-ID row and rejects an invalid package 
  const proposal = h.calls.find(call => call[0] === 'propose')?.[1], imported = deserializeProjectFile(proposal.bytes);
  assert.equal(proposal.name, 'Модель из CSV'); assert.equal(proposal.source, 'import'); assert.equal(proposal.unsaved, true);
  assert.equal(imported.elements.length, 1); assert.match(imported.elements[0].id, /^el-/); assert.equal(imported.elements[0].type, 'Service'); assert.equal(imported.elements[0].name, 'Generated');
+ assert.deepEqual(h.capture(), before);
+});
+
+test('csv-new resolves forward references across files before proposing the new model', async t => {
+ const sourceId = newId('el'), targetId = newId('el'), baseId = newId('rel'), dependentId = newId('rel');
+ const csv = (table, header, ...rows) => ({
+  name: 'arkita-' + table + '.csv',
+  bytes: new TextEncoder().encode(['arkita-csv,1,' + table + ',canonical', header, ...rows, ''].join('\r\n')),
+ });
+ const elements = csv('elements', 'id,type,name', sourceId + ',Service,Source', targetId + ',Service,Target', ',Service,Generated');
+ const relationships = referencedId => csv('relationships', 'id,type,label,sourceKind,sourceId,targetKind,targetId',
+  [dependentId, 'Association', 'Dependent', 'relationship', referencedId, 'element', targetId].join(','),
+  [baseId, 'Association', 'Base', 'element', sourceId, 'element', targetId].join(','));
+ let files = [relationships(newId('rel')), elements];
+ const h = setup(t, 'interchange', { readExternalFiles: async () => ({ status: 'opened', files }) });
+ h.model.execute({ type: 'createElementInModel', elementType: 'Service', name: 'Local only' });
+ h.change('interchange-action', 'csv-new');
+ const before = h.capture();
+
+ h.$('interchange-prepare').click(); await tick();
+ assert.match(h.$('interchange-error').textContent, /arkita-relationships\.csv:3 · source: Не разрешается конец отношения/);
+ assert.equal(h.$('interchange-apply').disabled, true);
+ assert.deepEqual(h.calls, []);
+ assert.deepEqual(h.capture(), before);
+
+ files = [relationships(baseId), elements];
+ h.$('interchange-prepare').click(); await tick();
+ assert.equal(h.$('interchange-error').textContent, '');
+ assert.equal(h.$('interchange-apply').disabled, false);
+ assert.deepEqual(h.calls, []);
+ assert.deepEqual(h.capture(), before);
+
+ h.$('interchange-apply').click(); await tick();
+ assert.deepEqual(h.calls.map(([kind]) => kind), ['propose']);
+ const proposal = h.calls[0][1], imported = deserializeProjectFile(proposal.bytes);
+ assert.equal(proposal.unsaved, true);
+ assert.equal(proposal.source, 'import');
+ assert.deepEqual(imported.elements.map(({name}) => name).sort(), ['Generated', 'Source', 'Target']);
+ assert.match(imported.elements.find(({name}) => name === 'Generated').id, /^el-/);
+ assert.equal(imported.elements.find(({name}) => name === 'Source').id, sourceId);
+ assert.equal(imported.elements.find(({name}) => name === 'Target').id, targetId);
+ const refs = entry => [entry.type, entry.source.kind, entry.source.id, entry.target.kind, entry.target.id];
+ assert.equal(imported.relationships.length, 2);
+ assert.deepEqual(refs(imported.relationships.find(({id}) => id === baseId)), ['Association', 'element', sourceId, 'element', targetId]);
+ assert.deepEqual(refs(imported.relationships.find(({id}) => id === dependentId)), ['Association', 'relationship', baseId, 'element', targetId]);
  assert.deepEqual(h.capture(), before);
 });
 
@@ -237,6 +283,74 @@ test('native remap report traces source to target IDs after one apply; CSV shows
  h.dom.window.schemkaDesktop.readExternalFiles=async()=>({status:'opened',files:exportCSV(incoming).files});h.change('interchange-action','csv');h.$('interchange-prepare').click();await tick();assert.match(h.$('interchange-report').textContent,/без изменений в выбранной области: 1/);assert.match(h.$('interchange-report').textContent,new RegExp(a));assert.match(h.$('interchange-report').textContent,new RegExp(`Исходный ID: ${b} → целевой ID: ${b}`));
  h.$('interchange-apply').click();await tick();assert.match(h.$('interchange-report').textContent,/без изменений в выбранной области: 1/);assert.equal(h.model.store.snapshot.elements.find(item=>item.id===b).name,'After');
  h.change('interchange-action','native');h.change('interchange-ids','remap');h.dom.window.schemkaDesktop.readExternalFiles=async()=>({status:'opened',files:[{name:'Incoming.arkita',bytes:serializeProjectFile(incoming)}]});const before=h.model.store.exportFiles(),history=h.model.store.history.undo;h.$('interchange-prepare').click();await tick();const line=[...h.$('interchange-report').querySelectorAll('p')].find(item=>item.textContent.startsWith(`Исходный ID: ${a} →`));assert.ok(line);const target=line.textContent.split('целевой ID: ')[1];assert.notEqual(target,a);h.$('interchange-apply').click();await tick();assert.ok(h.model.store.snapshot.elements.some(item=>item.id===target));assert.ok(h.$('interchange-report').textContent.includes(line.textContent));assert.equal(h.model.store.history.undo,history+1);h.model.undo();assert.deepEqual(h.model.store.exportFiles(),before);
+});
+
+test('native merge report identifies all drawings in same-named views before and after Apply', async t => {
+ const h = setup(t);
+ const run = command => h.model.execute(command).created;
+ const viewName = 'Same name';
+ const first = run({ type: 'createView', name: viewName }).viewId;
+ const second = run({ type: 'createView', name: viewName }).viewId;
+ const bounds = x => ({ x, y: 0, width: 120, height: 60 });
+ const source = run({ type: 'createElementAndOccurrence', viewId: first, elementType: 'Service', name: 'Source', bounds: bounds(0) });
+ const target = run({ type: 'createElementAndOccurrence', viewId: first, elementType: 'Process', name: 'Target', bounds: bounds(240) });
+ const occurrence = id => ({ kind: 'occurrence', id });
+ const endpoints = { source: occurrence(source.occurrenceId), target: occurrence(target.occurrenceId) };
+ const relation = run({ type: 'createRelationshipAndConnection', viewId: first, relationshipType: 'Serving', label: 'Before', ...endpoints });
+ const extra = run({ type: 'addConnection', viewId: first, relationshipId: relation.relationshipId, ...endpoints }).connectionId;
+ const unrelated = run({ type: 'createRelationshipAndConnection', viewId: first, relationshipType: 'Association', label: 'Unrelated', ...endpoints }).connectionId;
+ const secondSource = run({ type: 'addOccurrence', viewId: second, concept: { kind: 'element', id: source.elementId }, bounds: bounds(0) }).occurrenceId;
+ const secondTarget = run({ type: 'addOccurrence', viewId: second, concept: { kind: 'element', id: target.elementId }, bounds: bounds(240) }).occurrenceId;
+ const last = run({ type: 'addConnection', viewId: second, relationshipId: relation.relationshipId, source: occurrence(secondSource), target: occurrence(secondTarget) }).connectionId;
+ const original = h.capture();
+ const incoming = structuredClone(h.store.snapshot);
+ incoming.relationships.find(item => item.id === relation.relationshipId).label = 'After';
+ const expected = [[first, relation.connectionId], [first, extra], [second, last]]
+   .map(([viewId, connectionId]) => `Вид «${viewName}» (${viewId}) · рисунок связи ${connectionId}`);
+ const report = h.$('interchange-report');
+ const prepare = async snapshot => {
+   h.dom.window.schemkaDesktop.readExternalFiles = async () => ({
+     status: 'opened', files: [{ name: 'Incoming.arkita', bytes: serializeProjectFile(snapshot) }],
+   });
+   h.$('interchange-prepare').click();
+   await tick();
+ };
+ const rows = () => [...report.querySelectorAll('p')].map(item => item.textContent).filter(text => text.includes(' · рисунок связи '));
+ const inspect = async () => {
+   const summary = [...report.querySelectorAll('summary')].find(item => item.textContent.includes(relation.relationshipId));
+   assert.ok(summary, h.$('interchange-error').textContent);
+   assert.ok(summary.parentElement.textContent.includes(`Исходный ID: ${relation.relationshipId} → целевой ID: ${relation.relationshipId}`));
+   summary.click();
+   await tick();
+   assert.deepEqual(rows().sort(), expected.toSorted());
+   assert.ok(!summary.parentElement.textContent.includes(unrelated));
+   const unchanged = [...report.querySelectorAll('summary')].find(item => item.textContent === 'Неизменённые записи');
+   assert.ok(unchanged?.parentElement.querySelector('pre').textContent.split('\n').includes(unrelated));
+ };
+ await prepare(incoming);
+ await inspect();
+ assert.deepEqual(h.capture(), original);
+ h.$('interchange-close').click();
+ assert.deepEqual(h.capture(), original);
+
+ h.ui.open();
+ const conflicting = structuredClone(incoming);
+ conflicting.views.find(entry => entry.view.id === first).view.id = newId('view');
+ await prepare(conflicting);
+ assert.match(h.$('interchange-error').textContent, /принадлежит другой записи или представлению/);
+ assert.equal(h.$('interchange-apply').disabled, true);
+ assert.deepEqual(h.capture(), original);
+
+ await prepare(incoming);
+ await inspect();
+ h.$('interchange-apply').click();
+ await tick();
+ assert.equal(h.store.snapshot.relationships.find(item => item.id === relation.relationshipId).label, 'After');
+ assert.deepEqual(h.store.exportFiles(), exportFiles(incoming));
+ assert.deepEqual(rows().sort(), expected.toSorted());
+ assert.equal(h.store.history.undo, original.history.undo + 1);
+ h.model.undo();
+ assert.deepEqual(h.store.exportFiles(), original.files);
 });
 
 const archiBytes = body => new TextEncoder().encode(`<archimate:model xmlns:archimate="http://www.archimatetool.com/archimate" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="5.0.0" id="source-model" name="Migration"><folder id="elements" name="Elements">${body}</folder></archimate:model>`);

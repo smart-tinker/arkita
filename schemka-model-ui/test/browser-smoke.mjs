@@ -218,6 +218,223 @@ async function verifyReportQueryNavigation(browser) {
     await page.close();
   }
 }
+
+async function verifyCatalogCategoryVisibility(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(10_000);
+  try {
+    const store = createStore(createProject('Synthetic catalog category visibility'));
+    const execute = command => store.execute(command, store.revision).created;
+    const { viewId } = execute({ type: 'createView', name: 'Catalog visibility' });
+    const business = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'BusinessActor', name: 'Business visibility marker', bounds: { x: 40, y: 40, width: 160, height: 80 } });
+    const application = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: 'Application visibility source', bounds: { x: 280, y: 40, width: 160, height: 80 } });
+    const applicationTarget = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: 'Application visibility target', bounds: { x: 520, y: 40, width: 160, height: 80 } });
+    const common = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'Grouping', name: 'Common visibility marker', bounds: { x: 760, y: 40, width: 160, height: 80 } });
+    execute({ type: 'createJunctionAndOccurrence', viewId, junctionType: 'AndJunction', name: 'Common junction visibility marker', bounds: { x: 280, y: 200, width: 40, height: 40 } });
+    const junctionId = store.snapshot.junctions[0].id;
+    const relationshipId = execute({
+      type: 'createRelationshipAndConnection', viewId, relationshipType: 'Association', label: 'Hidden relationship marker',
+      source: { kind: 'occurrence', id: application.occurrenceId }, target: { kind: 'occurrence', id: applicationTarget.occurrenceId }
+    }).relationshipId;
+    const bytes = Buffer.from(serializeProjectFile(store.snapshot));
+    const loadFixture = async () => {
+      await openFileDialog(page);
+      await page.locator('#project-file').setInputFiles({ name: 'catalog-visibility.arkita', mimeType: 'application/json', buffer: bytes });
+      await page.locator('#load-project').waitFor({ state: 'visible' }); await page.locator('#load-project').click();
+      await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    };
+    const save = async () => {
+      await openFileDialog(page); const pending = page.waitForEvent('download'); await page.locator('#save-project').click();
+      const download = await pending, saved = await readFile(await download.path());
+      await page.locator('#file-dialog [data-close]').click(); return saved;
+    };
+    const viewMenu = page.locator('.app-menu').filter({ has: page.locator('[data-command="workspace-button"]') });
+    const applyHidden = async hidden => {
+      if (!(await viewMenu.evaluate(menu => menu.open))) await viewMenu.locator(':scope > summary').click();
+      await viewMenu.locator('[data-command="workspace-button"]').click(); await page.locator('#workspace-dialog').waitFor({ state: 'visible' });
+      for (const key of ['elements','junctions','relationships','views']) {
+        const box = page.locator('#workspace-category-' + key), checked = !hidden.includes(key);
+        if (await box.isChecked() !== checked) await box.setChecked(checked);
+      }
+      await page.locator('#workspace-form button[type="submit"]').click(); await page.locator('#workspace-dialog').waitFor({ state: 'hidden' });
+    };
+    const failures = [];
+    const expectMember = async (kind,id,expected,label) => {
+      const row=page.locator('#catalog-folders [data-catalog-kind="' + kind + '"][data-catalog-id="' + id + '"]');
+      assert.equal(await row.count(),1,label + ' exists in the catalog');
+      const actual=await row.isVisible(); if(actual!==expected)failures.push(label + ': expected visible=' + expected + ', actual=' + actual);
+    };
+    await page.goto(url); await page.locator('#canvas .node').first().waitFor();
+    await page.waitForFunction(()=>document.querySelector('#file-state')?.dataset.dirty==='false');
+    await loadFixture();
+    const history=await page.locator('#history-state').textContent(), dirty=await page.locator('#file-state').getAttribute('data-dirty');
+    assert.equal(dirty,'false'); assert.deepEqual(await save(),bytes,'renderer opens and saves exact synthetic catalog fixture');
+
+    await applyHidden(['elements']);
+    await expectMember('element',business.elementId,false,'business-layer element');
+    await expectMember('element',application.elementId,false,'application-layer element');
+    await expectMember('element',common.elementId,false,'common element');
+    await expectMember('junction',junctionId,true,'unaffected junction in Common');
+    await expectMember('relationship',relationshipId,true,'unaffected relationship');
+
+    await applyHidden(['junctions']);
+    await expectMember('element',business.elementId,true,'business-layer element');
+    await expectMember('element',application.elementId,true,'application-layer element');
+    await expectMember('element',common.elementId,true,'unaffected common element');
+    await expectMember('junction',junctionId,false,'junction in Common');
+    await expectMember('relationship',relationshipId,true,'unaffected relationship');
+
+    await applyHidden(['elements','junctions','relationships']);
+    await expectMember('element',business.elementId,false,'business-layer element');
+    await expectMember('element',application.elementId,false,'application-layer element');
+    await expectMember('element',common.elementId,false,'common element');
+    await expectMember('junction',junctionId,false,'junction in Common');
+    await expectMember('relationship',relationshipId,false,'relationship category');
+
+    await page.locator('#model-search').fill(relationshipId);
+    const result=page.locator('#model-search-results [data-search-kind="relationship"][data-search-id="' + relationshipId + '"]');
+    await result.waitFor({state:'visible'});
+    assert.equal(await result.getAttribute('data-search-id'),relationshipId,'global search finds hidden relationship by exact ID');
+    await page.locator('#model-search-clear').click();
+    assert.equal(await page.locator('#history-state').textContent(),history,'category and search UI preserve history');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'),dirty,'category and search UI preserve dirty state');
+    assert.deepEqual(await save(),bytes,'category and search UI preserve exact model bytes');
+
+    await page.reload(); await page.locator('#canvas .node').first().waitFor();
+    await page.waitForFunction(()=>['elements','junctions','relationships'].every(key=>document.body.hasAttribute('data-hide-'+key)));
+    await loadFixture();
+    await expectMember('element',business.elementId,false,'persisted business-layer filter');
+    await expectMember('element',application.elementId,false,'persisted application-layer filter');
+    await expectMember('junction',junctionId,false,'persisted junction filter');
+    await expectMember('relationship',relationshipId,false,'persisted relationship filter');
+    assert.equal(await page.locator('#history-state').textContent(),history,'reopening fixture starts the same empty history');
+    assert.deepEqual(await save(),bytes,'reopen with saved filters preserves model bytes');
+
+    if(!(await viewMenu.evaluate(menu=>menu.open)))await viewMenu.locator(':scope > summary').click();
+    await viewMenu.locator('[data-command="workspace-reset"]').click();
+    await page.waitForFunction(()=>['elements','junctions','relationships'].every(key=>!document.body.hasAttribute('data-hide-'+key)));
+    await expectMember('element',business.elementId,true,'restored business-layer element');
+    await expectMember('element',application.elementId,true,'restored application-layer element');
+    await expectMember('element',common.elementId,true,'restored common element');
+    await expectMember('junction',junctionId,true,'restored junction in Common');
+    await expectMember('relationship',relationshipId,true,'restored relationship');
+    assert.equal(await page.locator('#workspace-filter-note').isVisible(),false,'restoring categories clears filter note');
+    assert.equal(await page.locator('#history-state').textContent(),history,'category recovery preserves history');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'),dirty,'category recovery preserves dirty state');
+    assert.deepEqual(await save(),bytes,'category recovery preserves exact model bytes');
+    assert.deepEqual(failures,[],'Chromium renders hidden and restored catalog records as expected');
+  } finally { await page.close(); }
+}
+
+async function verifyTutorialHandoffs(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(10_000);
+  const pageErrors = [], failedRequests = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') pageErrors.push(message.text()); });
+  page.on('requestfailed', request => failedRequests.push(request.url()));
+  page.on('response', response => { if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`); });
+
+  const save = async () => {
+    const fileMenu = page.locator('.app-menu').filter({ has: page.locator('[data-command="open"]') });
+    if (await fileMenu.evaluate(menu => menu.open)) await fileMenu.locator(':scope > summary').click();
+    await openFileDialog(page);
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-project').click();
+    const download = await pending, bytes = await readFile(await download.path());
+    await page.locator('#file-dialog [data-close]').click();
+    return bytes;
+  };
+  const openTutorial = async () => {
+    const menu = page.locator('.app-menu').filter({ has: page.locator('[data-command="tutorial-button"]') });
+    if (!(await menu.evaluate(element => element.open))) await menu.locator(':scope > summary').click();
+    await menu.locator('[data-command="tutorial-button"]').click();
+    await page.locator('#help-dialog').waitFor({ state: 'visible' });
+    await page.locator('#help-tutorial').waitFor({ state: 'visible' });
+  };
+
+  try {
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    await page.waitForFunction(() => document.querySelector('#file-state')?.dataset.dirty === 'false');
+    const cleanBytes = await save(), modelName = 'Tutorial dirty model';
+    const expected = createStore(deserializeProjectFile(cleanBytes));
+    expected.execute({ type: 'renameProject', name: modelName }, expected.revision);
+    const expectedDirtyBytes = Buffer.from(serializeProjectFile(expected.snapshot));
+
+    await page.locator('#project-name').click();
+    const rename = page.locator('.inline-editor input');
+    await rename.fill(modelName);
+    await rename.press('Enter');
+    await page.waitForFunction(name => document.querySelector('#file-state')?.dataset.dirty === 'true' && document.querySelector('#project-name')?.textContent === name, modelName);
+    const history = await page.locator('#history-state').textContent();
+    const viewCount = await page.locator('.view-tab').count();
+    assert.equal(await page.locator('#undo').isDisabled(), false, 'dirty fixture enables the tutorial Undo target');
+    const assertPreserved = async label => {
+      assert.equal(await page.locator('#project-name').textContent(), modelName, label + ': previous model remains open');
+      assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'true', label + ': dirty state is preserved');
+      assert.equal(await page.locator('#history-state').textContent(), history, label + ': command history is preserved');
+      assert.equal(await page.locator('.view-tab').count(), viewCount, label + ': views are preserved');
+    };
+
+    const stepTitles = ['Откройте модель', 'Добавьте элемент', 'Создайте отношение', 'Покажите концепт в другом виде', 'Проверьте историю', 'Сохраните и откройте'];
+    const handoff = async (step, selector, label) => {
+      await openTutorial();
+      const items = page.locator('#help-tutorial li');
+      assert.equal(await items.count(), 6, 'tutorial exposes all six steps');
+      assert.equal((await items.nth(step).locator('label').textContent()).trim(), stepTitles[step], label + ': expected tutorial step');
+      await items.nth(step).locator('button').click();
+      await page.locator('#help-dialog').waitFor({ state: 'hidden' });
+      await page.waitForFunction(targetSelector => { const target = document.querySelector(targetSelector); return target && target === document.activeElement; }, selector);
+      assert.equal(await page.locator(selector).isVisible(), true, label + ': real command target is visible');
+      assert.equal(await page.locator('#file-dialog').evaluate(dialog => dialog.open), false, label + ': handoff does not execute a command');
+      assert.equal(await page.locator('#link-dialog').evaluate(dialog => dialog.open), false);
+      assert.equal(await page.locator('#view-dialog').evaluate(dialog => dialog.open), false);
+      await assertPreserved(label);
+    };
+    const closeFileDialog = async () => {
+      await page.locator('#file-dialog [data-close]').click();
+      await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    };
+    const cancelReplacement = async label => {
+      await page.locator('#replace-project').waitFor({ state: 'visible' });
+      assert.match(await page.locator('#replace-description').textContent(), /изменения будут потеряны/i, label + ': replacement warns about the dirty model');
+      await page.locator('#cancel-load').click();
+      await page.locator('#replace-project').waitFor({ state: 'hidden' });
+      await assertPreserved(label + ' Cancel');
+      await closeFileDialog();
+    };
+
+    await handoff(0, '[data-command="new"]', 'New');
+    await page.keyboard.press('Enter');
+    await cancelReplacement('New');
+
+    await handoff(0, '[data-command="new"]', 'New / Example menu');
+    const example = page.locator('[data-command="example"]');
+    await example.waitFor({ state: 'visible' });
+    for (let attempt = 0; attempt < 8 && !(await example.evaluate(item => item === document.activeElement)); attempt += 1) await page.keyboard.press('Tab');
+    assert.equal(await example.evaluate(item => item === document.activeElement), true, 'Example is keyboard-reachable from the tutorial File menu');
+    await assertPreserved('Example is reached without automatic execution');
+    await page.keyboard.press('Enter');
+    await cancelReplacement('Example');
+
+    for (const [step, selector, label] of [
+      [1, '#palette-search', 'Palette search'],
+      [2, '[data-command="smart-link-dialog"]', 'Create relationship'],
+      [3, '#new-view', 'New view'],
+      [4, '#undo', 'Undo'],
+      [5, '[data-command="file-button"]', 'File'],
+    ]) await handoff(step, selector, label);
+
+    await assertPreserved('leaving the tutorial');
+    assert.deepEqual(await save(), expectedDirtyBytes, 'tutorial handoffs and cancelled New/Example preserve exact dirty-model bytes');
+    assert.equal(await page.locator('#history-state').textContent(), history, 'byte readback preserves command history');
+    assert.deepEqual(pageErrors, [], 'tutorial handoffs report no uncaught renderer errors');
+    assert.deepEqual(failedRequests, [], 'tutorial handoffs make no failed or HTTP-error requests');
+  } finally {
+    await page.close();
+  }
+}
 async function run() {
   let chromium;
   try {
@@ -282,6 +499,67 @@ async function run() {
     assert.ok(initial.views[1].occurrences.some(item => firstConcepts.has(item.concept.id)), 'both views share a concept');
     const initialViewIds = initial.views.map(item => item.view.id);
     const initialHistory = await page.locator('#history-state').textContent();
+    const helpDrawing = page.locator('#canvas .node').first();
+    await helpDrawing.click();
+    const helpSelection = async () => page.locator('#canvas .selected[data-kind]').evaluateAll(items =>
+      items.map(item => `${item.dataset.kind}:${item.dataset.id}`).sort()
+    );
+    const selectedBeforeHelp = await helpSelection();
+    assert.ok(selectedBeforeHelp.length, 'synthetic drawing is selected before contextual help');
+
+    const expectF1Article = async (topic, title) => {
+      await page.keyboard.press('F1');
+      const dialog = page.locator('#help-dialog');
+      await dialog.waitFor({ state: 'visible' });
+      assert.deepEqual(await page.locator('dialog[open]').evaluateAll(items => items.map(item => item.id)), ['help-dialog'], 'F1 opens help without running a menu command');
+      assert.equal(await page.locator('#help-article h3').textContent(), title, 'F1 selects the contextual help article');
+      const selectedTopic = page.locator(`[data-help-topic="${topic}"]`);
+      assert.equal(await selectedTopic.getAttribute('aria-pressed'), 'true');
+      assert.equal(await selectedTopic.evaluate(element => element === document.activeElement), true, 'F1 focuses the selected help topic');
+      assert.equal(await page.locator('.help-navigation').isVisible(), true, 'contextual help keeps common navigation');
+      await page.evaluate(() => {
+        const dialog = document.querySelector('#help-dialog');
+        window.__helpDialogCloseObserved = false;
+        dialog.addEventListener('close', () => {
+          window.__helpDialogCloseObserved = true;
+        }, { once: true });
+      });
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(() => window.__helpDialogCloseObserved === true);
+    };
+    const checkMenuHelp = async (command, topic, title) => {
+      const menu = page.locator('.app-menu').filter({ has: page.locator(`[data-command="${command}"]`) });
+      const summary = menu.locator(':scope > summary'), item = menu.locator(`[data-command="${command}"]`);
+      await summary.focus();
+      await page.keyboard.press('Enter');
+      for (let attempt = 0; attempt < 24; attempt += 1) {
+        if (await item.evaluate(element => element === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+      assert.equal(await item.evaluate(element => element === document.activeElement), true, 'keyboard reaches menu command ' + command);
+      await expectF1Article(topic, title);
+      assert.equal(await summary.evaluate(element => element === document.activeElement), true, 'Escape restores focus to the menu heading');
+    };
+    await checkMenuHelp('smart-link-dialog', 'palette', 'Создание элементов и связей');
+    await checkMenuHelp('file-button', 'files', 'Сохранение и восстановление');
+    await checkMenuHelp('save', 'files', 'Сохранение и восстановление');
+    await checkMenuHelp('model-search-focus', 'catalog', 'Каталог и поиск');
+    await checkMenuHelp('inspector-button', 'properties', 'Документация и свойства');
+    await checkMenuHelp('new-view', 'views', 'Представления и viewpoint');
+    await checkMenuHelp('git-button', 'git', 'Работа через Git');
+    await checkMenuHelp('fragment-copy', 'clipboard', 'Копирование фрагмента');
+    await checkMenuHelp('workspace-button', 'workspace', 'Панели и клавиатура');
+    await checkMenuHelp('about-button', 'overview', 'Начало работы');
+
+    const canvasHelp = page.locator('#canvas');
+    await canvasHelp.focus();
+    await expectF1Article('canvas', 'Диаграмма и выбор');
+    assert.equal(await canvasHelp.evaluate(element => element === document.activeElement), true, 'Escape restores Canvas focus');
+    assert.deepEqual(await helpSelection(), selectedBeforeHelp, 'F1 leaves selected drawings unchanged');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'F1 does not dirty the model');
+    assert.equal(await page.locator('#history-state').textContent(), initialHistory, 'F1 preserves command history');
+    assert.deepEqual(await saveThroughBrowser(), initialBytes, 'F1 preserves exact saved model bytes');
 
     const templateMenu = page.locator('.app-menu').filter({ has: page.locator('#templates-button') });
     if (!(await templateMenu.evaluate(menu => menu.open))) await templateMenu.locator(':scope > summary').click();
@@ -516,6 +794,7 @@ async function run() {
     assert.deepEqual(await saveThroughBrowser(), replacedBytes, 'ordinary Save → Open → Save preserves the replaced shared image bytes, ID and references');
     await verifyReportPdf(browser);
     await verifyReportQueryNavigation(browser);
+    await verifyCatalogCategoryVisibility(browser, url);
 
     const { endpointFixture } = await import('./endpoint-fixture.js');
     const endpoint = endpointFixture(), endpointStore = createStore(endpoint.state);
@@ -938,6 +1217,8 @@ const canvas = canvasFixture();
     const shapes = ellipseProject.views.find(entry => entry.view.id === ellipseView).occurrences;
     const paints = [{ shape: 'ellipse' }, { shape: 'rounded' }, { shape: 'ellipse', fill: '#aabbcc', stroke: '#223344' }];
     shapeIds.forEach((id, index) => { shapes.find(item => item.id === id).style = paints[index]; });
+    const tableConceptId = shapes.find(item => item.id === shapeIds[0]).concept.id;
+    ellipseProject.elements.find(item => item.id === tableConceptId).properties = [{ key: 'Theme proof', value: 'Preserved' }];
     const ellipseBytes = Buffer.from(serializeProjectFile(ellipseProject));
     await openFileDialog(page);
     await page.locator('#project-file').setInputFiles({ name: 'ellipse.arkita', mimeType: 'application/json', buffer: ellipseBytes });
@@ -958,6 +1239,10 @@ const canvas = canvasFixture();
         return value + weight * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
       }, 0);
     };
+    const contrastRatio = (foreground, background) => {
+      const [one, two] = [luminance(foreground), luminance(background)];
+      return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+    };
     for (const theme of ['dark', 'light']) {
       const themeControl = page.locator('#theme-mode');
       await themeControl.selectOption(theme);
@@ -967,6 +1252,13 @@ const canvas = canvasFixture();
         assert.equal(await group.evaluate(item => item.matches(':focus, :focus-visible, .selected, [aria-pressed="true"]')),
           false, `${theme}: baseline shapes have neither focus nor selection`);
       }
+      const disabledUndo = page.locator('#undo');
+      assert.equal(await disabledUndo.isDisabled(), true, `${theme}: the empty-history Undo control is disabled`);
+      assert.equal(await disabledUndo.isVisible(), true, `${theme}: disabled Undo remains visible`);
+      const disabledOpacity = await disabledUndo.evaluate(item => getComputedStyle(item).opacity);
+      const enabledOpacity = await page.locator('#help-button').evaluate(item => getComputedStyle(item).opacity);
+      assert.equal(disabledOpacity, '0.43', `${theme}: disabled Undo has the authored disabled treatment`);
+      assert.notEqual(disabledOpacity, enabledOpacity, `${theme}: disabled Undo is distinguishable from an enabled control`);
       const normal = await appearance(rounded);
       assert.notEqual(normal.stroke, 'none', `${theme}: reference Role has a visible border`);
       assert.deepEqual(await appearance(ellipse), normal, `${theme}: unstyled ellipse matches the Role notation paint`);
@@ -1000,6 +1292,26 @@ const canvas = canvasFixture();
       assert.notEqual(focused.dash, 'none', `${theme}: focus has a dashed outline`);
       await page.keyboard.press('Enter');
       assert.equal(await ellipse.getAttribute('aria-pressed'), 'true');
+      await page.getByText('Правка', { exact: true }).click();
+      await page.locator('[data-command="inspector-button"]').click();
+      const propertyTable = page.locator('#inspector-content .property-table');
+      await propertyTable.waitFor({ state: 'visible' });
+      assert.equal(await propertyTable.locator('tbody tr').count(), 1, `${theme}: inspector shows the synthetic property row`);
+      assert.equal(await propertyTable.locator('tbody th').textContent(), 'Theme proof');
+      assert.equal(await propertyTable.locator('tbody td').textContent(), 'Preserved');
+      const tablePaint = await propertyTable.evaluate(table => {
+        const name = table.querySelector('tbody th'), value = table.querySelector('tbody td');
+        return {
+          nameText: getComputedStyle(name).color,
+          nameFill: getComputedStyle(name).backgroundColor,
+          valueText: getComputedStyle(value).color,
+          surface: getComputedStyle(table.closest('dialog')).backgroundColor
+        };
+      });
+      assert.ok(contrastRatio(tablePaint.nameText, tablePaint.nameFill) >= 4.5, `${theme}: property table heading is readable`);
+      assert.ok(contrastRatio(tablePaint.valueText, tablePaint.surface) >= 4.5, `${theme}: property table value is readable`);
+      await page.locator('#inspector-close').click();
+      await page.locator('#inspector-panel').waitFor({ state: 'hidden' });
       await page.locator('#theme-mode').focus();
       const selected = await appearance(ellipse);
       assert.equal(selected.stroke, focused.stroke, `${theme}: selection retains the notation highlight`);
@@ -1011,9 +1323,10 @@ const canvas = canvasFixture();
     assert.equal(await page.locator('#undo').isDisabled(), true, 'theme, focus and SVG export leave history empty');
     assert.deepEqual(await saveThroughBrowser(), ellipseBytes, 'ellipse appearance checks preserve model bytes');
 
+    await verifyTutorialHandoffs(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
-    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes`);
+    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
   } finally {
     await browser?.close();
     if (server.exitCode === null) {

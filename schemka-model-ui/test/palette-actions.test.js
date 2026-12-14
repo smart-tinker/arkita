@@ -8,6 +8,7 @@ import { createDemo } from '../src/demo.js';
 import { createProjectSession } from '../src/project-session.js';
 import { notationElement } from '../src/notation.js';
 import { installPaletteActions } from '../src/palette-actions.js';
+import { installWorkspace } from '../src/workspace-ui.js';
 const all = [...CURRENT_CATALOG.elementTypes, ...CURRENT_CATALOG.relationshipTypes, ...CURRENT_CATALOG.junctionTypes];
 function setup(t, store = createDemo()) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), { pretendToBeVisual: true });
@@ -187,6 +188,37 @@ test('all 59 palette controls have native hover titles and stable accessible des
   assert.equal(descriptions.size, 59); assert.deepEqual(h.capture(), before);
   assert.match(h.$('create-orjunction-description').textContent, /одна или несколько/);
   assert.match(h.$('create-readwriteaccess-description').textContent, /чтения и записи/);
+});
+
+test('F11 from the relationships summary reaches both fullscreen API directions once without changing model state', async t => {
+  const h = setup(t);
+  h.model.select({ kind: 'occurrence', id: h.model.view.occurrences[0].id });
+  const before = h.capture(), summary = h.$('palette-relationships-title'), canvas = h.$('canvas'), camera = canvas.getAttribute('viewBox');
+  let active = null, entered = 0, exited = 0, delivered = 0, blocked = false;
+  Object.defineProperty(h.document, 'fullscreenElement', { configurable: true, get: () => active });
+  h.document.documentElement.requestFullscreen = async () => { entered++; active = h.document.documentElement; };
+  h.document.exitFullscreen = async () => { exited++; active = null; };
+  installWorkspace({ document: h.document, window: h.window, blocked: () => blocked, status() {}, openDialog() {}, panel() {} });
+  h.document.addEventListener('keydown', event => { if (event.key === 'F11') delivered++; });
+  summary.focus();
+  assert.equal(h.document.activeElement, summary);
+  const key = () => summary.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'F11', bubbles: true, cancelable: true }));
+  key(); await Promise.resolve(); const enterCalls = entered;
+  blocked = true; active = h.document.documentElement;
+  key(); await Promise.resolve(); const exitCalls = exited;
+  assert.deepEqual({ enterCalls, exitCalls, delivered }, { enterCalls: 1, exitCalls: 1, delivered: 2 });
+  assert.equal(h.document.activeElement, summary);
+  assert.equal(canvas.getAttribute('viewBox'), camera);
+  assert.deepEqual(h.capture(), before);
+  let otherKeys = 0;
+  h.document.addEventListener('keydown', () => otherKeys++);
+  for (const name of ['Tab', 'Enter', ' ', 'Delete', 'F2', 'Escape']) {
+    const event = new h.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+    summary.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, false, name);
+  }
+  assert.equal(otherKeys, 0);
+  assert.deepEqual(h.capture(), before);
 });
 
 test('the magic connector is searchable inside relationships without inventing catalogue types', t => {

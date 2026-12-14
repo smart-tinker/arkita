@@ -11,14 +11,20 @@ function fixture(t,readResizeBehavior=()=>'retain') {
   const { window } = dom, { document } = window; window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new window.Event('close')); };
   window.Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 640, width: 900, height: 640 }); window.Element.prototype.getClientRects = () => [{ x: 0, y: 0, width: 900, height: 640 }]; window.SVGElement.prototype.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse() { return this; } }); window.Element.prototype.setPointerCapture = function () {}; window.Element.prototype.hasPointerCapture = () => false;
   const store = createStore(createProject('UI')); const first = store.execute({ type: 'createView', name: 'Main' }, store.revision).created.viewId; store.execute({ type: 'createView', name: 'Destination' }, store.revision); const model = createController(createStore(store.snapshot)); model.switchView(first);
-  const canvas = document.getElementById('canvas'), reports = [], opened = []; let renders = 0, ui;
+  const canvas = document.getElementById('canvas'), reports = [], opened = [], removals = []; let renders = 0, ui;
   const render = () => { renders++; ui?.refresh(); };
-  ui = installVisualsUI({ document, window, model, canvas, readResizeBehavior, openDialog: id => document.getElementById(id).showModal(), render, status: text => reports.push(text), openMetadata: owner => opened.push(owner), activateView: id => model.switchView(id) });
+  ui = installVisualsUI({ document, window, model, canvas, readResizeBehavior, openDialog: id => document.getElementById(id).showModal(), render, status: text => reports.push(text), openMetadata: owner => opened.push(owner), activateView: id => model.switchView(id), removeDrawing: ref => {
+    removals.push({ kind: ref.kind, id: ref.id });
+    ui.cancel();
+    const visualNode = ref.kind === 'visualNode';
+    model.execute({ type: visualNode ? 'removeVisualNode' : 'removeVisualConnector', viewId: model.viewId, [visualNode ? 'nodeId' : 'connectorId']: ref.id });
+    render();
+  } });
   const $ = id => document.getElementById(id), submit = () => $('visual-form').dispatchEvent(new window.Event('submit', { cancelable: true, bubbles: true }));
   const add = (kind, values = {}) => { $(`visual-add-${kind}`).click(); for (const [key, value] of Object.entries(values)) $(`visual-${key}`).value = value; submit(); assert.equal($('visual-dialog').open, false, $('visual-error').textContent); return model.selection; };
   const pointer = (target, type, x, y) => { const event = new window.Event(type, { bubbles: true, cancelable: true }); Object.assign(event, { button: 0, isPrimary: true, pointerId: 1, clientX: x, clientY: y }); target.dispatchEvent(event); };
   const marker = ref => { const element = document.createElementNS('http://www.w3.org/2000/svg', 'g'); element.dataset.kind = ref.kind; element.dataset.id = ref.id; canvas.append(element); return element; };
-  return { $, model, store: model.store, ui, window, document, canvas, submit, add, reports, opened, render, pointer, marker, get renders() { return renders; } };
+  return { $, model, store: model.store, ui, window, document, canvas, submit, add, reports, opened, removals, render, pointer, marker, get renders() { return renders; } };
 }
 
 test('reachable visual controls create all five kinds, cancel/stale drafts, exact Undo and native reopen', t => {
@@ -38,7 +44,7 @@ test('node edit keeps exact untouched text, metadata uses typed owner, parent de
   h.model.execute({ type: 'updateVisualNode', viewId: h.model.viewId, nodeId: note.id, text: 'Exact\r\ntext' }); h.ui.refresh();
   h.$('visual-edit').click(); h.$('visual-name').value = 'Renamed'; h.submit(); assert.equal(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.find(item => item.id === note.id).text, 'Exact\r\ntext');
   h.$('visual-edit').click(); h.$('visual-metadata').click(); assert.deepEqual(h.opened, [{ kind: 'visualNode', viewId: h.model.viewId, id: note.id }]);
-  h.model.select(group); h.ui.refresh(); h.$('visual-edit').click(); h.$('visual-delete').click(); h.submit(); assert.ok(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.some(item => item.id === note.id)); assert.equal(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.find(item => item.id === note.id).parent, null);
+  h.model.select(group); h.ui.refresh(); h.$('visual-edit').click(); h.$('visual-delete').click(); assert.deepEqual(h.removals.at(-1), group); assert.ok(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.some(item => item.id === note.id)); assert.equal(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.find(item => item.id === note.id).parent, null);
   h.model.undo(); assert.equal(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.find(item => item.id === note.id).parent.id, group.id);
 });
 
@@ -104,7 +110,13 @@ test('view-reference double click/Enter navigate, resource library reuses resour
   marker.dispatchEvent(new h.window.MouseEvent('dblclick', { bubbles: true })); assert.equal(h.model.viewId, target);
   const svg = '<svg width="10" height="10"/>'; const asset = h.model.execute({ type: 'createAsset', name: 'Portable', mediaType: 'image/svg+xml', data: Buffer.from(svg).toString('base64') }).created.assetId;
   const image = h.add('image', { asset }); h.$('visual-assets-button').click(); assert.equal(h.$(`visual-remove-asset-${asset}`).disabled, true); h.$(`visual-use-asset-${asset}`).click(); h.submit(); assert.equal(h.store.snapshot.assets.length, 1); assert.equal(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.filter(item => item.kind === 'image').length, 2);
-  assert.equal(h.ui.removeSelected(), true); h.submit(); assert.equal(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.filter(item => item.kind === 'image').length, 1);
+  const images = () => h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.filter(item => item.kind === 'image');
+  const secondImage = images().find(item => item.id !== image.id); assert.ok(secondImage);
+  const selectedImage = h.model.selection; assert.deepEqual(selectedImage, { kind: 'visualNode', id: secondImage.id });
+  const undoBeforeRemove = h.store.history.undo;
+  assert.equal(h.ui.removeSelected(), true); assert.deepEqual(h.removals.at(-1), selectedImage);
+  const remaining = images(); assert.deepEqual(remaining.map(item => item.id), [image.id]); assert.equal(remaining[0].assetId, asset);
+  assert.equal(h.store.snapshot.assets.length, 1); assert.equal(h.store.history.undo, undoBeforeRemove + 1);
 });
 
 test('shared image replacement keeps one resource, stages safely, refreshes both drawings and undoes once', async t => {

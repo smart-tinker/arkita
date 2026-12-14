@@ -75,3 +75,34 @@
 Карточки не предписывают Eclipse/RCP, JGit, Java, Jasper, OSGi, `.archiplugin`, синтаксис ACLI или файловую структуру coArchi. Готовый portable-дистрибутив Arkita и встроенный Git используются как существующая база. Импорт coArchi/GRAFICO не следует автоматически из A-EXT-035–039: он потребовал бы отдельного адаптера модели, явной миграции 3.2 → 4 и проверки потерь.
 
 Первые полезные применения этого дополнения — усилить критерии **поиска/where-used, group selection, Undo/cancel, документации и экспорта**. Автоматизации, собственный движок запросов, галерея, XLSX и расширенный Git UX имеют отдельную оценку ценности и зависимостей. Наличие записи в полном корпусе не означает обещание реализации в одной итерации.
+
+## A-EXT-024 installed Windows CLI evidence
+
+[Issue #23 installed CLI receipt](https://github.com/smart-tinker/arkita/issues/23#installed-windows-cli-on-12-december-2026) records an independent scoped PASS for
+Windows 0.8.0-alpha.2 built from c71001c9ecad7aef60ac74d52743e37b27f48cd5 in [package run 48934285691](https://github.com/smart-tinker/arkita/actions/runs/48934285691).
+Receipt SHA-256 3a08d5197efa5e6ee1d61b5acdd5d7564014f07a70d21c772f6dadf9f993d3d7.
+
+On a synthetic v4 model and Cyrillic paths, validation returned 0/CLI_OK and
+CSV export to a fresh directory returned 2/CLI_WARNINGS with six files.
+Two separate refusal cases returned exit 1. Malformed input with a fresh
+destination returned JSON_SYNTAX and created no directory. Valid input with
+an existing destination returned EEXIST and left the six CSVs and a binary
+marker unchanged. Both input hashes were unchanged.
+[The CLI validates before creating output](https://github.com/smart-tinker/arkita/blob/b071d0da6093ef8fa7d97f1910c9d69b7b7d26d3/scripts/arkita-cli.mjs#L20-L28).
+Malformed input paired with an existing destination, migration, GUI, and the
+installed build of current main remain UNRUN.
+
+## A-EXT-030 model query evidence
+
+[PR #227](https://github.com/smart-tinker/arkita/pull/227) and independent QA verified `49e01cb6127ee1161f0906393cc8f8c95ca9d2e3`. Test 39 in
+[CI 48955912623](https://github.com/smart-tinker/arkita/actions/runs/48955912623) passed on Ubuntu and Windows at checkout
+`55222e337929fedb15bc703f2f59883b4ca99a20`, whose tree matches merge `93b7ffb9e7907b41ea6c7df0794e2b841f405879`.
+The [documented read API](../AUTOMATION-AND-HOST.md#запросы-и-команды)
+resolves concepts, views, occurrences and relationships by stable IDs.
+For the same synthetic model, the app test independently checks the exact
+unused concept IDs and exact `owner=ALPHA` matches against API and visible UI
+results. An invalid query preserves report and model state, saved bytes and
+Undo/Redo. Package import and model open leave the report idle. An explicit
+run produces the expected preview. See the [issue evidence review](https://github.com/smart-tinker/arkita/issues/23#evidence-review-on-12-december-2026).
+
+JSDOM uses a stubbed desktop bridge and opens the renderer File dialog through the hidden #file-button. The visible File-menu route, native dialogs, installed Windows and userVM are UNRUN.

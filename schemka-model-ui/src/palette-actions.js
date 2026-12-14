@@ -18,9 +18,8 @@ export function installPaletteActions({ document, model, beforeFilter = () => {}
   let beforeSearch = null;
   for (const group of groups.values()) {
     const summary = group.querySelector('summary');
-    // Native Enter/Space/Tab remain intact; disclosure keys must never edit the
-    // previously selected model object through the document's global shortcuts.
-    summary.addEventListener('keydown', event => event.stopPropagation());
+    // Keep disclosure keys local except F11, which belongs to the workspace.
+    summary.addEventListener('keydown', event => { if (event.key !== 'F11') event.stopPropagation(); });
     group.addEventListener('toggle', () => {
       if (!group.open && group.contains(document.activeElement) && document.activeElement !== summary) summary.focus({ preventScroll: true });
     });

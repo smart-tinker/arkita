@@ -4,7 +4,7 @@ import { createProject, createStore, exportFiles, validateProject } from '../../
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
 import { fixtureId } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { profileDefinition, profileId } from '../../schemka-model-core/fixtures/customization-project.js';
-import { previewNativeMerge, remapProject, extractViewProject } from '../src/model-transfer.js';
+import { previewNativeMerge, remapProject, extractViewProject, transferChanges } from '../src/model-transfer.js';
 import { exportCSV, parseCSV, previewCSVImport } from '../src/csv.js';
 import { CURRENT_PROFILE, createRegistry, assessProject } from '../../schemka-model-profiles/src/index.js';
 import { exportXLSX } from '../src/xlsx.js';
@@ -30,6 +30,28 @@ test('native merge rejects IDs reused across view paths without changing bytes o
  assert.throws(() => previewNativeMerge(incoming, source), error => error.code === 'IMPORT_COLLISION');
  assert.deepEqual(store.exportFiles(), before); assert.deepEqual(exportFiles(incoming), incomingBefore); assert.deepEqual(exportFiles(source), sourceBefore);
  assert.deepEqual(store.history, history); assert.equal(store.revision, revision);
+});
+
+test('native remap reports affected drawings by destination IDs and leaves the CSV report unchanged', () => {
+ const target = portableGraph(), source = portableGraph();
+ const sourceRelationship = source.relationships.find(item => item.id === source.views[0].connections[0].relationshipId);
+ const plan = previewNativeMerge(target, source, { ids: 'remap' });
+ const relationship = plan.changes.find(item => item.sourceId === sourceRelationship.id);
+ const expected = source.views.flatMap(({ view, connections }) => connections
+   .filter(connection => connection.relationshipId === sourceRelationship.id)
+   .map(connection => ({ viewId: plan.ids[view.id], viewName: view.name, connectionId: plan.ids[connection.id] })));
+ assert.ok(expected.length > 0);
+ assert.equal(relationship.id, plan.ids[sourceRelationship.id]);
+ assert.notEqual(relationship.id, sourceRelationship.id);
+ assert.ok(expected.every(item => item.viewId && item.connectionId));
+ const byConnection = (a, b) => a.connectionId.localeCompare(b.connectionId);
+ assert.deepEqual(relationship.affectedConnections.toSorted(byConnection), expected.toSorted(byConnection));
+ assert.deepEqual(plan.changes.map(item => item.affectedViews), transferChanges(target, plan.snapshot).map(item => item.affectedViews));
+ const csv = portableGraph();
+ csv.views = [];
+ const proposal = previewCSVImport(createProject('CSV target'), exportCSV(csv).files);
+ assert.ok(proposal.changes.some(item => item.id === csv.relationships[0].id));
+ assert.ok(proposal.changes.every(item => !Object.hasOwn(item, 'affectedConnections')));
 });
 
 test('native preview separates retained target records from skipped incoming scope', () => {

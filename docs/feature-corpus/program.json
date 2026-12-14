@@ -7793,15 +7793,24 @@
       "title": "Показ или скрытие строки состояния",
       "family": "preferences",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#preferences"
+        "docs/feature-corpus/RELEASE-0.6.0.md#preferences",
+        "docs/feature-corpus/advanced.md#a-adv-116--показ-или-скрытие-строки-состояния",
+        "https://github.com/smart-tinker/arkita/issues/22#issuecomment-7628251753",
+        "https://github.com/smart-tinker/arkita/actions/runs/48786949267",
+        "https://github.com/smart-tinker/arkita/actions/runs/48709907575",
+        "https://github.com/smart-tinker/arkita/pull/96",
+        "https://github.com/smart-tinker/arkita/pull/154"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed main and a separate renderer alert after dismissing the RC8 native recovery dialog are UNRUN. Windows PASS is scoped to the recorded RC8 and RC5 synthetic scenarios.",
       "issue": 56,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "closed_criteria": [
+        "Скрытие освобождает место и сохраняется локально.",
+        "Ошибки записи и блокирующие состояния доступны также вне строки состояния."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on both numbered clauses for installed Windows. RC8 2cf2ba8859e05a5a330f0ca713a1d33065878fea (package run 48786949267): local hidden state persisted after restart, restored on request, and freed 31 px; the separate native recovery dialog remained available with the status bar hidden, and rollback restored 7261 bytes, SHA-256 5c7093276792d24d0dc65b83a1678a786dda6910d535719e317914fe3f56bcac. RC5 c3d533f919e2794e0e71b93547d7c1cc1d30570b (package run 48709907575): blocked search during inline rename remained visible, view and selection stayed put, and cancel preserved bytes and history. Main 5a5ee2cf47efbe9d03857e44a438b04a9fe97c37 retains the status rendering and relevant search and file actions. Native provenance applies to the exact installed candidates.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10179,15 +10188,21 @@
       "title": "Командная строка для повторяемых задач",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#extensions"
+        "docs/feature-corpus/RELEASE-0.6.0.md#extensions",
+        "docs/feature-corpus/extensions.md#a-ext-024-installed-windows-cli-evidence",
+        "https://github.com/smart-tinker/arkita/issues/23#installed-windows-cli-on-12-december-2026",
+        "https://github.com/smart-tinker/arkita/actions/runs/48934285691"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Windows PASS applies to installed alpha.2 CLI on the recorded synthetic v4 fixture. Installed main, GUI, old-format migration, and malformed input paired with an existing output in one invocation are UNRUN.",
       "issue": 57,
-      "closed_criteria": [],
-      "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "closed_criteria": [
+        "Предоставить документированный запуск выбранных операций проверки/экспорта без ручной работы в GUI. Для начала достаточно существующей валидации и одного экспортера; код возврата и структурированный отчёт различают успех, предупреждения и ошибку.",
+        "Невалидный вход не перезаписывает выход; порядок действий явный и проверяется на кириллических путях."
+      ],
+      "windows_acceptance": "pass",
+      "verification": "Independent scoped PASS on installed Windows 0.8.0-alpha.2 from c71001c9ecad7aef60ac74d52743e37b27f48cd5, package run 48934285691, receipt SHA-256 3a08d5197efa5e6ee1d61b5acdd5d7564014f07a70d21c772f6dadf9f993d3d7. On Cyrillic paths, validate returned exit 0/CLI_OK and fresh CSV export returned exit 2/CLI_WARNINGS and six files. Malformed input with a fresh output returned exit 1/JSON_SYNTAX and created no directory. In a separate valid-input test, an existing output returned exit 1/EEXIST with all six CSVs and a binary marker unchanged. Both inputs retained their hashes. Source on main b071d0da6093ef8fa7d97f1910c9d69b7b7d26d3 retains the CLI path and validates before creating output.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10368,15 +10383,24 @@
       "title": "Программные запросы к модели",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#extensions"
+        "docs/feature-corpus/RELEASE-0.6.0.md#extensions",
+        "docs/feature-corpus/extensions.md#a-ext-030-model-query-evidence",
+        "docs/AUTOMATION-AND-HOST.md#запросы-и-команды",
+        "https://github.com/smart-tinker/arkita/pull/227",
+        "https://github.com/smart-tinker/arkita/actions/runs/48955912623",
+        "https://github.com/smart-tinker/arkita/issues/23#evidence-review-on-12-december-2026"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "JSDOM uses a stubbed desktop bridge and opens the renderer File dialog through the hidden #file-button. The visible File-menu route, native dialogs, installed Windows and userVM are UNRUN.",
       "issue": 57,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Начать с ограниченного документированного API чтения concept/view/occurrence/relationship по стабильным ID.",
+        "Запросы на неиспользуемые концепты и применённые свойства имеют те же результаты, что UI на том же снимке.",
+        "Ошибка запроса не меняет модель; модель и импортированный файл не могут сами запустить скрипт."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Core and JSDOM scoped PASS with independent review on 49e01cb6127ee1161f0906393cc8f8c95ca9d2e3. CI 48955912623 test 39 passed on Ubuntu and Windows at 55222e337929fedb15bc703f2f59883b4ca99a20; its tree matches merge 93b7ffb9e7907b41ea6c7df0794e2b841f405879. On main 6d127f4dcc21bf0c3e39ed3f17f002e6c2a77606, the query contract and renderer regression are retained. The test verifies stable concept/view/occurrence/relationship IDs, API/UI parity for unused concepts and exact applied properties, failure without mutation, and no automatic execution on import or open.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",

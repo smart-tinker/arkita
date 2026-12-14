@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { production, setup } from './app-test-fixture.js';
+import { production, setup, richLifecycleFixture } from './app-test-fixture.js';
 import { importFiles, metadataRecord } from '../../schemka-model-core/src/index.js';
 import { metadataFixture, metadataV3Fixture } from '../../schemka-model-core/fixtures/metadata-compatibility.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
@@ -82,4 +82,53 @@ test(`${production ? 'production' : 'source'} metadata app: closing a menu panel
   h.$('project-metadata').click(); h.$('metadata-documentation').click();
   h.$('metadata-dialog').dispatchEvent(new h.window.Event('close'));
   assert.equal(h.document.activeElement, h.$('documentation-value')); assert.equal(h.$('documentation-dialog').open, true);
+});
+
+test('metadata app: a file-link refusal stays in the open properties dialog without changing the model', async t => {
+  const h = await setup(t), fixture = richLifecycleFixture(), owner = { kind: 'project', id: fixture.state.project.id };
+  metadataRecord(fixture.state, owner).properties.push(
+    { key: 'fileLink', value: 'file:///example.txt' },
+    { key: 'httpsLink', value: 'https://example.test/path' }
+  );
+  const before = Buffer.from(serializeProjectFile(fixture.state)), calls = [];
+  await h.load(before);
+  h.window.schemkaDesktop = { openExternalLink: async url => { calls.push(url); return { status: 'cancelled' }; } };
+  h.document.querySelector('[data-view-scope="tree"][data-view-id="' + fixture.viewId + '"]').click();
+  const drawing = h.$('canvas').querySelector('[data-id="' + fixture.a.occurrenceId + '"]');
+  drawing.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.equal(drawing.getAttribute('aria-pressed'), 'true');
+  const viewId = h.document.querySelector('#view-tabs [aria-selected="true"]').dataset.viewId;
+  const history = h.$('history-state').textContent, dirty = h.$('file-state').dataset.dirty;
+  h.$('project-metadata').click();
+  const dialog = h.$('metadata-dialog');
+  assert.equal(dialog.open, true);
+  const row = key => [...h.$('metadata-content').querySelectorAll('.property-table tbody tr')]
+    .find(item => item.querySelector('th[scope="row"]')?.textContent === key);
+  const fileRow = row('fileLink');
+  assert.ok(fileRow);
+  assert.ok(fileRow.querySelector('td').textContent.includes('file:///example.txt'));
+  const fileAction = fileRow.querySelector('button');
+  assert.ok(fileAction);
+  fileAction.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.length, 0, 'A file link is rejected before the desktop boundary');
+  const feedback = fileRow.querySelector('.inline-note');
+  assert.ok(feedback, 'The open properties dialog explains the refusal locally');
+  assert.equal(feedback.hidden, false);
+  assert.equal(feedback.getAttribute('role'), 'alert');
+  assert.match(feedback.textContent, /HTTP\/HTTPS|Файловые/i);
+  assert.equal(dialog.contains(feedback), true);
+
+  row('httpsLink').querySelector('button').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, ['https://example.test/path'], 'Only the explicit HTTP(S) action reaches the existing host confirmation path');
+  assert.equal(dialog.open, true);
+  assert.equal(feedback.hidden, false);
+  assert.equal(h.document.querySelector('#view-tabs [aria-selected="true"]').dataset.viewId, viewId);
+  assert.equal(h.$('canvas').querySelector('[data-id="' + fixture.a.occurrenceId + '"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(h.$('history-state').textContent, history);
+  assert.equal(h.$('file-state').dataset.dirty, dirty);
+  h.$('metadata-close').click();
+  assert.deepEqual(await h.download(), before);
+  assert.deepEqual(calls, ['https://example.test/path']);
 });

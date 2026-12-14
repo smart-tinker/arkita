@@ -23,6 +23,7 @@ import { installEditingTools } from './editing-tools.js';
 import { installVisualsUI } from './visuals-ui.js';
 import { installCatalogFolders } from './catalog-folders.js';
 import { DRAWING_COLLECTIONS } from '../../schemka-model-core/src/native-v4.js';
+import { hierarchyDescendants } from '../../schemka-model-core/src/native-v4-commands.js';
 import { drawingFor, visualGeometry, visualBounds, renderVisualNode, renderVisualConnector, applyDrawingStyles, applyDrawingGeometryStyles, refreshDrawingTextColors } from './visual-drawings.js';
 import { createCustomizationResolver, projectView, drawingSelectionDeletionImpact } from '../../schemka-model-core/src/index.js';
 import { installViewpointUI } from './viewpoint-ui.js';
@@ -868,11 +869,8 @@ function askDelete(kind, id) {
     $('delete-title').textContent = kind === 'junction' ? 'Удалить junction из всей модели?' : kind === 'element' ? 'Удалить элемент из всей модели?' : 'Удалить отношение из всей модели?';
     $('delete-description').textContent = 'Будут удалены объект и все перечисленные зависимости во всех представлениях.';
   } else {
-    const impact = model.drawingImpact({ kind, id });
-    lines = [`Представление: ${displayName(model.view.view)}`, `Экземпляров: ${impact.occurrenceIds.length}`, `Соединений: ${impact.connectionIds.length}`, 'Общие элементы, junctions и отношения останутся в модели'];
-    command = kind === 'occurrence' ? { type: 'removeOccurrence', viewId: model.viewId, occurrenceId: id } : { type: 'removeConnection', viewId: model.viewId, connectionId: id };
-    $('delete-title').textContent = kind === 'occurrence' ? 'Убрать экземпляр из вида?' : 'Убрать соединение из вида?';
-    $('delete-description').textContent = 'Изменится только текущее представление. Остальные виды сохранятся.';
+    askDeleteSelection([{ kind, id }]);
+    return;
   }
   if (global && !preferenceState.behavior.deleteWarning) { perform(command, 'Удалено из модели · можно восстановить через «Отменить»'); return; }
   pendingDelete = { command, revision: model.store.revision, store: model.store, documentToken: projectSession.documentToken };
@@ -880,25 +878,63 @@ function askDelete(kind, id) {
   $('delete-confirm').textContent = kind === 'view' ? 'Удалить представление' : global ? 'Удалить из модели' : 'Убрать из вида';
   openDialog('delete-dialog');
 }
-function askDeleteSelection() {
+function askDeleteSelection(drawings = model.selections) {
   cancelGesture();
-  const drawings = model.selections.map(({ kind, id }) => ({ kind, id }));
-  const impact = drawingSelectionDeletionImpact(model.store.snapshot, { viewId: model.viewId, drawings });
-  pendingDelete = { command: { type: 'removeDrawings', viewId: model.viewId, drawings }, revision: model.store.revision, store: model.store, documentToken: projectSession.documentToken };
-  $('delete-title').textContent = 'Убрать выбранные рисунки из вида?';
-  $('delete-description').textContent = 'Зависимые линии также будут убраны. Дочерние рисунки сохранят положение. Изменение можно отменить одним действием.';
-  $('delete-impact').replaceChildren(...[
-    `Представление: ${displayName(model.view.view)}`, `Выбрано: ${drawings.length}`,
-    `Экземпляров: ${impact.occurrenceIds.length}`, `Соединений: ${impact.connectionIds.length}`,
-    `Визуальных объектов: ${(impact.visualNodeIds ?? []).length}`, `Визуальных линий: ${(impact.visualConnectorIds ?? []).length}`,
-    'Общие концепты и остальные виды сохранятся',
-  ].map(text => node('li', text)));
+  if (!model.viewId || !drawings.length) return;
+  drawings = drawings.map(({ kind, id }) => ({ kind, id }));
+  const store = model.store, state = store.snapshot, viewId = model.viewId;
+  const entry = state.views.find(item => item.view.id === viewId);
+  if (!entry) return;
+  const key = ref => `${ref.kind}:${ref.id}`;
+  const selected = new Set(drawings.map(key));
+  const nested = hierarchyDescendants(entry, drawings).filter(({ kind, item }) => !selected.has(`${kind}:${item.id}`));
+  const cascadeDrawings = [...drawings, ...nested.map(({ kind, item }) => ({ kind, id: item.id }))];
+  const policy = $('delete-policy'), keepChildren = $('delete-policy-keep'), cascadeChildren = $('delete-policy-cascade');
+  policy.hidden = nested.length === 0; keepChildren.checked = true; cascadeChildren.checked = false;
+  const revision = store.revision, documentToken = projectSession.documentToken;
+  const describe = ({ kind, item }) => {
+    const name = kind === 'occurrence' ? displayName(conceptRecord(state, item.concept))
+      : kind === 'connection' ? linkName(state.relationships.find(value => value.id === item.relationshipId))
+      : kind === 'visualNode' && item.kind === 'note' ? item.text || item.name || '(без названия)'
+      : displayName(item);
+    const type = { occurrence: 'Экземпляр', connection: 'Соединение', visualNode: 'Визуальный объект', visualConnector: 'Визуальная линия' }[kind];
+    return `${type}: «${short(name, 48)}» · ${item.id.slice(-8)}`;
+  };
+  const updatePreview = () => {
+    const removeChildren = nested.length > 0 && cascadeChildren.checked;
+    const commandDrawings = removeChildren ? cascadeDrawings : drawings;
+    const impact = drawingSelectionDeletionImpact(state, { viewId, drawings: commandDrawings });
+    pendingDelete = { command: { type: 'removeDrawings', viewId, drawings: commandDrawings }, revision, store, documentToken, viewId, updatePreview };
+    const removed = [
+      ...impact.occurrenceIds.map(id => ({ kind: 'occurrence', item: entry.occurrences.find(item => item.id === id) })),
+      ...impact.connectionIds.map(id => ({ kind: 'connection', item: entry.connections.find(item => item.id === id) })),
+      ...(impact.visualNodeIds ?? []).map(id => ({ kind: 'visualNode', item: entry.visualNodes.find(item => item.id === id) })),
+      ...(impact.visualConnectorIds ?? []).map(id => ({ kind: 'visualConnector', item: entry.visualConnectors.find(item => item.id === id) })),
+    ];
+    $('delete-description').textContent = nested.length
+      ? removeChildren
+        ? 'Будут удалены выбранные рисунки, их потомки и линии с удаляемыми концами.'
+        : 'Будут удалены выбранные рисунки и линии с удаляемыми концами. Остальные вложенные рисунки сохранятся; если их родитель удалён, они перейдут к ближайшему сохранённому контейнеру без изменения положения.'
+      : 'Будут удалены выбранные рисунки и линии с удаляемыми концами. Общие объекты и остальные представления сохранятся.';
+    $('delete-impact').replaceChildren(...[
+      `Представление: ${displayName(entry.view)}`, `Выбрано: ${drawings.length}`,
+      `Экземпляров: ${impact.occurrenceIds.length}`, `Соединений: ${impact.connectionIds.length}`,
+      `Визуальных объектов: ${(impact.visualNodeIds ?? []).length}`, `Визуальных линий: ${(impact.visualConnectorIds ?? []).length}`,
+      ...(nested.length ? [removeChildren ? `Потомки для каскадного удаления: ${nested.map(describe).join('; ')}` : `Вложенные рисунки будут сохранены: ${nested.map(describe).join('; ')}`] : []),
+      ...removed.map(item => `Будет убрано: ${describe(item)}`),
+      'Общие элементы, junctions, отношения и другие представления сохранятся',
+    ].map(text => node('li', text)));
+  };
+  const titles = { occurrence: 'Убрать экземпляр из вида?', connection: 'Убрать соединение из вида?', visualNode: 'Убрать визуальный объект из вида?', visualConnector: 'Убрать визуальную линию из вида?' };
+  $('delete-title').textContent = drawings.length === 1 ? titles[drawings[0].kind] ?? 'Убрать рисунок из вида?' : 'Убрать выбранные рисунки из вида?';
   $('delete-confirm').textContent = 'Убрать из вида';
+  updatePreview();
   openDialog('delete-dialog');
 }
+$('delete-policy').addEventListener('change', () => pendingDelete?.updatePreview?.());
 $('delete-confirm').addEventListener('click', () => {
   if (!pendingDelete) return;
-  if (pendingDelete.store !== model.store || pendingDelete.documentToken !== projectSession.documentToken || pendingDelete.revision !== model.store.revision) { $('delete-dialog').close(); status('Модель изменилась. Повторите проверку зависимостей.', 'blocking'); return; }
+  if (pendingDelete.store !== model.store || pendingDelete.documentToken !== projectSession.documentToken || pendingDelete.revision !== model.store.revision || (pendingDelete.viewId !== undefined && pendingDelete.viewId !== model.viewId)) { $('delete-dialog').close(); status('Модель изменилась. Повторите проверку зависимостей.', 'blocking'); return; }
   const result = perform(pendingDelete.command, 'Удалено · можно восстановить через «Отменить»');
   if (result) { $('delete-dialog').close(); panel('canvas'); focusSelected(); }
 });
@@ -1314,7 +1350,7 @@ catalogFolders = installCatalogFolders({ document, window, preferences, model, r
 
 visualsUI = installVisualsUI({ document, window, model, readResizeBehavior: () => preferenceState.behavior.resizeChildren, readDefaults: () => preferenceState.defaults, canvas: svg, render, status, openDialog, blocked: workbenchBlocked,
   beforeChange: () => { viewport?.cancel(); cancelEditingGestures(); }, nextBounds,
-  openMetadata: owner => metadataUI.open(owner), activateView });
+  openMetadata: owner => metadataUI.open(owner), activateView, removeDrawing: ref => askDeleteSelection([ref]) });
 
 editingTools = installEditingTools({ document, window, model, readResizeBehavior: () => preferenceState.behavior.resizeChildren, readQuickAdd: () => preferenceState.behavior.quickAdd, readMagicOrder: () => preferenceState.behavior.magicOrder, readDefaults: () => preferenceState.defaults, canvas: svg, openDialog, render, status, blocked: workbenchBlocked,
   beforeChange: () => { viewport?.cancel(); cancelEditingGestures(); }, nextBounds,

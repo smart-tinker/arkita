@@ -21,7 +21,16 @@ export function installDocumentationEditor({ document, model, session = null, op
     if (!pending) return false;
     if (!exact(pending)) { error.textContent = 'Модель, представление или выделение изменились. Закройте диалог и начните правку заново.'; return false; }
     if (reading && rawValue().length > LIMITS.string) { error.textContent = `Документация не должна превышать ${LIMITS.string} единиц UTF-16.`; return false; }
-    if (reading) preview.innerHTML = reportMarkdown(rawValue(), { externalLinks: true });
+    if (reading) {
+      preview.innerHTML = reportMarkdown(rawValue(), { externalLinks: true, markFileLinks: true });
+      if (preview.querySelector('.file-link-refused')) {
+        const feedback = document.createElement('p');
+        feedback.className = 'inline-note';
+        feedback.setAttribute('role', 'alert');
+        feedback.textContent = 'Файловые ссылки не открываются. Используйте HTTP/HTTPS ссылку.';
+        preview.append(feedback);
+      }
+    }
     preview.hidden = !reading; value.hidden = reading; edit.setAttribute('aria-pressed', String(!reading)); view.setAttribute('aria-pressed', String(reading));
     (reading ? preview : value).focus(); return true;
   }
@@ -29,8 +38,8 @@ export function installDocumentationEditor({ document, model, session = null, op
     if (linkBusy) return false;
     const request = pending ?? { store: model.store, revision: model.store.revision, viewId: model.viewId, selection: selectionKey(), token: session?.documentToken ?? null }, stamp = generation;
     const current = () => stamp === generation && exact(request);
-    const notify = message => { if (current()) { if (pending) error.textContent = message; report(message); } };
-    if (!exact(request)) { error.textContent = 'Модель изменилась. Откройте документацию заново.'; report(error.textContent); return false; }
+    const notify = (message, kind = 'error') => { if (current()) { if (pending) error.textContent = message; report(message, kind); } };
+    if (!exact(request)) { error.textContent = 'Модель изменилась. Откройте документацию заново.'; report(error.textContent, 'error'); return false; }
     let url;
     try { url = new URL(input); if (typeof input !== 'string' || input.length > 2048 || /[\p{Cc}\p{Cf}\s]/u.test(input) || !['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) throw Error(); }
     catch { notify('Открытие поддерживает только HTTP/HTTPS ссылки без учётных данных. Файловые и другие схемы не открываются.'); return false; }
@@ -39,7 +48,7 @@ export function installDocumentationEditor({ document, model, session = null, op
     linkBusy = true;
     try { const result = await desktop.openExternalLink(url.href, request.token); if (!current()) return false;
       if (result.status === 'error') throw Error(result.message || 'Системный браузер не открыл ссылку.');
-      notify(result.status === 'cancelled' ? 'Открытие ссылки отменено.' : 'Ссылка передана системному браузеру.'); return result.status === 'opened';
+      notify(result.status === 'cancelled' ? 'Открытие ссылки отменено.' : 'Ссылка передана системному браузеру.', 'info'); return result.status === 'opened';
     } catch (failure) { notify(`Ссылка не открыта: ${failure.message}`); return false; }
     finally { linkBusy = false; }
   }
