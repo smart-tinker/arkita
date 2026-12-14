@@ -468,6 +468,38 @@ async function verifyCanvasPaneDetach(browser, url) {
     })),
     minimapOpen: await target.locator('#minimap-panel').evaluate(panel => !panel.hidden)
   });
+  const verifyDetachedDragBreakpoint = async (ownerWidth, paneWidth, shouldStart) => {
+    await page.setViewportSize({ width: ownerWidth, height: 800 });
+    await popup.setViewportSize({ width: paneWidth, height: 680 });
+    assert.equal(await page.evaluate(() => matchMedia('(max-width: 850px)').matches), ownerWidth <= 850);
+    assert.equal(await popup.evaluate(() => matchMedia('(max-width: 850px)').matches), paneWidth <= 850);
+    const history = await page.locator('#history-state').textContent();
+    const dirty = await page.locator('#file-state').getAttribute('data-dirty');
+    await popup.evaluate(() => {
+      const probe = document.createElement('button');
+      probe.id = 'canvas-drag-threshold-probe';
+      probe.type = 'button';
+      probe.dataset.dragType = 'ApplicationComponent';
+      probe.textContent = 'Drag threshold probe';
+      Object.assign(probe.style, { position: 'fixed', left: '12px', top: '12px', zIndex: '99999' });
+      document.body.append(probe);
+    });
+    const probe = popup.locator('#canvas-drag-threshold-probe'), box = await probe.boundingBox();
+    assert.ok(box, 'detached drag probe is visible');
+    await popup.mouse.move(box.x + 10, box.y + 10);
+    await popup.mouse.down();
+    await popup.mouse.move(box.x + 26, box.y + 26);
+    const ghost = popup.locator('.internal-drag-ghost');
+    if (shouldStart) await ghost.waitFor({ state: 'visible' });
+    else assert.equal(await ghost.count(), 0, 'the drag guard uses the detached pane breakpoint');
+    if (shouldStart) await popup.keyboard.press('Escape');
+    await popup.mouse.up();
+    await ghost.waitFor({ state: 'detached' });
+    await probe.evaluate(node => node.remove());
+    assert.equal(await page.locator('#history-state').textContent(), history);
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.deepEqual(await readPane(popup), before, 'a rejected or cancelled threshold probe preserves the active pane');
+  };
   const returned = async child => {
     const closed = child.waitForEvent('close');
     await closed;
@@ -524,6 +556,10 @@ async function verifyCanvasPaneDetach(browser, url) {
     await popup.locator(`#view-tabs [data-view-id="${before.viewId}"]`).click();
     await popup.locator(`#view-tabs [data-view-id="${before.viewId}"][aria-selected="true"]`).waitFor();
     assert.deepEqual(await readPane(popup), before, 'view tabs remain interactive and return to the original view context');
+    await verifyDetachedDragBreakpoint(1280, 850, false);
+    await verifyDetachedDragBreakpoint(850, 851, true);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await popup.setViewportSize({ width: 920, height: 680 });
 
     await popup.locator('#inspector-button').click();
     await page.locator('#inspector-panel').waitFor({ state: 'visible' });
