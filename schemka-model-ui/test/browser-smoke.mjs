@@ -468,7 +468,7 @@ async function verifyCanvasPaneDetach(browser, url) {
     })),
     minimapOpen: await target.locator('#minimap-panel').evaluate(panel => !panel.hidden)
   });
-  const verifyDetachedDragBreakpoint = async (ownerWidth, paneWidth, shouldStart) => {
+  const verifyDetachedDragBreakpoint = async (ownerWidth, paneWidth, shouldStart, paneState) => {
     await page.setViewportSize({ width: ownerWidth, height: 800 });
     await popup.setViewportSize({ width: paneWidth, height: 680 });
     assert.equal(await page.evaluate(() => matchMedia('(max-width: 850px)').matches), ownerWidth <= 850);
@@ -498,7 +498,7 @@ async function verifyCanvasPaneDetach(browser, url) {
     await probe.evaluate(node => node.remove());
     assert.equal(await page.locator('#history-state').textContent(), history);
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
-    assert.deepEqual(await readPane(popup), before, 'a rejected or cancelled threshold probe preserves the active pane');
+    assert.deepEqual(await readPane(popup), paneState, 'a rejected or cancelled threshold probe preserves the active pane');
   };
   const returned = async child => {
     const closed = child.waitForEvent('close');
@@ -556,10 +556,31 @@ async function verifyCanvasPaneDetach(browser, url) {
     await popup.locator(`#view-tabs [data-view-id="${before.viewId}"]`).click();
     await popup.locator(`#view-tabs [data-view-id="${before.viewId}"][aria-selected="true"]`).waitFor();
     assert.deepEqual(await readPane(popup), before, 'view tabs remain interactive and return to the original view context');
-    await verifyDetachedDragBreakpoint(1280, 850, false);
-    await verifyDetachedDragBreakpoint(850, 851, true);
+    await verifyDetachedDragBreakpoint(1280, 850, false, before);
+    await verifyDetachedDragBreakpoint(850, 851, true, before);
     await page.setViewportSize({ width: 1280, height: 800 });
     await popup.setViewportSize({ width: 920, height: 680 });
+
+    await popup.waitForFunction(() => !document.getElementById('analysis-export')?.disabled);
+    const svgDownloadPending = popup.waitForEvent('download', { timeout: 10_000 });
+    await popup.locator('#analysis-export').click();
+    const svgDownload = await svgDownloadPending;
+    assert.match(svgDownload.suggestedFilename(), /\.svg$/i);
+    assert.match((await readFile(await svgDownload.path(), 'utf8')), /<svg\b/);
+
+    const beforeTools = await readPane(popup);
+    const historyBeforeTools = await page.locator('#history-state').textContent();
+    const dirtyBeforeTools = await page.locator('#file-state').getAttribute('data-dirty');
+    await page.getByText('Правка', { exact: true }).click();
+    await page.locator('#diagram-tools-button').click();
+    await page.locator('#diagram-geometry').click();
+    const geometryX = page.locator('#diagram-x');
+    await geometryX.waitFor({ state: 'visible' });
+    await geometryX.fill(await geometryX.inputValue());
+    await page.locator('#diagram-tools-cancel').click();
+    assert.deepEqual(await readPane(popup), beforeTools, 'constructable AbortController keeps detached geometry preview cancelable');
+    assert.equal(await page.locator('#history-state').textContent(), historyBeforeTools);
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirtyBeforeTools);
 
     await popup.locator('#inspector-button').click();
     await page.locator('#inspector-panel').waitFor({ state: 'visible' });
