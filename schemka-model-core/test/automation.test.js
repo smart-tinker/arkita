@@ -28,6 +28,15 @@ test('cancel and deadline bound the staged run; errors identify the failing step
   assert.throws(() => readAutomation(JSON.stringify(writable([{ action: 'eval', text: 'bad' }]), null, 2)), error => error.step === 1 && error.line > 1);
 });
 
+test('automation import reports the source line of a step without an action', () => {
+  const input = JSON.stringify({ ...EXAMPLE_AUTOMATION, steps: [...EXAMPLE_AUTOMATION.steps, {}] }, null, 2);
+  const line = input.split('\n').indexOf('    {}') + 1;
+  assert.ok(line > 1);
+  for (const source of [input, input.replaceAll('\n', '\r\n')]) {
+    assert.throws(() => readAutomation(source), { code: 'AUTOMATION_STEP', step: 2, line });
+  }
+});
+
 test('repeated query output is bounded independently from a valid model and reports canonical step line', async () => {
   const state = createProject('Large metadata'); state.project.properties = Array.from({ length: 12 }, (_, index) => ({ key: `key-${index}`, value: 'x'.repeat(8192) })); const before = exportFiles(state);
   const input = { ...EXAMPLE_AUTOMATION, steps: Array.from({ length: 100 }, () => ({ action: 'query', query: { kind: 'project' } })) };

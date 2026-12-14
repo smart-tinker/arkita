@@ -69,7 +69,7 @@ export function assertJSON(value) {
 }
 
 /** Bounded recursive descent preserves the ability to detect duplicate decoded keys. */
-export function parseJSON(text) {
+export function parseJSON(text, { onRootArrayItem } = {}) {
   if (typeof text !== 'string') fail('JSON_VALUE', 'File content must be a string');
   if (byteLength(text) > LIMITS.fileBytes) fail('LIMIT', 'JSON file is too large');
   let at = 0;
@@ -89,7 +89,7 @@ export function parseJSON(text) {
     }
     error();
   }
-  function value(depth) {
+  function value(depth, rootKey) {
     if (++nodes > LIMITS.nodes || depth > LIMITS.depth) fail('LIMIT', 'JSON nesting or node limit exceeded');
     white();
     const char = text[at];
@@ -111,8 +111,11 @@ export function parseJSON(text) {
           keys.add(key);
           white();
           if (text[at++] !== ':') error();
-          result[key] = value(depth + 1);
-        } else result.push(value(depth + 1));
+          result[key] = value(depth + 1, depth === 0 ? key : undefined);
+        } else {
+          if (rootKey !== undefined) onRootArrayItem?.(rootKey, result.length, at);
+          result.push(value(depth + 1));
+        }
         white();
         if (text[at] === close) { at++; return result; }
         if (text[at++] !== ',') error();
