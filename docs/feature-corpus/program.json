@@ -5354,16 +5354,24 @@
       "title": "CSV выгрузка элементов, отношений и свойств",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
-        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L85-L121",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/csv.js#L47-L59",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-core/src/current-catalog.js#L8",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Historical evidence is limited to the canonical Arkita CSV tables and field contract; it does not establish compatibility with arbitrary source CSV or ArchiMate 3.2↔4. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "ID, типы, имена, документация, концы, специализации и пользовательские свойства сохраняют смысл.",
+        "Лексика Archi3.2 не выдаётся за Arkita4; ссылки на отношения сохраняются. Повторные ключи внешнего источника, непредставимые в текущем unique-key контракте, приводят к явному отчёту или отказу, без потерь и скрытой миграции."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. The canonical Arkita V4 table format preserves IDs, typed concepts and relationships (including Specialization through the nominal type column and specialization profiles through explicit definitions and applications), text, typed ends including relationship references, and ordered property rows. Legacy type names use a separate adapter. Repeated keys are representable V4 rows; the criterion’s historical condition for an incompatible unique-key destination does not apply to this format.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5455,16 +5463,24 @@
       "title": "Сохранение или уплощение многострочных полей CSV",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
-        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L85-L89",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L123-L129",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-ui/src/interchange-ui.js#L30",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Canonical mode preserves CRLF and blank lines; flattening occurs only in the explicit flat export, and the source model remains unchanged. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Стандартный режим round-trip сохраняет переводы строк и пустые строки.",
+        "Плоский режим явно обозначен как преобразование; исходная модель не меняется."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. Canonical quoted fields preserve line breaks and empty lines within values. The explicit flat export is labeled as unsuitable for reverse import, transforms only exported text and keeps model bytes exact.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5488,16 +5504,23 @@
       "title": "CSV для открытия в таблицах",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
-        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L123-L129",
+        "https://github.com/smart-tinker/arkita/actions/runs/45178717375",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Gnumeric 1.12.57 normalized the embedded CRLF to LF while keeping the line break in the same text cell. Excel/LibreOffice and installed Arkita Windows/native acceptance remain UNRUN; Arkita reverse import of spreadsheet-text remains intentionally rejected.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Проверены строки с ведущими пробелами, 0, =, +, -, @ и переводами строк.",
+        "Табличная защита отделена от канонического round-trip режима и не меняет модель."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. Gnumeric 1.12.57 opened all seven synthetic values as literal strings with zero formulas: leading spaces, leading zeros, =, +, -, @ and a line break. Embedded CRLF became LF in the same cell. The observation is from fe1245a3d61612b15b78270e9f49fe9dc6467988, receipt SHA-256 674e1c51468f32a3f2e4598d44bd5e896df9cc39979e05c19a2b26079d53f4d3. Spreadsheet-text is separate from canonical round-trip and leaves Arkita model bytes intact. Excel and LibreOffice were unrun.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5556,16 +5579,25 @@
       "title": "Частичное обновление модели из CSV",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
-        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L144-L150",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-ui/test/interchange-templates.test.js#L27-L31",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-ui/test/interchange-templates.test.js#L330-L334",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Omitted records are retained; late validation failures reject without mutation; the preview, one-action apply/Undo, and repeated-import no-op are verified. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Отсутствующие в CSV записи не удаляются; без изменений импорт не загрязняет Undo.",
+        "Preview различает новые, обновлённые и неизменённые записи; один импорт обратим."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. Omitted records are retained and repeating the same import does not add history. Historical Chromium at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b showed one added, one updated and one unchanged record; retained renderer evidence covers preview, one Apply and one Undo.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5624,18 +5656,25 @@
       "title": "Диагностика ошибок CSV",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/1",
-        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L138-L150",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/csv.js#L94-L107",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Сообщение указывает файл, строку и поле; повторные ID не перезаписываются случайным порядком.",
+        "Попытка сменить тип существующего концепта не обходит штатную команду и её ограничения."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. The canonical importer reports file, physical line and field for row diagnostics and refuses duplicate IDs before Apply. Attempting to change an existing concept type is refused and directed to the ordinary command; no model mutation follows.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5659,18 +5698,26 @@
       "title": "Табличный перенос специальных атрибутов нотации",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/91",
-        "https://github.com/smart-tinker/arkita/commit/695384d2905a917f62abef6fdad442c6f17fdc01"
+        "https://github.com/smart-tinker/arkita/commit/695384d2905a917f62abef6fdad442c6f17fdc01",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L91-L121",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/archi-native.test.js#L46-L55",
+        "https://github.com/smart-tinker/arkita/actions/runs/45742635096",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Test-only coverage for supported notation fields in canonical CSV round-trip and scoped legacy Archi behavior. No broader ArchiMate compatibility or installed Windows result is established.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Для каждого поддержанного поля есть допустимые значения и round-trip fixture.",
+        "Неприменимые поля Archi3.2 попадают в отчёт совместимости, а не маскируются обычным текстом."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. CSV retains every currently supported notation field through round-trip, including nominal direction and Access variants, junctions, typed ends, multiplicity presence, junction role and profile applications. The separate Archi adapter reports unsupported legacy Influence strength in compatibility CSV.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5750,18 +5797,27 @@
       "title": "Настройка области обновления модели",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/95",
-        "https://github.com/smart-tinker/arkita/commit/87aa8d5014ca747ccefaffe0e6d8b8acc6fcd01a"
+        "https://github.com/smart-tinker/arkita/commit/87aa8d5014ca747ccefaffe0e6d8b8acc6fcd01a",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L17-L22",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L57-L78",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-ui/test/interchange-templates.test.js#L146-L172",
+        "https://github.com/smart-tinker/arkita/actions/runs/46106949034",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Preview distinguishes retained target records from skipped incoming records. Source tests and hosted Ubuntu renderer smoke cover the scope, with installed native acceptance unrun.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Preview показывает выбранную область и оставляемые локальные данные.",
+        "Отключённая область действительно не меняется; повторный равный импорт является no-op."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. Native preview distinguishes retained targets from skipped incoming records. Disabled updates and excluded scope leave target bytes alone, and a repeated equal import is a no-op. Hosted renderer and core coverage support this scope.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5965,18 +6021,25 @@
       "title": "Перенос организации папок",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/1",
-        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/exchange-xml.test.js#L9-L11",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/exchange-xml.js#L36-L38",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Native installed-app file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Одинаковые имена папок не смешивают объекты и порядок.",
+        "Отключение организации не удаляет концепты и явно ограничивает round-trip."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. Exchange round-trip keeps same-named folders separate by ID and preserves member order. With organization disabled, concepts remain and the exporter reports the folder loss.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -6000,18 +6063,25 @@
       "title": "Код языка текстовых полей обмена",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/90",
-        "https://github.com/smart-tinker/arkita/commit/e9b30b914238353d262daef8bc8077c18913907f"
+        "https://github.com/smart-tinker/arkita/commit/e9b30b914238353d262daef8bc8077c18913907f",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/exchange-xml.test.js#L12-L39",
+        "https://github.com/smart-tinker/arkita/actions/runs/45712714813",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Exchange import reports a missing requested language and the selected fallback. Source tests cover the fallback; installed native acceptance remains unrun.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Кириллица сохраняется независимо от маркировки языка.",
+        "Неподдерживаемый language tag не подменяется молча."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. Cyrillic survives exact, alternate and untagged name/documentation selection. A requested but missing language produces a visible fallback diagnostic and a truly absent field does not trigger it. Native storage does not retain xml:lang.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -6035,18 +6105,27 @@
       "title": "Описательные метаданные экспорта",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/1",
-        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/exchange-xml.test.js#L9-L12",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-ui/src/interchange-ui.js#L35",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/exchange-xml.js#L28-L35",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/exchange-xml.js#L82-L85",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "The current route is limited to its allow-listed Dublin Core fields. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Все заявленные поля имеют однозначный перенос и escaping.",
+        "Пустые метаданные не создают ложных значений; экспорт не меняет модель без отдельного сохранения."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. The three offered fields (creator, description, rights) share the escaped Dublin Core text mapping to dc:* properties. Retained fixtures and historical QA cover escaped author, rights and description text and omission of empty entries. Export keeps model bytes unchanged.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -6103,16 +6182,25 @@
       "title": "Отчёт о расширениях и потерях обмена",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
-        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/exchange-xml.test.js#L9-L12",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/exchange-xml.test.js#L47-L57",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/INTERCHANGE.md#L157-L170",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Historical evidence is limited to the supported pinned Exchange 3.1 subset. It does not establish generic Exchange-dialect or ArchiMate 3.2↔4 equivalence. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Round-trip тест перечисляет сохранённые и утрачиваемые сведения, включая рисунки и ресурсы.",
+        "UNKNOWN семантика не превращается в допустимое отношение."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. The retained synthetic Exchange round-trip at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b lists preserved IDs, ends, bends and properties and explicit profile, resource and router losses. Pinned XSD validates syntax, unknown types are refused and a successful exchange explicitly leaves UNKNOWN semantic permissions unapproved.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10039,16 +10127,26 @@
       "title": "Геометрия и профили при обмене",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
-        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/INTERCHANGE.md#L148-L170",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/exchange-xml.js#L49-L55",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/exchange-xml.js#L86-L98",
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "Historical evidence is limited to the supported pinned Exchange 3.1 subset. Unsupported profiles, assets, and router-specific data are explicit losses; this is not full ArchiMate 3.2↔4 equivalence. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "При добавлении адаптера Open Exchange переводить точки крепления, routing и расширения только по явной таблице соответствия.",
+        "Неподдерживаемый профиль, endpoint или отношение отражается в отчёте, а не молча исчезает.",
+        "Round trip проверяет ID, связи, свойства и геометрию в пределах заявленного формата, без обещания полного ArchiMate 3.2↔4 соответствия."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. Pinned Exchange uses its documented geometry/conversion map: supported occurrence endpoints, bends, IDs, properties and relations round-trip in retained synthetic evidence at 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b. Anchor conversion to a bend and omission of attached-line drawings, profiles and assets are explicit losses. Invalid references and unrecognized relationship types are refused.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10072,18 +10170,29 @@
       "title": "Диагностика CSV",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/1",
-        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#criterion-level-evidence--2026-12-14",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/interchange.test.js#L138-L159",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/INTERCHANGE.md#L35-L45",
+        "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-ui/test/interchange-templates.test.js#L52-L95",
+        "https://github.com/smart-tinker/arkita/pull/262",
+        "https://github.com/smart-tinker/arkita/actions/runs/49289755057",
+        "https://github.com/smart-tinker/arkita/actions/runs/48716271692"
       ],
-      "remaining": "CSV evidence is limited to the documented package/comment contract. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Импорт обнаруживает повторные ID и конфликтующие определения отношений до изменения модели, указывает строки.",
+        "Для комментариев нужен документированный синтаксис, который не съедает значение поля, начинающееся с `#`.",
+        "Ошибка во второй части файла не оставляет частично импортированную модель."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Scoped PASS against exact source 61d5b1ff86a04fc9979678af3ad49664e06e7089. Duplicate relationship IDs and conflicting endpoints are refused with row context before any mutation. Only an explicit unquoted one-field #arkita-comment row is a comment, and # data survive. A late invalid row leaves the current model unchanged.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
