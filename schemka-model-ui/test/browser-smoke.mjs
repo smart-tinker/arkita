@@ -336,6 +336,8 @@ async function verifyTutorialHandoffs(browser, url) {
   page.on('response', response => { if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`); });
 
   const save = async () => {
+    const fileMenu = page.locator('.app-menu').filter({ has: page.locator('[data-command="open"]') });
+    if (await fileMenu.evaluate(menu => menu.open)) await fileMenu.locator(':scope > summary').click();
     await openFileDialog(page);
     const pending = page.waitForEvent('download');
     await page.locator('#save-project').click();
