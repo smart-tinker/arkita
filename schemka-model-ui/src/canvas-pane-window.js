@@ -86,7 +86,7 @@ export function installCanvasPaneWindow({ document, window, pane, onStatus = () 
   const windowBridge = new Proxy(Object.create(null), {
     get(_target, key) {
       if (key === 'document') return documentBridge;
-      if (key === 'visualViewport') return viewportBridge;
+      if (key === 'visualViewport') return activeWindow().visualViewport ? viewportBridge : undefined;
       if (key === 'addEventListener') return (type, listener, options) => add('window', type, listener, options);
       if (key === 'removeEventListener') return (type, listener, options) => remove('window', type, listener, options);
       if (key === 'schemkaDesktop') return window.schemkaDesktop;
