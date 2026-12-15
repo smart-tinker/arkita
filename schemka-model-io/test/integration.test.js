@@ -21,13 +21,13 @@ async function fixture() {
 test('public package surface is explicit and has no UI or filesystem operations', () => {
   assert.deepEqual(Object.keys(io).sort(), [
     'ARCHI_NAMESPACE', 'ARCHI_NATIVE_VERSION', 'CSV_LIMITS', 'CSV_VERSION',
-    'EXCHANGE_NAMESPACE', 'EXCHANGE_TYPE_CHOICES', 'EXCHANGE_VERSION', 'MERMAID_LIMITS',
+    'EXCHANGE_NAMESPACE', 'EXCHANGE_TYPE_CHOICES', 'EXCHANGE_VERSION', 'EXTENSION_FILE_LIMIT', 'MERMAID_LIMITS',
     'PROJECT_FILE_EXTENSION', 'PROJECT_FILE_FORMAT', 'PROJECT_FILE_LIMITS', 'PROJECT_FILE_VERSION',
     'TEMPLATE_LIMIT', 'TEMPLATE_VERSION', 'XML_LIMITS', 'collectArchiMappings', 'createBoardPlan', 'createTemplate',
     'createTemplateLibrary', 'csvTables', 'deserializeProjectFile', 'exportCSV', 'exportExchangeXml',
-    'exportMermaid', 'exportXLSX', 'importArchiXml', 'importExchangeXml', 'insertBoardTemplate',
+    'exportMermaid', 'exportXLSX', 'extensionCompatibility', 'importArchiXml', 'importExchangeXml', 'insertBoardTemplate',
     'insertPatternTemplate', 'instantiateTemplate', 'loadProjectFile', 'parseCSV', 'previewArchiXml', 'previewCSVImport',
-    'previewNativeMerge', 'projectFileName', 'readProjectFile', 'readTemplate', 'remapProject',
+    'previewNativeMerge', 'projectFileName', 'readExtension', 'readProjectFile', 'readTemplate', 'remapProject',
     'safeXmlText', 'serializeNativeFiles', 'serializeProjectFile', 'serializeTemplate',
     'sketchConversionPlan', 'templatePreviewSVG', 'transferChanges',
   ].sort());
