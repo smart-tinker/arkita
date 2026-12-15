@@ -431,7 +431,8 @@ test('actual app explicitly selects and runs only the chosen installed automatio
   assert.match($('automation-feedback').textContent, /Запрос завершён/);
   const result = JSON.parse($('automation-report').textContent);
   assert.equal(result.model, state.project.name);
-  assert.equal(result.revision, 0);
+  const revisionAfterLoad = 1; // createStore starts at 0; this fixture loads the project once.
+  assert.equal(result.revision, revisionAfterLoad);
   assert.deepEqual(result.changes, []);
   assert.equal(result.queries.length, 1);
   assert.deepEqual(result.queries[0].rows.map(row => [row.kind, row.id, row.name]), [['view', alphaView, 'Alpha view']]);
