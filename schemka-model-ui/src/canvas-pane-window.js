@@ -134,7 +134,7 @@ export function installCanvasPaneWindow({ document, window, pane, onStatus = () 
     if (!popup || returning) return;
     returning = true;
     const child = popup;
-    child.removeEventListener('pagehide', pageHide);
+    child.removeEventListener('pagehide', pageHide, true);
     observer?.disconnect(); observer = null;
     if (placeholder?.isConnected) placeholder.replaceWith(pane);
     switchTargets(null);
@@ -190,12 +190,13 @@ export function installCanvasPaneWindow({ document, window, pane, onStatus = () 
       observer.observe(document.documentElement, { attributes: true });
       observer.observe(document.body, { attributes: true });
       pageHide = () => returnToOwner(false);
-      child.addEventListener('pagehide', pageHide, { once: true });
+      // Rehome the pane before window-scoped pagehide listeners dispose its state.
+      child.addEventListener('pagehide', pageHide, { once: true, capture: true });
       focus(pane.querySelector('#canvas'));
       onStatus('Полотно открыто в отдельном окне.', 'info');
     } catch (error) {
       observer?.disconnect(); observer = null;
-      if (pageHide) child.removeEventListener('pagehide', pageHide);
+      if (pageHide) child.removeEventListener('pagehide', pageHide, true);
       if (placeholder?.isConnected) placeholder.replaceWith(pane);
       else if (pane.ownerDocument !== document && home?.isConnected) home.insertBefore(pane, nextSibling);
       switchTargets(null);

@@ -601,7 +601,76 @@ async function verifyCanvasPaneDetach(browser, url) {
     await page.locator('#minimap-toggle').click();
     await page.locator('#minimap-panel').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#minimap-toggle').getAttribute('aria-expanded'), 'true');
-    const before = await readPane(page);
+    const minimapLayout = await page.evaluate(() => {
+      const bounds = element => {
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        return { left, top, right, bottom };
+      };
+      const panel = bounds(document.getElementById('minimap-panel'));
+      const stage = bounds(document.querySelector('.canvas-stage'));
+      const strip = bounds(document.querySelector('.view-strip'));
+      const overlaps = (left, right) => left.left < right.right && left.right > right.left && left.top < right.bottom && left.bottom > right.top;
+      const coveredElements = [...document.querySelectorAll('#canvas .node,#canvas .connection')].map(element => {
+        const rect = bounds(element);
+        const width = Math.max(0, Math.min(panel.right, rect.right) - Math.max(panel.left, rect.left));
+        const height = Math.max(0, Math.min(panel.bottom, rect.bottom) - Math.max(panel.top, rect.top));
+        const ratio = width * height / Math.max(1, (rect.right - rect.left) * (rect.bottom - rect.top));
+        return { id: element.dataset.id || element.id || element.textContent.trim().replace(/\\s+/g, ' ').slice(0, 80),
+          kind: element.classList.contains('connection') ? 'connection' : 'node', coverage: ratio };
+      }).filter(element => element.coverage > 0);
+      return {
+        panelWithinStage: panel.left >= stage.left && panel.right <= stage.right && panel.top >= stage.top && panel.bottom <= stage.bottom,
+        panelOverlapsViewStrip: overlaps(panel, strip),
+        coveredElements: coveredElements.map(({ id, kind, coverage }) => ({ id, kind, coverage: Number(coverage.toFixed(3)) })),
+        substantiallyCoveredElements: coveredElements.filter(element => element.coverage >= .5).length
+      };
+    });
+    assert.ok(minimapLayout.panelWithinStage, JSON.stringify(minimapLayout));
+    assert.equal(minimapLayout.panelOverlapsViewStrip, false, JSON.stringify(minimapLayout));
+    console.log('INFO: minimap overlay assessment ' + JSON.stringify(minimapLayout));
+    const cameraBox = async () => page.locator('#canvas').evaluate(svg => {
+      const { x, y, width, height } = svg.viewBox.baseVal;
+      return { x, y, width, height };
+    });
+    const dragMinimap = async (dx, dy) => {
+      const points = await page.locator('#minimap').evaluate((map, delta) => {
+        const camera = map.ownerDocument.getElementById('canvas').viewBox.baseVal;
+        const center = { x: camera.x + camera.width / 2, y: camera.y + camera.height / 2 };
+        const matrix = map.getScreenCTM();
+        const screen = point => {
+          const transformed = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+          return { x: transformed.x, y: transformed.y };
+        };
+        return { start: screen(center), end: screen({ x: center.x + delta.dx, y: center.y + delta.dy }) };
+      }, { dx, dy });
+      const hit = await page.evaluate(({ x, y }) => {
+        const map = document.getElementById('minimap'), target = document.elementFromPoint(x, y);
+        return { inside: Boolean(target && (target === map || map.contains(target))), target: target?.id || target?.tagName || null };
+      }, points.start);
+      assert.ok(hit.inside, 'the real minimap drag starts on its hit target: ' + JSON.stringify(hit));
+      await page.mouse.move(points.start.x, points.start.y);
+      await page.mouse.down();
+      await page.mouse.move(points.end.x, points.end.y, { steps: 4 });
+      await page.mouse.up();
+    };
+    const paneBeforeMinimap = await readPane(page);
+    const cameraBeforeMinimap = await cameraBox();
+    const minimapDelta = { x: cameraBeforeMinimap.width * .12, y: cameraBeforeMinimap.height * .1 };
+    await dragMinimap(minimapDelta.x, minimapDelta.y);
+    const cameraAfterMinimap = await cameraBox();
+    assert.ok(Math.abs(cameraAfterMinimap.x - cameraBeforeMinimap.x - minimapDelta.x) < 2 &&
+      Math.abs(cameraAfterMinimap.y - cameraBeforeMinimap.y - minimapDelta.y) < 2,
+    'a real minimap pointer drag changes the active viewport');
+    await dragMinimap(-minimapDelta.x, -minimapDelta.y);
+    const cameraRestored = await cameraBox();
+    for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(cameraRestored[key] - cameraBeforeMinimap[key]) < 2,
+      'the real minimap pointer drag restores the initial viewport: ' + key);
+    const paneAfterMinimap = await readPane(page);
+    assert.deepEqual({ ...paneAfterMinimap, viewBox: paneBeforeMinimap.viewBox }, paneBeforeMinimap,
+      'minimap pan and restore preserve selection, active view, and overlay state');
+    assert.equal(await page.locator('#history-state').textContent(), history, 'minimap interaction does not alter history');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty, 'minimap interaction does not dirty the model');
+    const before = paneAfterMinimap;
     assert.ok(before.selected.length, 'a drawing is selected before detach');
     assert.equal(before.analysis.open, true);
     assert.equal(before.minimapOpen, true);
