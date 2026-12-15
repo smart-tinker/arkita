@@ -617,20 +617,26 @@ async function verifyCanvasPaneDetach(browser, url) {
         const mapElement = document.getElementById('minimap');
         const panel = rect(panelElement), stage = rect(document.querySelector('.canvas-stage'));
         const strip = rect(document.querySelector('.view-strip')), overlap = intersect(panel, strip);
+        const viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
         const controls = [...document.querySelectorAll(
           '.view-strip button,.viewpoint-controls button,.viewpoint-controls select,.notation-controls summary,#minimap-toggle,#minimap-close'
         )].filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden').map(element => {
-          const box = rect(element), covered = intersect(panel, box);
-          const sample = covered.width && covered.height
-            ? { x: covered.left + covered.width / 2, y: covered.top + covered.height / 2 }
-            : { x: box.left + (box.right - box.left) / 2, y: box.top + (box.bottom - box.top) / 2 };
-          const target = document.elementFromPoint(sample.x, sample.y);
+          const box = rect(element), covered = intersect(panel, box), tabsViewport = element.closest('#view-tabs');
+          const visibleRect = intersect(intersect(box, viewport), tabsViewport ? rect(tabsViewport) : viewport);
+          const sample = visibleRect.width && visibleRect.height
+            ? { x: visibleRect.left + visibleRect.width / 2, y: visibleRect.top + visibleRect.height / 2 }
+            : null;
+          const target = sample ? document.elementFromPoint(sample.x, sample.y) : null;
           return {
             id: element.id || element.tagName.toLowerCase(),
             group: element.closest('.view-strip') ? 'view-strip'
               : element.closest('.viewpoint-controls') ? 'viewpoint-controls'
                 : element.closest('.notation-controls') ? 'notation-controls'
                   : element.id === 'minimap-toggle' ? 'minimap-toggle' : 'minimap-panel',
+            rect: box,
+            visibleRect,
+            sample,
+            visible: Boolean(visibleRect.width && visibleRect.height),
             overlapWithPanel: Boolean(covered.width && covered.height),
             hitInside: Boolean(target && (target === element || element.contains(target))),
             hit: target?.id || target?.tagName?.toLowerCase() || null,
@@ -656,9 +662,9 @@ async function verifyCanvasPaneDetach(browser, url) {
           canvasPanelScrollable: canvasPanel.scrollHeight > canvasPanel.clientHeight,
           overlap, overlapHit: overlapTarget?.id || overlapTarget?.tagName?.toLowerCase() || null,
           controlsIntersectingPanel: controls.filter(control => control.overlapWithPanel).map(control => control.id),
-          viewStripControls: controls.filter(control => control.group === 'view-strip'),
-          blockedViewStripControls: controls.filter(control => control.group === 'view-strip' && !control.hitInside),
-          blockedControls: controls.filter(control => !control.hitInside),
+          viewStripControls: controls.filter(control => control.group === 'view-strip' && control.visible),
+          blockedViewStripControls: controls.filter(control => control.group === 'view-strip' && control.visible && !control.hitInside),
+          blockedControls: controls.filter(control => control.visible && !control.hitInside),
           controls,
           mapVisible: Boolean(mapElement.getClientRects().length && getComputedStyle(mapElement).visibility !== 'hidden'),
           coveredElements: coveredElements.map(({ id, kind, coverage }) => ({ id, kind, coverage: Number(coverage.toFixed(3)) })),
@@ -682,6 +688,79 @@ async function verifyCanvasPaneDetach(browser, url) {
       const { x, y, width, height } = svg.viewBox.baseVal;
       return { x, y, width, height };
     });
+    const viewTabMetrics = async () => page.locator('#view-tabs').evaluate(scrollport => {
+      const rect = element => {
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        return { left, top, right, bottom };
+      };
+      const intersect = (a, b) => {
+        const left = Math.max(a.left, b.left), top = Math.max(a.top, b.top);
+        const right = Math.min(a.right, b.right), bottom = Math.min(a.bottom, b.bottom);
+        return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+      };
+      const scrollportRect = rect(scrollport), viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+      const clip = intersect(scrollportRect, viewport);
+      const tabs = [...scrollport.querySelectorAll('[role="tab"]')].map(tab => {
+        const tabRect = rect(tab), visibleRect = intersect(intersect(tabRect, clip), viewport);
+        const point = visibleRect.width && visibleRect.height
+          ? { x: visibleRect.left + visibleRect.width / 2, y: visibleRect.top + visibleRect.height / 2 }
+          : null;
+        const target = point ? document.elementFromPoint(point.x, point.y) : null;
+        return {
+          viewId: tab.dataset.viewId,
+          selected: tab.getAttribute('aria-selected') === 'true',
+          rect: tabRect,
+          visibleRect,
+          point,
+          hit: target?.id || target?.tagName?.toLowerCase() || null,
+          hitInside: Boolean(target && (target === tab || tab.contains(target)))
+        };
+      });
+      return { rect: scrollportRect, scrollLeft: scrollport.scrollLeft, scrollWidth: scrollport.scrollWidth,
+        clientWidth: scrollport.clientWidth, clip, tabs };
+    });
+    const verifyNarrowViewTabScroll = async () => {
+      const beforePane = await readPane(page);
+      const initial = await viewTabMetrics();
+      console.log('INFO: view-tab scroll before narrow-window input ' + JSON.stringify(initial));
+      assert.ok(initial.tabs.length > 1, 'the narrow pane keeps multiple view tabs');
+      const maxScroll = initial.scrollWidth - initial.clientWidth;
+      assert.ok(maxScroll > 1, 'view tabs have a real horizontal scroll range: ' + JSON.stringify(initial));
+      const direction = initial.scrollLeft < maxScroll - 1 ? 1 : -1;
+      const delta = Math.max(120, maxScroll) * direction;
+      const scrollPoint = { x: initial.rect.left + initial.clientWidth / 2, y: initial.rect.top + (initial.rect.bottom - initial.rect.top) / 2 };
+      await page.mouse.move(scrollPoint.x, scrollPoint.y);
+      await page.mouse.wheel(delta, 0);
+      await page.waitForFunction(({ previous, direction }) => {
+        const scrollport = document.getElementById('view-tabs');
+        return direction > 0 ? scrollport.scrollLeft > previous + 1 : scrollport.scrollLeft < previous - 1;
+      }, { previous: initial.scrollLeft, direction });
+      const scrolled = await viewTabMetrics();
+      console.log('INFO: view-tab scroll after narrow-window wheel ' + JSON.stringify(scrolled));
+      assert.notEqual(scrolled.scrollLeft, initial.scrollLeft, 'ordinary horizontal wheel input scrolls the view-tab strip');
+      const other = scrolled.tabs.find(tab => tab.viewId !== beforePane.viewId && tab.visibleRect.width > 0 && tab.visibleRect.height > 0);
+      assert.ok(other, 'a different view tab is visible after ordinary scrolling: ' + JSON.stringify(scrolled));
+      assert.ok(other.hitInside, 'the visible clipped portion of the other tab is the pointer hit target: ' + JSON.stringify(other));
+      await page.mouse.click(other.point.x, other.point.y);
+      await page.waitForFunction(viewId => document.querySelector('#view-tabs [data-view-id="' + viewId + '"]')?.getAttribute('aria-selected') === 'true', other.viewId);
+      assert.equal((await readPane(page)).viewId, other.viewId, 'ordinary pointer input selects the visible other view tab');
+      await page.mouse.move(scrollPoint.x, scrollPoint.y);
+      await page.mouse.wheel(-delta, 0);
+      await page.waitForFunction(({ previous, direction }) => {
+        const scrollport = document.getElementById('view-tabs');
+        return direction > 0 ? scrollport.scrollLeft < previous - 1 : scrollport.scrollLeft > previous + 1;
+      }, { previous: scrolled.scrollLeft, direction });
+      const restored = await viewTabMetrics();
+      console.log('INFO: view-tab scroll restored after narrow-window input ' + JSON.stringify(restored));
+      assert.ok(Math.abs(restored.scrollLeft - initial.scrollLeft) < 1, 'reverse wheel restores the starting tab-scroll position');
+      const original = restored.tabs.find(tab => tab.viewId === beforePane.viewId);
+      assert.ok(original?.point && original.hitInside, 'the original tab remains pointer-accessible after reverse scrolling: ' + JSON.stringify(original));
+      await page.mouse.click(original.point.x, original.point.y);
+      await page.waitForFunction(viewId => document.querySelector('#view-tabs [data-view-id="' + viewId + '"]')?.getAttribute('aria-selected') === 'true', beforePane.viewId);
+      assert.deepEqual(await readPane(page), beforePane, 'ordinary view-tab clicks restore the original active pane state');
+      assert.equal(await page.locator('#history-state').textContent(), history, 'view-tab scrolling and selection preserve history');
+      assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty, 'view-tab scrolling and selection preserve dirty state');
+    };
     const dragMinimap = async (dx, dy) => {
       const points = await page.locator('#minimap').evaluate((map, delta) => {
         const frame = map.ownerDocument.getElementById('minimap-camera');
@@ -709,6 +788,7 @@ async function verifyCanvasPaneDetach(browser, url) {
       const paneBeforeMinimap = await readPane(page);
       const cameraBeforeMinimap = await cameraBox();
       await minimapLayout(label);
+      if (label === 'narrow 1000x620') await verifyNarrowViewTabScroll();
       await page.locator('#minimap-close').click();
       await page.locator('#minimap-panel').waitFor({ state: 'hidden' });
       assert.equal(await page.locator('#minimap-toggle').getAttribute('aria-expanded'), 'false');
