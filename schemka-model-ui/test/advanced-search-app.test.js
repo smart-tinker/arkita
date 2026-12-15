@@ -213,10 +213,12 @@ test(`${production ? 'production' : 'source'} catalogue folders survive search, 
     h.$(id).dispatchEvent(new h.window.Event('input', { bubbles: true }));
   };
   input('model-search', 'Shared collaboration');
+  h.change('model-search-category', 'element');
   assert.equal(h.$('tree-model').hidden, true);
   assert.deepEqual([...h.$('model-search-results').querySelectorAll('[data-search-id]')].map(el => el.dataset.searchId), [a.elementId]);
   h.$('model-search-clear').click();
-  assert.equal(h.$('tree-model').hidden, false); checkFolders();
+  assert.equal(h.$('tree-model').hidden, false);
+  assert.equal(h.$('model-search-category').value, 'all'); checkFolders();
 
   const command = h.document.querySelector('[data-command="model-search-advanced"]');
   const openSearch = () => { command.closest('.app-menu').open = true; command.click(); };
@@ -259,7 +261,10 @@ test(`${production ? 'production' : 'source'} catalogue folders survive search, 
   await search(); assert.deepEqual(ids(), [a.elementId], 'explicit refresh finds the edited owner');
   h.$('advanced-search-reset').click(); await tick();
   assert.equal(h.$('advanced-query').value, '');
-  assert.equal(h.$('advanced-kinds').selectedOptions.length, 0);
+  for (const id of ['kinds', 'types', 'views', 'profiles', 'keys']) assert.equal(h.$('advanced-' + id).selectedOptions.length, 0);
+  for (const id of ['name', 'documentation', 'properties']) assert.equal(h.$('advanced-' + id).checked, true);
+  assert.equal(h.$('advanced-scope').value, 'model');
+  assert.equal(h.$('advanced-visibility').value, 'visible');
   const allIds = [state.project.id, ...state.elements.map(x => x.id), ...state.junctions.map(x => x.id),
     ...state.relationships.map(x => x.id), ...state.folders.map(x => x.id),
     ...state.views.flatMap(x => [x.view.id, ...(x.visualNodes || []).map(y => y.id), ...(x.visualConnectors || []).map(y => y.id)])];
