@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { createProject, createStore } from '../../schemka-model-core/src/index.js';
+import { conceptTypeChangesImpact, createProject, createStore } from '../../schemka-model-core/src/index.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/project-file.js';
 import { createController } from '../src/controller.js';
 import {createLocalPreferences} from '../src/preferences.js';
@@ -109,6 +109,133 @@ test('catalogue selection moves atomically with cycle preview and group type cha
  h.ui.changeType(refs[0]);h.$('catalog-new-type').value='Role';h.$('catalog-new-type').dispatchEvent(new h.window.Event('change'));h.model.execute({type:'renameProject',name:'Later'});const changed=h.model.store.exportFiles();h.submit();assert.match(h.$('catalog-folder-error').textContent,/Модель изменилась/);assert.deepEqual(h.model.store.exportFiles(),changed);
 });
 
+
+test('catalog type change checks the final group and requires an explicit repair', t => {
+  const h = fixture(t), store = h.model.store, viewId = h.model.viewId;
+  const element = (elementType, name, x) => h.model.execute({
+    type: 'createElementAndOccurrence', viewId, elementType, name,
+    bounds: { x, y: 0, width: 100, height: 60 },
+  }).created;
+  const occurrence = id => ({ kind: 'occurrence', id });
+  const draw = (relationshipType, label, source, target) => h.model.execute({
+    type: 'createRelationshipAndConnection', viewId, relationshipType, label, source, target,
+  }).created;
+
+  const a = element('Service', 'A', 0), b = element('Process', 'B', 150), c = element('Service', 'C', 300);
+  const aRef = { kind: 'element', id: a.elementId }, cRef = { kind: 'element', id: c.elementId };
+  const aEnd = occurrence(a.occurrenceId), bEnd = occurrence(b.occurrenceId), cEnd = occurrence(c.occurrenceId);
+  const otherA = h.model.execute({
+    type: 'addOccurrence', viewId, concept: aRef,
+    bounds: { x: 450, y: 0, width: 100, height: 60 },
+  }).created.occurrenceId;
+  const serving = draw('Serving', 'Serves', aEnd, bEnd);
+  const servingRef = { kind: 'relationship', id: serving.relationshipId };
+  const self = draw('Association', 'Self', aEnd, occurrence(otherA));
+  const specialization = draw('Specialization', 'Specialization', aEnd, cEnd);
+  const reference = draw('Association', 'Refers to serving', bEnd, {
+    kind: 'connection', id: serving.connectionId,
+    insertAnchor: { index: 0, point: { x: 125, y: 30 } },
+  });
+  const secondViewId = h.model.execute({ type: 'duplicateView', viewId, name: 'Second view' }).created.viewId;
+  const before = store.snapshot, bytes = serializeProjectFile(before), revision = store.revision, history = store.history;
+  const drawingIds = before.views.flatMap(view => view.connections)
+    .filter(item => item.relationshipId === serving.relationshipId).map(item => item.id);
+  assert.equal(drawingIds.length, 2);
+  assert.notEqual(drawingIds[0], drawingIds[1]);
+  const assertUnchanged = () => {
+    assert.deepEqual(serializeProjectFile(store.snapshot), bytes);
+    assert.equal(store.revision, revision);
+    assert.deepEqual(store.history, history);
+  };
+
+  h.select([aRef, servingRef]);
+  h.ui.changeType(aRef);
+  const choose = (kind, value) => {
+    const select = h.$('catalog-new-type-' + kind);
+    select.value = value;
+    select.dispatchEvent(new h.window.Event('change'));
+  };
+  const blockerIds = () => [...h.$('catalog-type-impact').querySelectorAll('p')]
+    .map(row => /^Изменение запрещено: (\S+) · \S/.exec(row.textContent)?.[1])
+    .filter(Boolean).sort();
+  choose('element', 'DataObject');
+  assert.equal(h.$('catalog-new-type-relationship').value, 'Serving');
+  assert.deepEqual(blockerIds(), [serving.relationshipId, specialization.relationshipId].sort());
+  assert.equal(h.$('catalog-folder-apply').disabled, true);
+  h.submit();
+  h.$('catalog-folder-dialog').dispatchEvent(new h.window.Event('cancel', { cancelable: true }));
+  assert.equal(h.$('catalog-folder-dialog').open, false);
+  assertUnchanged();
+
+  h.select([aRef, cRef, servingRef]);
+  h.ui.changeType(aRef);
+  choose('element', 'DataObject');
+  assert.deepEqual(blockerIds(), [serving.relationshipId]);
+  assert.equal(h.$('catalog-folder-apply').disabled, true);
+  assert.equal(h.$('catalog-new-type-relationship').value, 'Serving');
+  choose('relationship', 'Association');
+  assert.deepEqual(blockerIds(), []);
+  assert.equal(h.$('catalog-folder-apply').disabled, false);
+  assert.match(h.$('catalog-type-impact').textContent, /Изменяемых объектов: 3; Затронутых отношений: 4; представлений: 2/);
+  const changes = [
+    { concept: aRef, conceptType: 'DataObject' },
+    { concept: cRef, conceptType: 'DataObject' },
+    { concept: servingRef, conceptType: 'Association' },
+  ];
+  const impact = conceptTypeChangesImpact(before, changes);
+  const affected = [serving, self, specialization, reference].map(item => item.relationshipId).sort();
+  assert.deepEqual(impact.relationshipIds, affected);
+  assert.deepEqual(impact.affectedViewIds, [viewId, secondViewId].sort());
+  assert.deepEqual(impact.decisions.map(item => [item.relationshipId, item.status]).sort(),
+    affected.map(id => [id, 'ALLOWED']));
+  assertUnchanged();
+
+  h.submit();
+  assert.equal(h.$('catalog-folder-dialog').open, false);
+  const expected = structuredClone(before);
+  for (const id of [a.elementId, c.elementId]) expected.elements.find(item => item.id === id).type = 'DataObject';
+  expected.relationships.find(item => item.id === serving.relationshipId).type = 'Association';
+  assert.deepEqual(store.snapshot, expected);
+  assert.equal(store.history.undo, history.undo + 1);
+  h.model.undo();
+  assert.deepEqual(serializeProjectFile(store.snapshot), bytes);
+});
+
+test('catalog type change reports a specific UNKNOWN without confirming compatibility', t => {
+  const h = fixture(t), store = h.model.store, viewId = h.model.viewId;
+  const [source, target] = ['Product', 'Deliverable'].map((elementType, index) => ({
+    kind: 'occurrence',
+    id: h.model.execute({
+      type: 'createElementAndOccurrence', viewId, elementType, name: elementType,
+      bounds: { x: index * 150, y: 0, width: 100, height: 60 },
+    }).created.occurrenceId,
+  }));
+  const { relationshipId } = h.model.execute({
+    type: 'createRelationshipAndConnection', viewId, source, target,
+    relationshipType: 'Association', label: 'Proposed aggregation',
+  }).created;
+  const ref = { kind: 'relationship', id: relationshipId };
+  const before = store.snapshot, bytes = serializeProjectFile(before), history = store.history, revision = store.revision;
+  h.ui.changeType(ref);
+  const type = h.$('catalog-new-type');
+  type.value = 'Aggregation';
+  type.dispatchEvent(new h.window.Event('change'));
+  assert.match(h.$('catalog-type-impact').textContent, /Неподтверждённых отношений: 1\. Они остаются явно непроверенными/);
+  const details = h.$('catalog-type-explanation');
+  details.open = true;
+  details.dispatchEvent(new h.window.Event('toggle'));
+  const row = [...details.querySelectorAll('p')].find(item => item.textContent.startsWith(relationshipId + ' · '));
+  assert.ok(row);
+  assert.match(row.textContent, / · UNKNOWN · /);
+  assert.doesNotMatch(row.textContent, /ALLOWED/);
+  assert.deepEqual(conceptTypeChangesImpact(before, [{ concept: ref, conceptType: 'Aggregation' }]).unknownRelationshipIds, [relationshipId]);
+
+  h.$('catalog-folder-dialog').dispatchEvent(new h.window.Event('cancel', { cancelable: true }));
+  assert.equal(h.$('catalog-folder-dialog').open, false);
+  assert.deepEqual(serializeProjectFile(store.snapshot), bytes);
+  assert.equal(store.revision, revision);
+  assert.deepEqual(store.history, history);
+});
 
 test('context API cut/paste scopes the hit group and replacement clears cut state', t => {
   const h = fixture(t), a = h.createFolder('A'), b = h.createFolder('B');
