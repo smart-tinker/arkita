@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createProject, createStore, exportFiles } from '../src/index.js';
 import { modelSearchRecords } from '../src/model-search.js';
 import { prepareAutomation, queryModel, validateAutomation } from '../src/automation.js';
-import { readAutomation, EXAMPLE_AUTOMATION } from '../../schemka-model-io/src/automation.js';
+import { readAutomation, serializeAutomation, EXAMPLE_AUTOMATION } from '../../schemka-model-io/src/automation.js';
 function fixture() { const store = createStore(createProject('Автоматизация')), run = command => store.execute(command, store.revision).created; const viewId = run({ type: 'createView', name: 'View' }).viewId; run({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: 'Service', bounds: { x: 0, y: 0, width: 120, height: 60 } }); return store; }
 const writable = steps => ({ ...structuredClone(EXAMPLE_AUTOMATION), capabilities: ['model.read', 'model.write'], steps });
 test('readonly automation queries stable records/properties match UI and cannot mutate source or execute package code', () => {
@@ -42,4 +42,20 @@ test('repeated query output is bounded independently from a valid model and repo
   const input = { ...EXAMPLE_AUTOMATION, steps: Array.from({ length: 100 }, () => ({ action: 'query', query: { kind: 'project' } })) };
   await assert.rejects(() => prepareAutomation(state, input, { yieldControl: async () => {} }), error => error.code === 'AUTOMATION_LIMIT' && error.step > 1 && error.line > 1); assert.deepEqual(exportFiles(state), before);
   assert.throws(() => readAutomation('{\n"broken":\n}'), error => error.code === 'JSON_SYNTAX' && error.line === 3);
+});
+
+test('execution line and excerpt refer to the same canonical package for compact and formatted input', async () => {
+  const store = fixture(), before = store.exportFiles(), history = store.history;
+  const manifest = writable([{ action: 'rename', query: { kind: 'element' }, prefix: 'staged ' }, { action: 'command', command: { type: 'renameView', viewId: 'missing', name: 'bad' } }]);
+  const lines = serializeAutomation(manifest).split('\n');
+  const line = lines.findIndex(value => value.includes('"action": "command"')) + 1;
+  assert.ok(line > 0);
+  for (const source of [JSON.stringify(manifest), JSON.stringify(manifest, null, 2)]) {
+    await assert.rejects(() => prepareAutomation(store.snapshot, readAutomation(source)), error => {
+      assert.equal(error.step, 2); assert.equal(error.line, line);
+      assert.ok(error.excerpt.split('\n').includes(`${line}: ${lines[line - 1]}`));
+      assert.ok(error.excerpt.split('\n').length <= 5); return true;
+    });
+    assert.deepEqual(store.exportFiles(), before); assert.deepEqual(store.history, history);
+  }
 });

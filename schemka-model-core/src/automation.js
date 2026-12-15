@@ -44,6 +44,16 @@ export function validateAutomation(manifest) {
     } catch (error) { error.step = index + 1; throw error; }
   }); return structuredClone(manifest);
 }
+// Locate only direct step objects in the canonical JSON shown to the user.
+function stepLocation(manifest, index) {
+  const lines = canonicalJSON(manifest).split('\n');
+  let at = lines.indexOf('  "steps": [');
+  for (let i = 0; i <= index; i++) at = lines.indexOf('    {', at + 1);
+  const line = at + 2, first = Math.max(0, line - 3);
+  const excerpt = lines.slice(first, line + 2).map((value, i) =>
+    `${first + i + 1}: ${value.length > 180 ? value.slice(0, 180) + '…' : value}`).join('\n');
+  return { line, excerpt };
+}
 export async function prepareAutomation(state, input, { signal, yieldControl = () => new Promise(resolve => setTimeout(resolve, 0)), now = () => Date.now() } = {}) {
   let stage = createStore(state);
   const manifest = validateAutomation(input), initial = stage.exportFiles(), started = now(), logs = [], queries = [], changes = [];
@@ -74,7 +84,7 @@ export async function prepareAutomation(state, input, { signal, yieldControl = (
         if (pending.length) execute({ type: 'bulkUpdateMetadata', changes: pending }, index + 1);
         logs.push(`Шаг ${index + 1}: изменений ${pending.length}.`);
       }
-    } catch (error) { error.step = index + 1; const formatted = JSON.stringify(manifest, null, 2), marker = [...formatted.matchAll(/"action"\s*:/g)][index]; if (marker) error.line = formatted.slice(0, marker.index).split('\n').length; throw error; }
+    } catch (error) { error.step = index + 1; Object.assign(error, stepLocation(manifest, index)); throw error; }
   }
   check(); const files = stage.exportFiles(), changed = canonicalJSON(initial) !== canonicalJSON(files);
   return { format: 'arkita-automation-preview', version: 1, packageId: manifest.id, files, changed, changes: changed ? changes : [], queries, logs: logs.slice(0, AUTOMATION_LIMITS.logs), elapsedMs: now() - started };

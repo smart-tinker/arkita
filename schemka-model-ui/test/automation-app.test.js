@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { setup } from './app-test-fixture.js';
 import { createProject, createStore } from '../../schemka-model-core/src/index.js';
 import { queryModel } from '../../schemka-model-core/src/automation.js';
-import { EXAMPLE_AUTOMATION } from '../../schemka-model-io/src/automation.js';
+import { EXAMPLE_AUTOMATION, serializeAutomation } from '../../schemka-model-io/src/automation.js';
 import { deserializeProjectFile, serializeProjectFile } from '../../schemka-model-io/src/project-file.js';
 
 test('actual app automation dialog permits readonly query and applies an enabled package preview with one Undo', async t => {
@@ -278,12 +278,14 @@ test('actual app applies two automation creations with one Undo', async t => {
   assert.deepEqual(await h.download(), before);
 });
 
-test('actual app reports the automation error line without moving editing or dialog focus to the log', async t => {
+test('execution diagnostics identify the selected package without touching a different draft', async t => {
   const h = await setup(t), before = await h.download();
   const state = deserializeProjectFile(before), editor = openAutomationEditor(h);
-  editor.focus();
-  editor.value = '{\n  "format":\n}';
-  editor.setSelectionRange(4, 10);
+  const snapshot = () => ({
+    dirty: h.$('file-state').dataset.dirty, history: h.$('history-state').textContent,
+    undo: h.$('undo').disabled, redo: h.$('redo').disabled, choice: h.$('automation-choice').value
+  });
+  editor.focus(); editor.value = '{\n  "format":\n}'; editor.setSelectionRange(4, 10);
   editor.dispatchEvent(new h.window.Event('input', { bubbles: true }));
   h.$('automation-inspect').click();
   assert.match(h.$('automation-feedback').textContent, /JSON_SYNTAX · строка 3:/);
@@ -291,23 +293,33 @@ test('actual app reports the automation error line without moving editing or dia
   assert.deepEqual([editor.selectionStart, editor.selectionEnd], [4, 10]);
 
   const missingView = 'view-00000000-0000-4000-8000-000000000000';
-  const steps = [
+  const manifest = { ...EXAMPLE_AUTOMATION, id: 'arkita.test-failing', name: 'Failing package', capabilities: ['model.read', 'model.write'], steps: [
     createElementStep(state.views[0].view.id, 'Staged before failure', 40),
     createElementStep(missingView, 'Rejected', 200)
-  ];
-  inspectAutomation(h, { ...EXAMPLE_AUTOMATION, capabilities: ['model.read', 'model.write'], steps });
-  const line = editor.value.split('\n').findLastIndex(text => text.includes('"action": "command"')) + 1;
-  h.$('automation-install').click();
-  changeAutomationConsent(h, 'automation-enabled');
-  h.$('automation-close').focus();
+  ] };
+  // Install compact input, then a different package from formatted input.
+  editor.value = JSON.stringify(manifest); editor.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  h.$('automation-inspect').click(); changeAutomationConsent(h, 'automation-install-consent');
+  h.$('automation-install').click(); changeAutomationConsent(h, 'automation-enabled');
+  inspectAutomation(h, { ...EXAMPLE_AUTOMATION, id: 'arkita.test-other', name: 'Other package' });
+  h.$('automation-install').click(); changeAutomationConsent(h, 'automation-enabled');
+  h.$('automation-choice').value = manifest.id;
+  h.$('automation-choice').dispatchEvent(new h.window.Event('change', { bubbles: true }));
+  editor.value = 'Unrelated draft: do not expose'; editor.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  editor.focus(); editor.setSelectionRange(4, 10);
+  const prior = snapshot(), lines = serializeAutomation(manifest).split('\n');
+  const line = lines.findIndex((value, i) => value.includes('"action": "command"') && lines.slice(0, i).some(v => v.includes('"action": "command"'))) + 1;
+  assert.ok(line > 0);
   await runAutomation(h);
-  assert.match(h.$('automation-report').textContent, new RegExp(state.project.id));
+  const report = h.$('automation-report').textContent;
+  assert.ok(report.includes(`${manifest.name} · ${manifest.id} · ${manifest.packageVersion}`));
+  assert.ok(report.includes(`${line}: ${lines[line - 1]}`));
+  assert.match(report, /Нормализованный JSON/); assert.ok(!report.includes(editor.value));
   assert.equal(h.$('automation-feedback').textContent, 'REFERENCE · шаг 2 · строка ' + line + ': View not found: ' + missingView);
-  assert.equal(h.document.activeElement, h.$('automation-close'));
-  assert.equal(h.$('automation-apply').disabled, true);
-  h.$('automation-close').click();
-  assert.equal(h.$('undo').disabled, true);
-  assert.deepEqual(await h.download(), before);
+  assert.equal(editor.value, 'Unrelated draft: do not expose');
+  assert.equal(h.document.activeElement, editor); assert.deepEqual([editor.selectionStart, editor.selectionEnd], [4, 10]);
+  assert.deepEqual(snapshot(), prior); assert.equal(h.$('automation-apply').disabled, true);
+  h.$('automation-close').click(); assert.deepEqual(await h.download(), before);
 });
 
 test('actual app editor remains usable after an automation installation write is refused', async t => {
