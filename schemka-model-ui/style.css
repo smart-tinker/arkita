@@ -1805,6 +1805,8 @@ button { border-radius:5px; }
 .catalog-footer .eyebrow { display:none; }
 .catalog-footer strong { font-size:10px; }
 .view-strip { position:relative; z-index:6; min-height:41px; padding:4px 8px; gap:5px; background:var(--subtle); flex-wrap:wrap; }
+/* Keep canvas controls clickable if the minimap reaches their row in a short stage. */
+.viewpoint-controls,.notation-controls { position:relative; z-index:6; }
 #view-tabs { gap:3px; }
 #view-tabs button { border-radius:4px 4px 0 0; font-size:12px; min-height:32px; }
 .view-strip>button { min-height:28px; font-size:11px; padding:4px 7px; }

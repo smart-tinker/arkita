@@ -626,6 +626,10 @@ async function verifyCanvasPaneDetach(browser, url) {
           const target = document.elementFromPoint(sample.x, sample.y);
           return {
             id: element.id || element.tagName.toLowerCase(),
+            group: element.closest('.view-strip') ? 'view-strip'
+              : element.closest('.viewpoint-controls') ? 'viewpoint-controls'
+                : element.closest('.notation-controls') ? 'notation-controls'
+                  : element.id === 'minimap-toggle' ? 'minimap-toggle' : 'minimap-panel',
             overlapWithPanel: Boolean(covered.width && covered.height),
             hitInside: Boolean(target && (target === element || element.contains(target))),
             hit: target?.id || target?.tagName?.toLowerCase() || null,
@@ -650,6 +654,8 @@ async function verifyCanvasPaneDetach(browser, url) {
             panel.left >= stage.left && panel.right <= stage.right && panel.top >= stage.top && panel.bottom <= stage.bottom,
           overlap, overlapHit: overlapTarget?.id || overlapTarget?.tagName?.toLowerCase() || null,
           controlsIntersectingPanel: controls.filter(control => control.overlapWithPanel).map(control => control.id),
+          viewStripControls: controls.filter(control => control.group === 'view-strip'),
+          blockedViewStripControls: controls.filter(control => control.group === 'view-strip' && !control.hitInside),
           blockedControls: controls.filter(control => !control.hitInside),
           controls,
           mapVisible: Boolean(mapElement.getClientRects().length && getComputedStyle(mapElement).visibility !== 'hidden'),
@@ -659,7 +665,10 @@ async function verifyCanvasPaneDetach(browser, url) {
       });
       console.log('INFO: minimap overlay and hit-target assessment ' + label + ' ' + JSON.stringify(layout));
       assert.ok(layout.mapVisible, label + ': minimap surface is visible');
-      assert.ok(layout.controls.length >= 5, label + ': expected canvas and minimap controls are visible');
+      assert.ok(layout.viewStripControls.length >= 3, label + ': visible view-strip controls are present independently of the minimap close button');
+      assert.deepEqual(layout.blockedViewStripControls, [], label + ': visible view-strip controls receive pointer hits');
+      assert.ok(layout.controls.some(control => control.id === 'minimap-close' && control.hitInside), label + ': minimap close control receives its own pointer hit');
+      assert.ok(layout.controls.some(control => control.id === 'minimap-toggle' && control.hitInside), label + ': minimap toggle control receives its own pointer hit');
       assert.deepEqual(layout.blockedControls, [], label + ': controls remain pointer-accessible in and outside the overlap zone');
       assert.equal(layout.substantiallyCoveredElements, 0, label + ': panel does not substantially cover visible diagram elements');
       return layout;
@@ -701,6 +710,16 @@ async function verifyCanvasPaneDetach(browser, url) {
       assert.deepEqual({ ...(await readPane(page)), viewBox: paneBeforeMinimap.viewBox }, paneBeforeMinimap,
         label + ': minimap buttons preserve pane state');
       await minimapLayout(label);
+      const paneBeforeAnalysisToggle = await readPane(page);
+      const analysisToggle = page.locator('#model-analysis-button');
+      assert.equal(await analysisToggle.getAttribute('aria-expanded'), 'true');
+      await analysisToggle.click();
+      await page.locator('#model-analysis-panel').waitFor({ state: 'hidden' });
+      assert.equal(await analysisToggle.getAttribute('aria-expanded'), 'false');
+      await analysisToggle.click();
+      await page.locator('#model-analysis-panel').waitFor({ state: 'visible' });
+      assert.deepEqual({ ...(await readPane(page)), viewBox: paneBeforeAnalysisToggle.viewBox }, paneBeforeAnalysisToggle,
+        label + ': actual view-strip button closes and restores the analysis overlay');
       const delta = { x: cameraBeforeMinimap.width * .12, y: cameraBeforeMinimap.height * .1 };
       await dragMinimap(delta.x, delta.y);
       const moved = await cameraBox();
