@@ -134,6 +134,6 @@ export function installMinimap({ document, window, canvas, viewport, viewId, fal
     if (disposed) return;
     show(false); disposed = true; unsubscribe(); observer?.disconnect(); abort.abort();
   }
-  on(window, 'pagehide', dispose);
+  on(window, 'pagehide', event => { if (event.currentTarget === panel.ownerDocument.defaultView) dispose(); });
   return { refresh, sync, cancel, dispose };
 }
