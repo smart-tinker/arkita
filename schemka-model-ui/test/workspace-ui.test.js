@@ -114,6 +114,7 @@ test('F1 opens the relevant offline article without canceling text or mutating t
     [["smart-link-tool", "smart-link-dialog"], 'palette'],
     [["git-button"], 'git'],
     [["workspace-button", "workspace-toggle-catalog", "workspace-toggle-palette", "workspace-reset", "workspace-fullscreen"], 'workspace'],
+    [["extensions-button"], 'extensions'],
     [["model-analysis-button", "help-button", "tutorial-button", "context-hints-toggle", "profile-button", "about-button"], 'overview'],
   ];
   for (const [commands, topic] of menuTopics) for (const command of commands) {
@@ -283,4 +284,23 @@ test('adopting newer workspace preferences cancels an in-flight drag without wri
   h.preferences.adopt(next);
   assert.equal(h.ui.active, false); assert.equal(handle.hidden, true); assert.equal(h.ui.settings.paletteWidth, 390);
   h.pointer(h.dom.window, 'pointerup'); assert.equal(h.writes.length, 0); assert.deepEqual(h.preferences.snapshot, next); assert.deepEqual(h.capture(), before);
+});
+
+test('extension Help cards are plain text, update immediately and fall back when removed', t => {
+  const h = setup(t), before = h.capture();
+  const entry = { compatibility: { compatible: true }, manifest: { id: 'guide', name: 'Guide',
+    contribution: { cards: [{ id: 'intro', title: '<img> Start', text: '<script>literal</script>\nSecond line' }] } } };
+  const menu = h.document.querySelector('.app-menu [data-command="extensions-button"]');
+  assert.equal(helpContext(menu), 'extensions');
+  h.ui.setExtensionCards([entry]); h.ui.openHelp('extensions');
+  const card = h.document.querySelector('[data-help-topic="extension:guide/intro"]');
+  assert.equal(card.textContent, '<img> Start'); card.click();
+  assert.equal(h.$('help-article').querySelector('p').textContent, entry.manifest.contribution.cards[0].text);
+  assert.equal(h.$('help-article').querySelector('script,img'), null);
+  h.ui.setExtensionCards([]);
+  assert.equal(h.$('help-article').querySelector('h3').textContent, 'Начало работы');
+  assert.equal(h.document.querySelector('[data-help-topic="extension:guide/intro"]'), null);
+  h.ui.setExtensionCards([{ ...entry, compatibility: { compatible: false } }]);
+  assert.equal(h.document.querySelector('[data-help-topic="extension:guide/intro"]'), null);
+  assert.deepEqual(h.capture(), before);
 });

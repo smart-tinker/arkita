@@ -14,6 +14,7 @@ const HELP = [
   ['views', 'Представления и viewpoint', 'Представления используют общие концепты и собственные координаты рисунков. Дублирование вида сохраняет общие концепты. Viewpoint ограничивает canvas, палитру и список «Добавить в этот вид…»; исключённые записи остаются в модели и отмечаются в каталоге как скрытые. Снимите viewpoint, чтобы добавить их в этот вид. Удаление из вида отличается от удаления концепта из всей модели.'],
   ['clipboard', 'Копирование фрагмента', 'На полотне Ctrl+C копирует выбранный фрагмент. Ctrl+V создаёт новые рисунки общих концептов; Ctrl+Shift+V создаёт независимые концепты и рисунки. Одна вставка отменяется одним Undo. Перед вставкой редактор проверяет совместимость и актуальность фрагмента.'],
   ['git', 'Работа через Git', 'Сохранение записывает модель на диск. Commit фиксирует локальную версию. Push публикует коммиты в выбранную удалённую ветку. Получение и объединение изменений проходит проверку модели; неразрешённые конфликты требуют явного выбора. Ошибка сети не отменяет уже созданный локальный commit.'],
+  ['extensions', 'Локальные расширения', 'В меню «Справка → Локальные расширения» можно просмотреть, установить или удалить локальный пакет карточек. Установка требует подтверждения. Карточки содержат только текст и не изменяют модель.'],
   ['workspace', 'Панели и клавиатура', 'Меню «Вид → Рабочее пространство» меняет локальные настройки дерева и палитры. «Восстановить панели» возвращает исходную компоновку. F1 открывает справку по текущей области, F11 включает или выключает полный экран. Эти действия не меняют модель и историю.'],
 ];
 const TUTORIAL = [
@@ -72,6 +73,7 @@ const MENU_HELP_TOPICS = new Map([
   ['tutorial-button', 'overview'],
   ['context-hints-toggle', 'overview'],
   ['profile-button', 'overview'],
+  ['extensions-button', 'extensions'],
   ['about-button', 'overview'],
 ]);
 
@@ -79,6 +81,7 @@ export function helpContext(element) {
   if (element?.closest('#model-search-region,.catalog')) return 'catalog';
   if (element?.closest('.toolbox')) return 'palette';
   if (element?.closest('#inspector-panel,#metadata-dialog,#documentation-dialog,#object-properties-dialog')) return 'properties';
+  if (element?.closest('#extensions-dialog')) return 'extensions';
   if (element?.closest('#git-dialog')) return 'git';
   if (element?.closest('#file-dialog')) return 'files';
   if (element?.closest('#view-tabs,#viewpoint-dialog')) return 'views';
@@ -247,8 +250,12 @@ export function installWorkspace({ document, window, blocked, status, openDialog
   const nav = document.createElement('nav'); nav.className = 'help-navigation'; nav.setAttribute('aria-label', 'Разделы справки');
   const article = document.createElement('section'); article.id = 'help-article';
   const articleTitle = document.createElement('h3'), articleBody = document.createElement('p'); article.append(articleTitle, articleBody);
+  const extensionTopics = new Map();
+  let activeTopic = 'overview', extensionSignature = '';
   function showArticle(key) {
-    const found = HELP.find(item => item[0] === key) || HELP[0];
+    activeTopic = key;
+    const found = extensionTopics.get(key) || HELP.find(item => item[0] === key) || HELP[0];
+    articleBody.classList.toggle('documentation-text', extensionTopics.has(key));
     articleTitle.textContent = found[1]; articleBody.textContent = found[2];
     original.hidden = found[0] !== 'overview'; $('help-tutorial').hidden = key !== 'tutorial'; article.hidden = key === 'tutorial';
     for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.helpTopic === key));
@@ -288,6 +295,31 @@ export function installWorkspace({ document, window, blocked, status, openDialog
   for (const [key, title] of [...HELP, ['tutorial', 'Учебный сценарий']]) {
     const button = document.createElement('button'); button.type = 'button'; button.dataset.helpTopic = key; button.textContent = title;
     button.addEventListener('click', () => showArticle(key)); nav.append(button);
+  }
+  const extensionNav = document.createElement('div'); extensionNav.className = 'help-navigation';
+  extensionNav.setAttribute('aria-label', 'Карточки расширений'); nav.append(extensionNav);
+  function setExtensionCards(entries) {
+    const packs = entries.filter(entry => entry.compatibility.compatible).map(entry => entry.manifest);
+    const signature = JSON.stringify(packs);
+    if (signature === extensionSignature) return;
+    extensionSignature = signature;
+    const focused = extensionNav.contains(document.activeElement) ? document.activeElement.dataset.helpTopic : null;
+    extensionTopics.clear(); extensionNav.replaceChildren();
+    for (const pack of packs) {
+      const group = document.createElement('div'), title = document.createElement('p');
+      group.setAttribute('role', 'group'); group.setAttribute('aria-label', pack.name); title.textContent = pack.name; group.append(title);
+      for (const card of pack.contribution.cards) {
+        const key = 'extension:' + pack.id + '/' + card.id;
+        extensionTopics.set(key, [key, card.title, card.text]);
+        const button = document.createElement('button'); button.type = 'button'; button.dataset.helpTopic = key; button.textContent = card.title;
+        button.addEventListener('click', () => showArticle(key)); group.append(button);
+      }
+      extensionNav.append(group);
+    }
+    if (activeTopic.startsWith('extension:') && !extensionTopics.has(activeTopic)) showArticle('overview');
+    else showArticle(activeTopic);
+    if (focused) ([...nav.querySelectorAll('button')].find(button => button.dataset.helpTopic === focused)
+      || nav.querySelector('[data-help-topic="overview"]'))?.focus();
   }
   const actions = help.querySelector('.dialog-actions'); help.insertBefore(nav, actions); help.insertBefore(article, actions); help.insertBefore(tutorial, actions); help.insertBefore(original, actions);
   function openHelp(key = 'overview') {
@@ -329,5 +361,5 @@ export function installWorkspace({ document, window, blocked, status, openDialog
   const detachedObserver=new window.MutationObserver(() => { finishResize(); paint(); });detachedObserver.observe(document.body,{attributes:true,attributeFilter:['data-palette-detached','data-catalog-detached']});window.addEventListener('pagehide',()=>{detachedObserver.disconnect();sizeObserver?.disconnect();});
   preferences?.subscribe((value,changed) => { if (changed.includes('workspace')) { finishResize(); settings = value.workspace; paint(); } });
   paint();
-  return { open, openHelp, openContextHelp:target=>openHelp(helpContext(target)), revealPanel, get active() { return resize !== null; }, get settings() { return structuredClone(settings); } };
+  return { open, openHelp, setExtensionCards, openContextHelp:target=>openHelp(helpContext(target)), revealPanel, get active() { return resize !== null; }, get settings() { return structuredClone(settings); } };
 }
