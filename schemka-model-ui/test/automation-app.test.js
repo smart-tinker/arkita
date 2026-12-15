@@ -360,6 +360,7 @@ test('actual app explicitly selects and runs only the chosen installed automatio
     { ...EXAMPLE_AUTOMATION, id: 'arkita.test-selection-beta', name: 'Beta view package', description: 'Read Beta view only.', steps: [{ action: 'query', query: { kind: 'view', ids: [betaView] } }] }
   ];
   let nextManifest = 0;
+  let savedBytes;
   const h = await setup(t, {
     async openProject() { return { status: 'opened', name: 'automation-selection.arkita', bytes: Uint8Array.from(original) }; },
     async readExternalFiles(kind) {
@@ -367,12 +368,25 @@ test('actual app explicitly selects and runs only the chosen installed automatio
       const manifest = manifests[nextManifest++];
       assert.ok(manifest, 'Only the two synthetic package imports are expected');
       return { status: 'opened', files: [{ bytes: new TextEncoder().encode(JSON.stringify(manifest)) }] };
+    },
+    async saveProject(bytes) {
+      savedBytes = Buffer.from(bytes);
+      return { status: 'saved', name: 'automation-selection.arkita' };
     }
   });
   const { $ } = h, tick = () => new Promise(resolve => setImmediate(resolve));
+  async function saveBytes() {
+    savedBytes = undefined;
+    $('file-button').click();
+    $('save-project').click();
+    await tick();
+    assert.ok(savedBytes, $('file-feedback').textContent);
+    $('file-dialog').close();
+    return savedBytes;
+  }
   $('file-button').click(); $('desktop-open-project').click(); await tick(); $('load-project').click(); await tick();
   assert.equal($('file-dialog').open, false, $('file-feedback').textContent);
-  const before = await h.download();
+  const before = await saveBytes();
   assert.deepEqual(before, original);
   const snapshot = () => ({
     dirty: $('file-state').dataset.dirty, history: $('history-state').textContent,
@@ -403,7 +417,7 @@ test('actual app explicitly selects and runs only the chosen installed automatio
   $('automation-close').click();
   assert.equal($('automation-report').textContent, '');
   assert.deepEqual(snapshot(), beforeState);
-  assert.deepEqual(await h.download(), before);
+  assert.deepEqual(await saveBytes(), before);
 
   openAutomationEditor(h);
   assert.equal($('automation-choice').value, manifests[0].id);
@@ -424,6 +438,6 @@ test('actual app explicitly selects and runs only the chosen installed automatio
 
   $('automation-close').click();
   assert.deepEqual(snapshot(), beforeState);
-  assert.deepEqual(await h.download(), before);
+  assert.deepEqual(await saveBytes(), before);
 });
 
