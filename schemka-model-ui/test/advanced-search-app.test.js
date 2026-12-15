@@ -370,6 +370,7 @@ test('app property suggestions track creation, rename and deletion in the select
   input('advanced-property-new-key', 'ProbeRenamed'); h.$('advanced-property-rename').click(); await apply();
   assert.equal(keys().includes('ProbeNew'), false); assert.ok(keys().includes('ProbeRenamed'));
   assert.deepEqual(values('ProbeRenamed'), ['amber']); assert.deepEqual(values('ProbeBeta'), ['blue']);
+  input('advanced-property-key', 'ProbeRenamed');
   h.$('advanced-property-remove').click(); await apply();
   assert.equal(keys().includes('ProbeRenamed'), false); assert.deepEqual(values('ProbeRenamed'), []);
   h.$('advanced-search-close').click();
