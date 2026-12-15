@@ -382,9 +382,16 @@ test('Exchange import validates exact XML before preview and proposes a separate
   assert.equal(checked.schema.version, '3.1');
   assert.equal(error.textContent, '');
   const report = h.$('interchange-report');
-  assert.deepEqual([...report.querySelectorAll(':scope > p')].slice(-2).map(row => row.textContent), [
+  const languageFallback = id => `${id}/name: запрошенный язык ru отсутствует; выбран (без языка).`;
+  assert.match(report.firstElementChild.textContent, /^Добавить:/);
+  assert.deepEqual([...report.querySelectorAll(':scope > p:not(:first-child)')].map(row => row.textContent), [
+    'Exchange XSD 3.1 (Preliminary): проверка схемы не подтверждает семантическую эквивалентность ArchiMate 3.1/3.2 и 4. UNKNOWN отношения не объявляются допустимыми.',
+    languageFallback(projectId),
     'Метки xml:lang не хранятся в native модели; текст выбранного языка сохранён.',
     `${sourceId}/name: дополнительный язык en не перенесён: Source translation.`,
+    languageFallback(targetId),
+    languageFallback(relationId),
+    languageFallback(viewId),
   ]);
   assert.equal(apply.disabled, true);
   assert.deepEqual(h.calls, []);
