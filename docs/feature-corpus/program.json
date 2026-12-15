@@ -919,15 +919,24 @@
       "title": "Поиск по имени и документации всей модели",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/src/model-search.js",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/model-search.test.js#L13-L29",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L43-L53",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L237-L267",
+        "https://github.com/smart-tinker/arkita/pull/94",
+        "https://github.com/smart-tinker/arkita/pull/312"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Поиск находит совпадения в именах/документации элементов, отношений и представлений согласно включённым полям; палитра типов не подменяет поиск модели.",
+        "Результаты сохраняют IDs и путь; пустой запрос, отсутствие совпадений и сброс фильтра имеют различимые состояния."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Whole-model typed records include documentation and paths; basic search distinguishes empty/no match and clear. Installed Windows/userVM remains UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -956,19 +965,24 @@
       "title": "Фильтры типов, представлений и специализаций",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/src/advanced-search.js#L24-L46",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/model-search-bulk.test.js#L22-L40",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L180-L193",
-        "https://github.com/smart-tinker/arkita/pull/130",
-        "https://github.com/smart-tinker/arkita/actions/runs/45914783155"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/src/model-search.js",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L32-L34",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L93-L115",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L22-L40",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L308-L318",
+        "https://github.com/smart-tinker/arkita/pull/312"
       ],
-      "remaining": "No exact UI receipt yet combines text with multiple types and specializations, current-catalog refresh, and reset while preserving a collapsed branch. Existing evidence covers parts of filtering and refresh; no functional defect is confirmed. Installed Windows/native acceptance remains UNRUN.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Можно сочетать несколько типов и специализаций с текстом; правило сочетания фильтров показано в интерфейсе.",
+        "Список берётся из актуального каталога модели; сброс возвращает все подходящие объекты без потери свёрнутости веток."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Source and tests read at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. The model-search test covers text with type/view filters and profile filters separately; the UI declares AND across filters/OR within lists and refreshes after deleting an owner/changing a profile. CI 45914783155 is the exact synced #130 test-profile run; it is supporting suite evidence, not a full A-EDITOR-027 acceptance scenario. Status remains acceptance-pending.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Combined type/view/profile filters use current model vocabulary; UI states AND across lists, OR within a list. Reset restores unrestricted lists and disclosure. Installed Windows/userVM remains UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -997,15 +1011,23 @@
       "title": "Поиск по пользовательским свойствам",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/src/model-search.js#L74-L96",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L22-L40",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L284-L321",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L93-L96",
+        "https://github.com/smart-tinker/arkita/pull/312"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Пользователь выбирает один или несколько ключей; повторяющиеся ключи и пустые значения обрабатываются явно.",
+        "Совпадение в отключённом поле не выдаётся за результат; после изменения свойства выдача обновляется без перезагрузки модели."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Selected property keys, repeated and empty values, disabled fields and explicit refresh after edits are covered. Refresh does not reload the model. Installed Windows/userVM remains UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -1034,15 +1056,24 @@
       "title": "Регистрозависимый поиск и регулярные выражения",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/src/model-search.js",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L22-L40",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L66-L78",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/model-search-task.test.js#L8-L39",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L32-L34",
+        "https://github.com/smart-tinker/arkita/pull/312"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Переключение регистра корректно для кириллицы; некорректное выражение объясняется рядом с запросом и не стирает модель.",
+        "Дорогое выражение не блокирует интерфейс без возможности отмены; совместимость с Java-regex Archi не обещается без отдельного конвертера."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Unicode case and invalid expressions are checked; worker cancellation/timeout and refusal to run regex on the UI thread are covered. No Java compatibility claimed. Installed Windows/userVM remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1062,15 +1093,25 @@
       "title": "Управление фильтрами и состоянием дерева",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/model-search.test.js#L60-L85",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L237-L321",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L324-L365",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/model-search-app.test.js#L123-L174",
+        "https://github.com/smart-tinker/arkita/pull/312",
+        "https://github.com/smart-tinker/arkita/pull/325",
+        "https://github.com/smart-tinker/arkita/pull/327"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Отключение поиска возвращает ранее раскрытые ветки; режим всех папок позволяет выбрать папку без совпадений.",
+        "Обновление после изменения модели не создаёт дублей или устаревшего выбора; сброс фильтров имеет понятный полный результат."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Folder disclosure, showing/selecting unmatched folders, full reset, invalidation and explicit refresh preserve exact IDs and history. Explicit navigation remains in effect after clear. Installed Windows/userVM remains UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -1099,21 +1140,22 @@
       "title": "Поиск и замена имён в каталоге",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/src/advanced-search.js#L24-L56",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/src/model-search.js",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/model-search-bulk.test.js#L55-L80",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L32-L52",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L202-L209",
-        "https://github.com/smart-tinker/arkita/pull/94",
-        "https://github.com/smart-tinker/arkita/actions/runs/45904491933"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L180-L195",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L55-L67",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L296-L372",
+        "https://github.com/smart-tinker/arkita/pull/318"
       ],
-      "remaining": "Existing tests cover separate preview/cancel/Undo, shared-owner deduplication, exact affected owners, and search navigation. Remaining: one criterion-level selected-model Replace All scenario across case/whole-word/folder/relationship options, preview IDs/count, shared concept once, and safe cancel/apply/Undo. No product defect is confirmed; installed Windows/native acceptance remains UNRUN.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Параметры учитывают регистр, целое слово, включение папок/отношений и выбранную модель; область нескольких моделей требует A-EDITOR-005.",
+        "Перед Replace All видны количество и список затронутых IDs; отмена безопасна, одна операция переименовывает каждый общий концепт один раз."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Source and tests read at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. PR #94 head 4b2b5724faf362998dbdcf7e4f6b491cabda62d1 merged as 4c5bbfcefc64db43d31f7b9e237537006bd69144; exact CI 45904491933, CodeQL 45904491979 and Dependency Review 45904492001 passed, with independent scoped source review PASS. Its direct scope is model-wide navigation/current-result invalidation; it does not prove the full Replace All option matrix. Status remains acceptance-pending.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Case, whole word, folder/relationship scope, exact preview IDs/count, Cancel and one Apply/Undo are covered within the current model. Installed Windows/userVM remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1294,25 +1336,22 @@
       "title": "Поиск и замена имён в текущем представлении",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/src/advanced-search.js#L28-L56",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L79-L112",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search.test.js#L113-L179",
-        "https://github.com/smart-tinker/arkita/pull/94",
-        "https://github.com/smart-tinker/arkita/actions/runs/45904491933",
-        "https://github.com/smart-tinker/arkita/actions/runs/45904491979",
-        "https://github.com/smart-tinker/arkita/actions/runs/45904492001",
-        "https://github.com/smart-tinker/arkita/pull/136",
-        "https://github.com/smart-tinker/arkita/actions/runs/45923723888",
-        "https://github.com/smart-tinker/arkita/actions/runs/45923723846",
-        "https://github.com/smart-tinker/arkita/actions/runs/45923723900"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L66-L78",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L114-L178",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L93-L104",
+        "https://github.com/smart-tinker/arkita/pull/136"
       ],
-      "remaining": "Current-view navigation, title exclusion, hidden-viewpoint policy, shared-concept deduplication, preview and exact Undo are covered by the linked source/CI receipts. Installed Windows/userVM acceptance remains UNRUN; no additional functional defect was confirmed.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Результат выделяет точное изображение и раскрывает его камерой; повторные изображения одного концепта не вызывают повторную замену строки.",
+        "Перед заменой ясно, что имя общее и изменится в других views; скрытые viewpoint объекты учитываются по выбранной и показанной политике."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Source and tests read at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. PR #94 head 4b2b5724faf362998dbdcf7e4f6b491cabda62d1 merged as 4c5bbfcefc64db43d31f7b9e237537006bd69144; CI 45904491933, CodeQL 45904491979 and Dependency Review 45904492001 passed. PR #136 head e5908ef6822317236aaf7443738e3470f083ceda merged as 9659f3ceff29dabdf9e09d1ab66ca893a07dfbbf; CI 45923723888, CodeQL 45923723846 and Dependency Review 45923723900 passed. The latter covers title exclusion, visibility modes, shared owner/drawing behavior and byte-exact Undo. Status remains acceptance-pending; installed/native Windows acceptance is UNRUN.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Active-view search reveals exact drawings and deduplicates shared owners; visibility policy and shared-name effects are explicit. Installed Windows/userVM remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3801,15 +3840,23 @@
       "title": "Подсказки уже используемых имён и значений свойств",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L107-L115",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/src/bulk-metadata.js#L50-L56",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L400-L423",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L193-L207",
+        "https://github.com/smart-tinker/arkita/pull/324"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Имена предлагаются из текущей модели; значения отфильтрованы по выбранному имени и не смешивают другое открытое содержимое.",
+        "Новое, переименованное или удалённое свойство обновляет подсказки; выбор подсказки не меняет других объектов."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Suggestions derive only from the active model, values filter by key; create/rename/delete refresh suggestions without changing other owners. Suggestion input alone does not apply a command. Installed Windows/userVM remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3828,15 +3875,23 @@
       "title": "Порядок и сортировка пользовательских свойств",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/src/bulk-metadata.js#L122-L130",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L124-L132",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L218-L235",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L425-L443",
+        "https://github.com/smart-tinker/arkita/pull/324"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Перенос одной/нескольких записей и сортировка по имени имеют стабильный результат при повторяющихся ключах.",
+        "Порядок переживает Save/Load и Undo; визуальная сортировка и изменение сохранённого порядка не выдаются друг за друга."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Multiple row move and stable duplicate-key sort change saved order. Separate Save/Load and originating-session Undo are covered; no native file dialog claim. Installed Windows/userVM remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3855,25 +3910,25 @@
       "title": "Массовое добавление известных свойств",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/src/bulk-metadata.js#L4-L17",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/src/bulk-metadata.js#L80-L131",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/model-search-bulk.test.js#L85-L122",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search-app.test.js#L129-L168",
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/src/bulk-metadata.js",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L104-L122",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L176-L216",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L33-L40",
         "https://github.com/smart-tinker/arkita/pull/130",
-        "https://github.com/smart-tinker/arkita/actions/runs/45907848245",
-        "https://github.com/smart-tinker/arkita/actions/runs/45914783155",
-        "https://github.com/smart-tinker/arkita/actions/runs/45914783028",
-        "https://github.com/smart-tinker/arkita/actions/runs/45914782951",
-        "https://github.com/smart-tinker/arkita/pull/55",
-        "https://github.com/smart-tinker/arkita/actions/runs/43644090808"
+        "https://github.com/smart-tinker/arkita/pull/319",
+        "https://github.com/smart-tinker/arkita/pull/324"
       ],
-      "remaining": "Core tests/CI cover preservation of existing values, missing-mode no-op/repeat, first-wins duplicates, and all-mode duplicate preservation; UI evidence covers preview/apply and save/reopen in all mode. Remaining UI evidence: Cancel after preview of a multi-entry add leaves bytes/history unchanged. No product defect is confirmed; installed Windows/userVM acceptance remains UNRUN.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Пользователь различает добавление всех выбранных записей и только отсутствующих имён; предварительно видно, что будет добавлено.",
+        "Существующие значения не перезаписываются незаметно, повторное добавление отсутствующих имён является no-op; отмена не добавляет часть набора."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Source and tests read at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. PR #130 head 3779d43d71888ce719284a3a02f387574d620ae0 merged as 368533498f8d8de1c2f884ae815100fa5f0b01cf. Test-only RED run 45907848245 failed for the intended extra x=B; exact synced GREEN CI 45914783155 passed on Ubuntu/Windows, with CodeQL 45914783028 and Dependency Review 45914782951 passing. PR #55 UI tests/CI 43644090808 support add/save/reopen behavior. Status remains acceptance-pending; native acceptance is UNRUN.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. All versus missing modes, duplicate handling, unchanged existing values, repeated missing no-op and cancellation are covered. Installed Windows/userVM remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3920,15 +3975,24 @@
       "title": "Пользовательские свойства при множественном выборе",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "docs/feature-corpus/editor.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/src/bulk-metadata.js",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L145-L163",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L153-L175",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L445-L465",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L211-L218",
+        "https://github.com/smart-tinker/arkita/pull/324"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Видны общие имена, одинаковые значения и индикатор различий; маркер различий никогда не сохраняется как пользовательское значение.",
+        "Добавление/изменение/удаление действует только в показанной области; остальные свойства сохраняются, неоднозначная сортировка группы недоступна с объяснением."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Mixed/common values, fixed selected owners, individual data preservation and disabled group ordering with explanation are covered. One Undo restores original bytes. Installed Windows/userVM remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4586,26 +4650,25 @@
       "title": "Глобальный менеджер пользовательских свойств",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
+        "docs/feature-corpus/advanced.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/src/bulk-metadata.js",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L85-L101",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L67-L175",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L220-L238",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/metadata-contract.test.js",
         "https://github.com/smart-tinker/arkita/pull/55",
-        "https://github.com/smart-tinker/arkita/actions/runs/43644090808",
-        "https://github.com/smart-tinker/arkita/pull/72",
-        "https://github.com/smart-tinker/arkita/actions/runs/45901545832",
-        "https://github.com/smart-tinker/arkita/actions/runs/45901545779",
-        "https://github.com/smart-tinker/arkita/actions/runs/45901545844",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/src/bulk-metadata.js#L4-L17",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/model-search-bulk.test.js#L85-L122",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search-app.test.js#L66-L126",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-ui/test/advanced-search-app.test.js#L129-L168",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/fixtures/metadata-compatibility.js#L25-L49",
-        "https://github.com/smart-tinker/arkita/blob/3afc01a1e72251bc9610730e6d772580dcc755c6/schemka-model-core/test/metadata-contract.test.js#L34-L68"
+        "https://github.com/smart-tinker/arkita/pull/72"
       ],
-      "remaining": "Installed Windows/userVM acceptance remains UNRUN. Keep format behavior versioned: v4 row-backed properties may repeat keys; legacy object maps remain unique-key, while raw duplicate JSON object keys and malformed tuple rows are refused. No product defect was established by the linked source/test evidence.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Счётчик учитывает всех владельцев, поддержанных текущим unique-key контрактом Arkita; preview перечисляет затронутые записи. Несовместимые повторные ключи внешнего источника требуют отчёта или отказа, а не неявной смены формата.",
+        "Коллизия имён обрабатывается явно; отмена не меняет данные, Undo восстанавливает имена, значения и порядок."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Read source at exact main 3afc01a1e72251bc9610730e6d772580dcc755c6. PR #55 head 37a332abf9cec3f033c5acabb7c6ea7aa0f23cc0 merged as 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; exact CI 43644090808 passed Ubuntu and Windows. PR #72 head ed2dfb7a789318acf52962b617c79eac6f932fdb merged as 8329a07e985691e89d3ee2ec8cafe82adc3def83; exact CI 45901545832, CodeQL 45901545779 and Dependency Review 45901545844 passed. #72 independent scoped source review PASS. V4 array-backed duplicate rows are preserved; object-backed encoding rejects duplicate keys. Status remains acceptance-pending; installed/native acceptance is UNRUN.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Global counts and affected records, explicit collision handling, Cancel, rename/delete and Undo are covered. V4 ordered duplicate records are preserved; incompatible object-key encodings are rejected. Installed Windows/userVM remains UNRUN.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -9825,15 +9888,26 @@
       "title": "Состояние поиска и порядок дерева",
       "family": "search",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#search"
+        "docs/feature-corpus/extensions.md",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/model-search.test.js#L77-L85",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/model-search.test.js#L119-L131",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L181-L193",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L237-L321",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/model-search-app.test.js#L123-L174",
+        "https://github.com/smart-tinker/arkita/pull/312",
+        "https://github.com/smart-tinker/arkita/pull/320",
+        "https://github.com/smart-tinker/arkita/pull/325",
+        "https://github.com/smart-tinker/arkita/pull/327"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "После очистки фильтра восстановить прежний контекст, если объект существует; состояние фильтра отображать явно. Порядок названий с числами детерминирован; переименование, удаление или изменение профиля обновляет результаты без перезапуска. Кириллица, одинаковые названия и `1/2/10` входят в фикстуру."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Numeric Cyrillic ordering and equal-name distinct IDs are deterministic. Rename/delete/profile changes invalidate or refresh results without model reload; advanced search requires explicit refresh. Reset preserves context unless navigation was explicitly requested. Installed Windows/userVM remains UNRUN.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -11150,5 +11224,17 @@
     "closed_criteria": 0,
     "windows_acceptance_unrun": 40,
     "record_count": 339
+  },
+  "issue13_group47_update": {
+    "updated_at": "2026-12-15",
+    "main_sha": "03b5aab36509b9b38b987e9cb6ec3b60572f9c57",
+    "main_ci": 49666899703,
+    "main_codeql": 49666899765,
+    "scope": "Only issue #13 group 47: 13 source/automated criteria; #324 property suggestions/order/mixed selection and #327 reset versus explicit navigation. Historical scoped evidence remains separate. Advanced search needs explicit refresh. Installed Windows/userVM remains UNRUN.",
+    "records": 339,
+    "accepted": 13,
+    "alias": "A-EDITOR-126 remains alias of A-ADV-020",
+    "pr_324_merge": "f1fe30b85d760fa2dd56cbf42fce95907fc7e3df",
+    "pr_327_merge": "03b5aab36509b9b38b987e9cb6ec3b60572f9c57"
   }
 }
