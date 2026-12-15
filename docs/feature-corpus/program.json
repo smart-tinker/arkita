@@ -3,7 +3,7 @@
   "scope": "All applicable recorded Archi → Arkita requirements before final local Windows acceptance; no new exclusions by implementation difficulty.",
   "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
   "historical_baseline": "d075e67c7ca6e7720f537102e245a59f53808b32",
-  "updated_at": "2026-12-11",
+  "updated_at": "2026-12-15",
   "record_count": 339,
   "method": "Current release preparation separates source implementation from acceptance. previous_inventory preserves the prior eb643c46-era current_status/evidence/remaining/verification without rewriting coverage.json/cards. acceptance-pending does not mean implemented or accepted; follow implementation_ledger for current routes, tests and limits. closed_criteria still requires criterion-level exact-source checks and reviewed/merged PR evidence.",
   "issues": {
@@ -10588,15 +10588,26 @@
       "title": "Пакетные изменения через команды",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#extensions"
+        "docs/feature-corpus/extensions.md#L63",
+        "schemka-model-core/src/automation.js#L29-L80",
+        "schemka-model-core/test/automation.test.js#L9-L45",
+        "schemka-model-ui/src/automation-ui.js#L29-L63",
+        "schemka-model-ui/test/automation-app.test.js#L237-L311",
+        "schemka-model-ui/test/browser-smoke.mjs#L875-L947",
+        "https://github.com/smart-tinker/arkita/pull/157",
+        "https://github.com/smart-tinker/arkita/actions/runs/46080008711",
+        "https://github.com/smart-tinker/arkita/actions/runs/46080008718",
+        "https://github.com/smart-tinker/arkita/actions/runs/46080008654"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/userVM and packaged-renderer acceptance remain UNRUN. This acceptance is limited to current source, tests, and the reviewed Chromium workflow.",
       "issue": 57,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Скриптовое переименование, заполнение свойств или создание набора объектов проходит существующую валидацию. Перед применением доступен перечень изменений; отмена, исключение и устаревшая ревизия не оставляют части пакета. Undo восстанавливает единый пакет; прямой обход store не входит в API."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current main 18a80c66bacc89e99046ddff29a6a51831447797 contains reviewed PR #157 (head c0542aecd2a8e1d44b1468659f60ee0dfa3cd362; merge 6773f77e0b78a4a583d3bdba3947d2ab581b6f0c). Exact-head CI 46080008711, CodeQL 46080008718, and Dependency Review 46080008654 succeeded. The scoped Chromium smoke covers preview/Apply, Save/Open/Save byte equality, and one Undo restoring the baseline; source tests cover validation, atomic rejection/stale revision, and one-command transaction undo. Independent source review was PASS. No installed Windows or userVM claim.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10619,15 +10630,26 @@
       "title": "Запуск и диагностика автоматизаций",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#extensions"
+        "docs/feature-corpus/extensions.md#L64",
+        "schemka-model-core/src/automation.js#L29-L80",
+        "schemka-model-core/test/automation.test.js#L9-L45",
+        "schemka-model-ui/src/automation-ui.js#L29-L63",
+        "schemka-model-ui/test/automation-app.test.js#L25-L196",
+        "schemka-model-ui/test/automation-app.test.js#L281-L445",
+        "https://github.com/smart-tinker/arkita/pull/285",
+        "https://github.com/smart-tinker/arkita/actions/runs/49457051161",
+        "https://github.com/smart-tinker/arkita/actions/runs/49457051150",
+        "https://github.com/smart-tinker/arkita/actions/runs/49457051296"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/userVM and packaged-renderer acceptance remain UNRUN. The supported automation API is limited to model.read/model.write; file, network, and arbitrary-code capabilities are not granted or claimed by this acceptance.",
       "issue": 57,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Пользователь выбирает локальную автоматизацию, видит входную модель, запуск, результат и ошибку со строкой. Консоль не перехватывает фокус во время редактирования. Доступ к файлам/сети задаётся отдельно от API модели, а пример скрипта воспроизводим на тестовой модели. JS-движок, Node-совместимость и расширение `.ajs` заранее не навязываются."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current main 18a80c66bacc89e99046ddff29a6a51831447797 contains reviewed PR #285 (head 8f417083b2b3317f0f21318cb8e41a7b89193dde; merge ba8efe34bab97136e0e44a79e1a5c11603c5dbc2). Exact-head CI 49457051161, CodeQL 49457051150, and Dependency Review 49457051296 succeeded. The selected-automation test verifies selection/dismissal does not run automation, explicit selection runs only Alpha, and model/result, bytes, and history remain unchanged. Existing source/app tests cover the command boundary, diagnostics, and focus behavior; the capability surface grants only model.read/model.write. Independent Model/Data review was PASS. No installed Windows or userVM claim.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
