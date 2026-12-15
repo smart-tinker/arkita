@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, production, richLifecycleFixture } from './app-test-fixture.js';
+import { fixtureId } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -185,4 +186,91 @@ test(`${production ? 'production' : 'source'} property row reorder is saved and 
   assert.deepEqual(deserializeProjectFile(saved).elements.find(item => item.id === fixture.a.elementId).properties, expected);
   await h.load(saved);
   assert.deepEqual(deserializeProjectFile(await h.download()).elements.find(item => item.id === fixture.a.elementId).properties, expected);
+});
+
+test(`${production ? 'production' : 'source'} catalogue folders survive search, property edits and reset`, async t => {
+  const h = await setup(t), { state, a, b } = richLifecycleFixture();
+  const expanded = fixtureId('fld', 1), collapsed = fixtureId('fld', 2);
+  state.folders = [
+    { id: expanded, name: 'Expanded', parentFolderId: null, members: [{ kind: 'element', id: a.elementId }], documentation: '', properties: [] },
+    { id: collapsed, name: 'Collapsed', parentFolderId: null, members: [{ kind: 'element', id: b.elementId }], documentation: '', properties: [] },
+  ];
+  const original = Buffer.from(serializeProjectFile(state));
+  await h.load(original);
+  const folder = id => h.document.querySelector('.catalog details[data-folder-id="' + id + '"]');
+  const checkFolders = () => {
+    assert.ok(folder(expanded)); assert.ok(folder(collapsed));
+    assert.equal(folder(expanded).open, true);
+    assert.equal(folder(collapsed).open, false);
+  };
+  assert.ok(folder(expanded)); assert.ok(folder(collapsed));
+  if (!folder(expanded).open) folder(expanded).querySelector('summary > button').click();
+  if (folder(collapsed).open) folder(collapsed).querySelector('summary > button').click();
+  checkFolders();
+
+  const input = (id, value) => {
+    h.$(id).value = value;
+    h.$(id).dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  };
+  input('model-search', 'Shared collaboration');
+  h.change('model-search-category', 'element');
+  assert.equal(h.$('tree-model').hidden, true);
+  assert.deepEqual([...h.$('model-search-results').querySelectorAll('[data-search-id]')].map(el => el.dataset.searchId), [a.elementId]);
+  h.$('model-search-clear').click();
+  assert.equal(h.$('tree-model').hidden, false);
+  assert.equal(h.$('model-search-category').value, 'all'); checkFolders();
+
+  const command = h.document.querySelector('[data-command="model-search-advanced"]');
+  const openSearch = () => { command.closest('.app-menu').open = true; command.click(); };
+  const ids = () => [...h.$('advanced-search-results').querySelectorAll('.advanced-search-result > p')]
+    .map(el => el.textContent.split(' · ').at(-1)).sort();
+  const search = async () => { h.$('advanced-search-run').click(); await tick(); };
+  openSearch();
+  h.$('advanced-name').click(); h.$('advanced-documentation').click();
+  h.$('advanced-kinds').value = 'element';
+  h.$('advanced-kinds').dispatchEvent(new h.window.Event('change', { bubbles: true }));
+  input('advanced-query', 'Synthetic'); await search();
+  assert.deepEqual(ids(), [a.elementId]);
+  const oldResult = h.$('advanced-search-results').querySelector('.advanced-search-result');
+  h.$('advanced-search-close').click();
+  assert.equal(h.$('undo').disabled, true);
+
+  const element = folder(expanded).querySelector('button[data-element-id="' + a.elementId + '"]');
+  assert.ok(element); element.click();
+  if (!h.$('inspector-panel').open) h.document.querySelector('[data-command="inspector-button"]').click();
+  assert.equal(h.$('inspector-panel').open, true);
+  h.$('object-properties-edit').click();
+  assert.equal(h.$('object-properties-dialog').open, true);
+  const owner = [...h.$('object-properties-fields').querySelectorAll('.property-row')]
+    .find(row => row.querySelector('[name=name]').value === 'owner')?.querySelector('[name=value]');
+  assert.ok(owner); owner.value = 'Updated owner'; owner.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  h.$('object-properties-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(h.$('object-properties-dialog').open, false);
+  const saved = await h.download(), expected = structuredClone(state);
+  expected.elements.find(item => item.id === a.elementId).properties.find(row => row.key === 'owner').value = 'Updated owner';
+  assert.deepEqual(deserializeProjectFile(saved), expected);
+  assert.match(h.$('history-state').textContent, /1 действий/);
+  checkFolders();
+
+  openSearch(); await tick();
+  assert.equal(oldResult.isConnected, false, 'the previous result was replaced after the edit');
+  input('advanced-query', 'Synthetic'); await search();
+  assert.deepEqual(ids(), [], 'the old property value no longer matches');
+  input('advanced-query', 'Updated owner');
+  assert.match(h.$('advanced-search-message').textContent, /Параметры изменены/);
+  await search(); assert.deepEqual(ids(), [a.elementId], 'explicit refresh finds the edited owner');
+  h.$('advanced-search-reset').click(); await tick();
+  assert.equal(h.$('advanced-query').value, '');
+  for (const id of ['kinds', 'types', 'views', 'profiles', 'keys']) assert.equal(h.$('advanced-' + id).selectedOptions.length, 0);
+  for (const id of ['name', 'documentation', 'properties']) assert.equal(h.$('advanced-' + id).checked, true);
+  assert.equal(h.$('advanced-scope').value, 'model');
+  assert.equal(h.$('advanced-visibility').value, 'visible');
+  const allIds = [state.project.id, ...state.elements.map(x => x.id), ...state.junctions.map(x => x.id),
+    ...state.relationships.map(x => x.id), ...state.folders.map(x => x.id),
+    ...state.views.flatMap(x => [x.view.id, ...(x.visualNodes || []).map(y => y.id), ...(x.visualConnectors || []).map(y => y.id)])];
+  assert.deepEqual(ids(), allIds.sort(), 'reset returns each exact model ID once');
+  h.$('advanced-search-close').click(); checkFolders();
+  assert.deepEqual(await h.download(), saved);
+  h.$('undo').click(); assert.deepEqual(await h.download(), original); checkFolders();
+  h.$('redo').click(); assert.deepEqual(await h.download(), saved); checkFolders();
 });

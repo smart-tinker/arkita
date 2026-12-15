@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createStore } from '../../schemka-model-core/src/index.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
+import { fixtureId } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { createController } from '../src/controller.js';
 import { createProjectSession } from '../src/project-session.js';
 import { searchModel, planNameReplacement } from '../../schemka-model-core/src/model-search.js';
@@ -242,3 +243,51 @@ test('normal catalogue owner scope previews common/mixed properties and applies 
  h.$('advanced-search-apply').click(); await tick(); assert.deepEqual(h.store.snapshot.project.properties, [{ key: 'owner', value: 'Team' }]); assert.equal(h.store.snapshot.elements[0].properties.filter(item => item.key === 'owner').every(item => item.value === 'Team'), true); assert.deepEqual(h.store.snapshot.elements[1].properties, h.state.elements[1].properties); assert.equal(h.store.history.undo, 1); h.model.undo(); assert.deepEqual(h.store.exportFiles(), before.files);
  h.dialog.close(); assert.throws(() => h.ui.open({ owners: [{ kind: 'element', id: 'missing' }] }), /устарело/); assert.deepEqual(h.store.exportFiles(), before.files);
 });
+
+test('combined search refreshes selected property and resets filters', async t => {
+  const state = customizationProject();
+  const secondProfile = fixtureId('prf', 2);
+  state.customizationProfiles.push({ ...structuredClone(state.customizationProfiles[0]), id: secondProfile, name: 'Second' });
+  state.elements[1].profileApplications = [{ profileId: secondProfile, values: {} }];
+  const h = await setup(t, undefined, state);
+  const [a, b] = h.state.elements.map(item => item.id);
+  const select = (id, values) => {
+    const el = h.$(id);
+    for (const option of el.options) option.selected = values.includes(option.value);
+    el.dispatchEvent(new h.dom.window.Event('change', { bubbles: true }));
+  };
+  const ids = () => [...h.$('advanced-search-results').querySelectorAll('.advanced-search-result > p')]
+    .map(p => p.textContent.split(' · ').at(-1));
+  select('advanced-types', ['Grouping', 'ApplicationComponent']);
+  select('advanced-profiles', [profileId, secondProfile]);
+  h.input('advanced-query', 'Сервер');
+  await h.submit();
+  assert.deepEqual(ids().sort(), [a, b].sort());
+  assert.match(h.dialog.textContent, /через И; варианты внутри одного списка — через ИЛИ/);
+  select('advanced-profiles', [secondProfile]);
+  await h.submit();
+  assert.deepEqual(ids(), [b]);
+  select('advanced-profiles', [profileId, secondProfile]);
+  select('advanced-keys', ['owner']);
+  h.$('advanced-name').click();
+  h.$('advanced-documentation').click();
+  h.model.execute({ type: 'updateMetadata', owner: { kind: 'element', id: a }, properties: [{ key: 'owner', value: 'Сервер' }, { key: 'owner', value: 'B' }] });
+  h.ui.refresh();
+  await h.submit();
+  assert.deepEqual(ids(), [a]);
+  h.$('advanced-search-results').querySelector('input').click();
+  h.model.execute({ type: 'updateMetadata', owner: { kind: 'element', id: a }, properties: [{ key: 'owner', value: 'Z' }, { key: 'owner', value: 'B' }] });
+  h.ui.refresh();
+  assert.deepEqual(ids(), [], 'stale results are invalidated');
+  assert.match(h.$('advanced-search-message').textContent, /Наймите|Найти \/ обновить/);
+  await h.submit();
+  assert.deepEqual(ids(), [], 'fresh search excludes the disabled name field');
+  h.$('advanced-search-reset').click(); await tick();
+  assert.equal(h.$('advanced-query').value, '');
+  assert.ok([...h.$('advanced-types').selectedOptions].length === 0);
+  assert.ok([...h.$('advanced-profiles').selectedOptions].length === 0);
+  assert.ok(ids().includes(a) && ids().includes(b));
+  assert.equal(new Set(ids()).size, ids().length);
+  assert.equal(h.$('advanced-search-results').querySelector('input:checked'), null);
+});
+
