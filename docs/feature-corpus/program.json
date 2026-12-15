@@ -5429,18 +5429,27 @@
       "title": "Кодировка CSV",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/1",
-        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#exchange-and-csv-follow-up--2026-12-15",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/interchange.test.js#L85-L120",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/interchange.test.js#L169-L173",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/src/csv.js#L16-L23",
+        "https://github.com/smart-tinker/arkita/pull/275",
+        "https://github.com/smart-tinker/arkita/actions/runs/49411507180"
       ],
-      "remaining": "Legacy encodings remain an explicit, separately controlled option. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native CSV acceptance remains UNRUN. The supported encoding choices are UTF-8 and UTF-8 with BOM.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Кириллица, emoji и кавычки проходят экспорт и повторный импорт без повреждения.",
+        "Непредставимый символ не заменяется молча вопросительным знаком."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source ba8efe34bab97136e0e44a79e1a5c11603c5dbc2. Both clauses verified in canonical UTF-8 CSV. PR #275 head 1102c25006eea8fbecff3f6a373e4ee77fb4139d, checkout cc4bb079e8e89f90a27c9173b37d41458891e841, CI 49411507180 tests 42 and 43 PASS on Ubuntu and Windows. Canonical round-trip preserves Cyrillic, emoji, quotes and literal U+FFFD. Export rejects lone high and late low surrogates with file/field diagnostics before returning a package in the canonical, flat and spreadsheet-text modes, preserving source bytes, revision and history. The existing BOM round-trip and invalid UTF-8 import assertions remain.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5953,18 +5962,33 @@
       "title": "Экспорт в Open Group Exchange",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/1",
-        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#exchange-and-csv-follow-up--2026-12-15",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/INTERCHANGE.md#L124-L170",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/exchange-xml.test.js#L59-L273",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/exchange-xml.test.js#L275-L388",
+        "https://github.com/smart-tinker/arkita/pull/282",
+        "https://github.com/smart-tinker/arkita/actions/runs/49433707834",
+        "https://github.com/smart-tinker/arkita/pull/284",
+        "https://github.com/smart-tinker/arkita/actions/runs/49439881524",
+        "https://github.com/smart-tinker/arkita/pull/287",
+        "https://github.com/smart-tinker/arkita/actions/runs/49446233620",
+        "https://github.com/smart-tinker/arkita/pull/289",
+        "https://github.com/smart-tinker/arkita/actions/runs/49451209324"
       ],
-      "remaining": "The route is explicitly Exchange 3.1 Preliminary and does not claim ArchiMate 3.2/4 equivalence. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native Exchange acceptance remains UNRUN. The claim is limited to the pinned Exchange 3.1 Preliminary syntax mapping.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Заявляемая версия формата и все поддержанные поля проверены на fixtures.",
+        "При отсутствии представимого соответствия экспорт даёт отчёт потерь или отказ, а не ложное заявление совместимости."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source ba8efe34bab97136e0e44a79e1a5c11603c5dbc2. Both clauses verified for the pinned Exchange 3.1 Preliminary exporter. PR #284 exact head 8b18e91430de830f450e9a179eb9c02b04db564a, checkout b18f695879b1daa8552f3a33aeafc4d156b46153 and CI 49439881524 exercise the declared version, namespace-aware field matrix, XSD and native round-trip. Unsupported mappings, nonrepresentable values and explicit losses are checked at the adapter boundary. PR #282 reports omitted/normalized fill opacity, #287 reports the emitted minimum size, and #289 reports an omitted native folder label template by ID. Final CI 49451209324 passed the combined Exchange tests 30–35 on Ubuntu and Windows at checkout 929bbf164f9152dec62e4ad68efde8f5bb418804; the tested Exchange blobs match this main.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -6107,7 +6131,7 @@
       "title": "Описательные метаданные экспорта",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
@@ -6116,13 +6140,22 @@
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#exchange-evidence-still-pending",
         "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/exchange-xml.test.js#L9-L11",
         "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/exchange-xml.js#L27-L35",
-        "https://github.com/smart-tinker/arkita/issues/274"
+        "https://github.com/smart-tinker/arkita/issues/274",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#exchange-and-csv-follow-up--2026-12-15",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/exchange-xml.test.js#L141-L164",
+        "https://github.com/smart-tinker/arkita/pull/284",
+        "https://github.com/smart-tinker/arkita/actions/runs/49439881524",
+        "https://github.com/smart-tinker/arkita/pull/287",
+        "https://github.com/smart-tinker/arkita/actions/runs/49446233620"
       ],
-      "remaining": "The Exchange fixture asserts exact dc:creator; rights is supplied and the XML validates, but neither exact rights round-trip nor description is asserted. Verify exact escaped values and empty-field omission in #274. Installed Windows/native acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native Exchange acceptance remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Все заявленные поля имеют однозначный перенос и escaping.",
+        "Пустые метаданные не создают ложных значений; экспорт не меняет модель без отдельного сохранения."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source ba8efe34bab97136e0e44a79e1a5c11603c5dbc2. Both clauses verified for pinned Exchange 3.1 Preliminary. PR #284 head 8b18e91430de830f450e9a179eb9c02b04db564a, checkout b18f695879b1daa8552f3a33aeafc4d156b46153, CI 49439881524 test 31 PASS on both OS. Namespace-aware XML/XSD and import assertions cover exact escaped text and language tags for all 15 Simple Dublin Core fields, including creator, description and rights. Partial and wholly empty metadata are omitted, an unknown field is refused, and original model bytes are unchanged. The test is retained in PR #287 CI 49446233620.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -6179,7 +6212,7 @@
       "title": "Отчёт о расширениях и потерях обмена",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
@@ -6187,13 +6220,25 @@
         "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/exchange-xml.test.js#L9-L12",
         "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/exchange-xml.test.js#L47-L57",
         "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/archi-export-loss.test.js#L26-L34",
-        "https://github.com/smart-tinker/arkita/issues/274"
+        "https://github.com/smart-tinker/arkita/issues/274",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#exchange-and-csv-follow-up--2026-12-15",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/exchange-xml.test.js#L90-L137",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/exchange-xml.test.js#L166-L304",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/exchange-xml.test.js#L390-L400",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/archi-export-loss.test.js#L26-L34",
+        "https://github.com/smart-tinker/arkita/pull/284",
+        "https://github.com/smart-tinker/arkita/actions/runs/49439881524",
+        "https://github.com/smart-tinker/arkita/pull/289",
+        "https://github.com/smart-tinker/arkita/actions/runs/49451209324"
       ],
-      "remaining": "The Exchange fixture asserts the UNKNOWN notice and explicit router loss. It has no relationship drawings, route bends or resources; the separate Archi provenance test is not an Exchange geometry/resource round-trip. Verify retained IDs, drawings and routes, resource losses and UNKNOWN with one fixture in #274. Installed Windows/native acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native Exchange acceptance remains UNRUN. Evidence is scoped to the pinned Exchange syntax adapter and the tested unsupported fields.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Round-trip тест перечисляет сохранённые и утрачиваемые сведения, включая рисунки и ресурсы.",
+        "UNKNOWN семантика не превращается в допустимое отношение."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source ba8efe34bab97136e0e44a79e1a5c11603c5dbc2. Both clauses verified in the pinned Exchange subset. PR #284 tests 30 and 32 list retained IDs, relationship drawings, endpoints, bends and properties and identify omitted or normalized drawing, routing, profile and embedded resource data. A specifically unresolved relationship remains UNKNOWN through reimport, and the diagnostic does not imply semantic conformance. The existing router and vendor/provenance cases remain. PR #289 closes the folder label template loss gap; the same combined suite passed in CI 49451209324 at checkout 929bbf164f9152dec62e4ad68efde8f5bb418804 on Ubuntu and Windows.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10120,7 +10165,7 @@
       "title": "Геометрия и профили при обмене",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
@@ -10128,13 +10173,28 @@
         "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/test/exchange-xml.test.js#L9-L12",
         "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/exchange-xml.js#L43-L55",
         "https://github.com/smart-tinker/arkita/blob/61d5b1ff86a04fc9979678af3ad49664e06e7089/schemka-model-io/src/exchange-xml.js#L89-L97",
-        "https://github.com/smart-tinker/arkita/issues/274"
+        "https://github.com/smart-tinker/arkita/issues/274",
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#exchange-and-csv-follow-up--2026-12-15",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/INTERCHANGE.md#L148-L170",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/exchange-xml.test.js#L118-L137",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/exchange-xml.test.js#L166-L273",
+        "https://github.com/smart-tinker/arkita/blob/ba8efe34bab97136e0e44a79e1a5c11603c5dbc2/schemka-model-io/test/exchange-xml.test.js#L306-L388",
+        "https://github.com/smart-tinker/arkita/pull/282",
+        "https://github.com/smart-tinker/arkita/actions/runs/49433707834",
+        "https://github.com/smart-tinker/arkita/pull/284",
+        "https://github.com/smart-tinker/arkita/actions/runs/49439881524",
+        "https://github.com/smart-tinker/arkita/pull/287",
+        "https://github.com/smart-tinker/arkita/actions/runs/49446233620"
       ],
-      "remaining": "The pinned Exchange fixture covers nested nodes and style; it does not exercise relationship/endpoint IDs, ordered bends, anchor conversion, or unsupported drawing endpoints/profiles in that format. Verify those cases and per-record loss diagnostics in #274. Installed Windows/native acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native Exchange acceptance remains UNRUN. Scope is the pinned syntax adapter without a claim of ArchiMate 3.2/4 semantic equivalence.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "При добавлении адаптера Open Exchange переводить точки крепления, routing и расширения только по явной таблице соответствия.",
+        "Неподдерживаемый профиль, endpoint или отношение отражается в отчёте, а не молча исчезает.",
+        "Round trip проверяет ID, связи, свойства и геометрию в пределах заявленного формата, без обещания полного ArchiMate 3.2↔4 соответствия."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source ba8efe34bab97136e0e44a79e1a5c11603c5dbc2. Verified for the documented pinned Exchange 3.1 geometry and profile mapping. PR #284 head 8b18e91430de830f450e9a179eb9c02b04db564a, checkout b18f695879b1daa8552f3a33aeafc4d156b46153, CI 49439881524 tests 30–32 PASS on both OS. The tests keep actual relationship/drawing IDs, typed ends, ordered bends, stable node geometry and relation properties; anchor conversion and an omitted attached-line drawing are reported by drawing ID with the semantic relation retained. Profile definition/application and embedded resource losses are explicit. Unsupported Influence modifier is rejected despite valid XSD. PR #282 tests fill-opacity loss; PR #287 rechecks the matrix and confirms that size normalization diagnostics match emitted XML and allow zero coordinates and bends.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
