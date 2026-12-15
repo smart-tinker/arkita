@@ -10706,7 +10706,7 @@
       "remaining": "Source and JSDOM acceptance only. Real browser/native focus, installed Windows/userVM and packaged-renderer acceptance remain UNRUN.",
       "issue": 57,
       "closed_criteria": [
-        "Пользователь выбирает локальную автоматизацию, видит входную модель, запуск, результат и ошибку со строкой. Консоль не перехватывает фокус во время редактирования. Доступ к файлам/сети задаётся отдельно от API модели, а пример скрипта воспроизводим на тестовой модели. JS-движок, Node-совместимость и расширение .ajs заранее не навязываются."
+        "Пользователь выбирает локальную автоматизацию, видит входную модель, запуск, результат и ошибку со строкой. Консоль не перехватывает фокус во время редактирования. Доступ к файлам/сети задаётся отдельно от API модели, а пример скрипта воспроизводим на тестовой модели. JS-движок, Node-совместимость и расширение `.ajs` заранее не навязываются."
       ],
       "windows_acceptance": "unrun",
       "verification": "PR #285 head 8f417083b2b3317f0f21318cb8e41a7b89193dde (CI 49457051161, CodeQL 49457051150, DR 49457051296) covers explicit selection/run, input model, result and unchanged bytes/history. PR #295 head 9877abd5ddcb853853a02773bbd9ffbe523bd9b2, merge ca5459e5abd7d8b45c25667fa09b2bd1b333cd10, CI 49487143569, CodeQL 49487143596 and DR 49487143578 succeeded. Execution errors show the selected package and a bounded numbered canonical JSON excerpt matching the reported step/line; unrelated draft, caret and focus are preserved in JSDOM. The line refers to displayed normalized JSON, not the original arbitrary formatting. Only model.read/model.write are granted; file/network/arbitrary code are unsupported. Native focus and installed Windows/userVM and packaged renderer remain UNRUN.",
