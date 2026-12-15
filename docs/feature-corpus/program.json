@@ -427,7 +427,7 @@
       "title": "Создание специализированных концептов из дерева и палитры",
       "family": "catalog",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/specialization-tools.js",
@@ -437,13 +437,21 @@
         "schemka-model-ui/test/catalog-tree-app.test.js",
         "schemka-model-core/test/native-v4.test.js",
         "schemka-model-ui/test/typed-actions.test.js",
-        "schemka-model-ui/test/profile-ui.test.js"
+        "schemka-model-ui/test/profile-ui.test.js",
+        "https://github.com/smart-tinker/arkita/pull/306",
+        "https://github.com/smart-tinker/arkita/actions/runs/49537422149",
+        "https://github.com/smart-tinker/arkita/actions/runs/49537421873",
+        "https://github.com/smart-tinker/arkita/actions/runs/49537421962",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/specialization-menus.test.js#L8"
       ],
-      "remaining": "Провести criterion-specific rendered/native acceptance: совместимость выбранного профиля, модельное создание без view occurrence, корректную ссылку на профиль и обновление доступных специализаций при изменении модели.",
+      "remaining": "Source/DOM scope accepted; installed Windows/userVM acceptance UNRUN.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Пункт показывает базовый тип и специализацию и создаёт корректную ссылку на профиль, а не новый нормативный тип.",
+        "После изменения или удаления профиля меню обновляется; несовместимый или неизвестный профиль не применяется молча."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Tree-originated specialization creation is implemented and covered by core and DOM integration regressions in PR #33 at code-head f1a406dce2ffa23bb4394d9197a2723f5cb59071. Required CI run 43350873840, CodeQL run 43350873897, Dependency Review run 43350873899, and Extended CI run 43406746555 passed on the exact head; Extended results were Windows 292/295 PASS with 3 SKIP and Ubuntu 287/295 PASS with 8 SKIP. Criterion remains acceptance-pending; closed_criteria is empty and installed-user Windows acceptance is unrun.",
+      "verification": "PR #306 a0ba7e3a7dba1dee20bb20f58fe6d9ef43889ebd, merge 59a6135cbb8bd83e25507fdecad88a5e06e3a1fd. Checkout 94795945b492967da793cac9cb3548dadfa0cdde tree equals head. Both OS PR profiles PASS; tree/palette same profile ID, rename/delete and stale/invalid guards. JSDOM only. Historical prior review: Tree-originated specialization creation is implemented and covered by core and DOM integration regressions in PR #33 at code-head f1a406dce2ffa23bb4394d9197a2723f5cb59071. Required CI run 43350873840, CodeQL run 43350873897, Dependency Review run 43350873899, and Extended CI run 43406746555 passed on the exact head; Extended results were Windows 292/295 PASS with 3 SKIP and Ubuntu 287/295 PASS with 8 SKIP. Criterion remains acceptance-pending; closed_criteria is empty and installed-user Windows acceptance is unrun.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -462,19 +470,26 @@
       "title": "Пользовательские папки и вложенная организация",
       "family": "catalog",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/catalog-tree.js",
         "schemka-model-ui/src/catalog-folders.js",
         "schemka-model-ui/test/catalog-tree.test.js",
-        "schemka-model-ui/test/catalog-folders.test.js"
+        "schemka-model-ui/test/catalog-folders.test.js",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-core/test/native-v4.test.js#L94",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/catalog-tree.test.js#L67",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/catalog-folders.test.js#L57",
+        "https://github.com/smart-tinker/arkita/actions/runs/49533802457"
       ],
-      "remaining": "Записать criterion-level результат для вложения/перемещения папок и сохранности потомков/ID; package UI acceptance не зафиксирована.",
+      "remaining": "Source/DOM scope accepted; installed Windows/userVM acceptance UNRUN.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Перенос и переименование папки сохраняют её потомков, ссылки из представлений и устойчивую сортировку.",
+        "Нельзя вложить папку в себя или потомка; ограничения корневых категорий проверяются явно через актуальный реестр."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Source/DOM at 74df3491880a695f89fa6102bb097a0648f52519. Folder cycles, ownership, typed roots, retained children and natural ordering; 9d3388be CI 49533802457 Ubuntu/Windows PASS. No installed acceptance. Historical prior review: Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -494,20 +509,28 @@
       "title": "Перемещение в дереве через drag-and-drop и вырезание",
       "family": "catalog",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/catalog-folders.js",
         "schemka-model-ui/src/catalog-selection.js",
         "schemka-model-ui/test/catalog-folders.test.js",
         "schemka-model-ui/test/catalog-selection-app.test.js",
-        "schemka-model-ui/test/browser-context-drag.mjs"
+        "schemka-model-ui/test/browser-context-drag.mjs",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/catalog-tree.test.js#L49",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/catalog-folders.test.js#L102",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/catalog-folders.test.js#L113",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/catalog-folders.test.js#L351",
+        "https://github.com/smart-tinker/arkita/actions/runs/49533802457"
       ],
-      "remaining": "Зафиксировать фактическую Windows renderer проверку drag/cut/paste и отказа недопустимого drop; DOM/automation маршруты не заменяют package acceptance.",
+      "remaining": "Source/DOM scope accepted; installed Windows/userVM acceptance UNRUN.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Перенос меняет организацию, но сохраняет IDs и все использования; групповое перемещение выполняется целиком.",
+        "Недопустимый адресат объясняется до изменения; отмена или неудачная вставка не удаляют исходные объекты."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Source/DOM at 74df3491880a695f89fa6102bb097a0648f52519. Atomic move, invalid target, cancel, cut/paste, drag event and stale guards; 9d3388be CI 49533802457 both OS PASS. Synthetic drag events, not Windows native pointer. Historical prior review: Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -567,7 +590,7 @@
       "title": "Переименование без смены идентичности",
       "family": "catalog",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/rename.js",
@@ -575,13 +598,23 @@
         "schemka-model-ui/src/catalog-folders.js",
         "schemka-model-ui/test/rename.test.js",
         "schemka-model-ui/test/inline-editor.test.js",
-        "schemka-model-ui/test/catalog-folders.test.js"
+        "schemka-model-ui/test/catalog-folders.test.js",
+        "https://github.com/smart-tinker/arkita/pull/302",
+        "https://github.com/smart-tinker/arkita/actions/runs/49529507822",
+        "https://github.com/smart-tinker/arkita/actions/runs/49529507478",
+        "https://github.com/smart-tinker/arkita/actions/runs/49529507577",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/same-name-rename-app.test.js#L7",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/inline-editor-dom.test.js",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/rename.test.js#L6"
       ],
-      "remaining": "Зафиксировать end-to-end результат для имени/ID, одинаковых имён, Unicode, пустого имени и отмены на reviewed-кандидате.",
+      "remaining": "Source/DOM scope accepted; installed Windows/userVM acceptance UNRUN.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Новое имя концепта видно во всех его изображениях и ссылках, а другой одноимённый объект не изменяется.",
+        "Кириллица, пустая допустимая строка и повторная правка обрабатываются предсказуемо; отмена не меняет исходные байты."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "PR #302 ccff0ff5f67fa7ff70941b21e474176b174c601a merged 9d3388be88fad83bbfeceb8c2e90340fafc93d3f; CI/CodeQL/DR PASS. JSDOM F2 same-name IDs, two views, relationship references, Cyrillic/empty, cancel, repeat and exact Undo; other rename targets via adapter/DOM. Historical prior review: Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -673,19 +706,27 @@
       "title": "Изменение типа концепта с проверкой всего затронутого графа",
       "family": "catalog",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-core/src/store.js",
         "schemka-model-ui/src/catalog-folders.js",
         "schemka-model-core/test/catalog-selection.test.js",
-        "schemka-model-ui/test/catalog-folders.test.js"
+        "schemka-model-ui/test/catalog-folders.test.js",
+        "https://github.com/smart-tinker/arkita/pull/307",
+        "https://github.com/smart-tinker/arkita/blob/f594d8b9e1e30392cbc9e13c282df39262a7e37c/schemka-model-ui/test/catalog-folders.test.js#L113",
+        "https://github.com/smart-tinker/arkita/actions/runs/49554009196",
+        "https://github.com/smart-tinker/arkita/actions/runs/49554008928",
+        "https://github.com/smart-tinker/arkita/actions/runs/49554008871"
       ],
-      "remaining": "Criterion-level acceptance всего затронутого графа, включая UNKNOWN и явные исправления, не записана.",
+      "remaining": "Source/DOM scope accepted; visible menu navigation and installed Windows/userVM acceptance UNRUN.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Проверяется итог всей выбранной группы, включая самосвязи, отношения к отношениям, специализации и все изображения; показаны конкретные нарушения.",
+        "Не происходит скрытой замены на Association: пользователь явно выбирает допустимое исправление либо отменяет; UNKNOWN не выдаётся за подтверждённую совместимость."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "PR #307 head f594d8b9e1e30392cbc9e13c282df39262a7e37c, merge a1d68f83e4181101b1833a6a4f65c5f46e4dcfdc. PR checkout 0670b4a4b2affb0f2469930ef1e867c3162d5af7. CI 49554009196, CodeQL 49554008928, DR 49554008871 PASS. Both OS ran final-group and UNKNOWN regressions. Scoped source review PASS; direct dialog handler, visible menu and installed native UI UNRUN. Historical prior review: Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -704,7 +745,7 @@
       "title": "Инспектор из дерева и диаграммы с явной областью изменения",
       "family": "catalog",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/object-properties.js",
@@ -712,13 +753,23 @@
         "schemka-model-ui/src/app.js",
         "schemka-model-ui/test/object-properties-app.test.js",
         "schemka-model-ui/test/context-properties-app.test.js",
-        "docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-021"
+        "docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-021",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/src/object-properties.js#L140",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/src/app.js#L1327",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/object-properties-app.test.js#L57",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/object-properties-app.test.js#L151",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/object-properties-app.test.js#L182",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/context-properties-app.test.js#L20",
+        "https://github.com/smart-tinker/arkita/actions/runs/49533802457"
       ],
-      "remaining": "Only read-only type/stable-ID explanations are verified. Tree-versus-drawing property scope and stale-input transitions remain unverified. Current-head Chromium and installed Windows/native acceptance are UNRUN.",
+      "remaining": "Source/DOM scope accepted; installed Windows/userVM acceptance UNRUN.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Из дерева доступны общие свойства; из диаграммы дополнительно доступны свойства конкретного изображения с явным указанием области действия.",
+        "Переход между выбором, view и моделью не применяет старый незавершённый ввод к новому объекту; защищённые поля объяснены."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Reviewed at exact public main SHA f2d7fcaef38a9ac781873c6e4ff6c471fd3282e9; merged source PR #109 exact head d2ca54d2174f44d97b8a00e6e0d3a549ec64962f; exact-head CI 45664090682 SUCCESS and source review PASS. Independent Chromium PASS applies only to prior head 41208afcd70d441e67e4ced4a72794c5e5dea0b5; current-head Chromium is UNRUN. Criterion remains acceptance-pending; Windows acceptance unrun. See docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-021.",
+      "verification": "Source/DOM at 74df3491880a695f89fa6102bb097a0648f52519. Shared properties vs occurrence size, protected ID/type explanations, selection/view draft cancellation; store/revision guard and afterLoad cancellation in source. 9d3388be CI 49533802457 both OS PASS. No current-head Chromium or installed Windows. Historical prior review: Reviewed at exact public main SHA f2d7fcaef38a9ac781873c6e4ff6c471fd3282e9; merged source PR #109 exact head d2ca54d2174f44d97b8a00e6e0d3a549ec64962f; exact-head CI 45664090682 SUCCESS and source review PASS. Independent Chromium PASS applies only to prior head 41208afcd70d441e67e4ced4a72794c5e5dea0b5; current-head Chromium is UNRUN. Criterion remains acceptance-pending; Windows acceptance unrun. See docs/feature-corpus/ISSUE-9-CURRENT-MAIN-EVIDENCE-2026-11-25.md#a-editor-021.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -801,19 +852,26 @@
       "title": "Переход внутрь папки с историей навигации",
       "family": "catalog",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/catalog-folders.js",
         "schemka-model-ui/test/catalog-folders.test.js",
         "schemka-model-ui/test/catalog-tree-app.test.js",
-        "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md#a-editor-024-evidence-update-2026-11-27"
+        "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md#a-editor-024-evidence-update-2026-11-27",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/catalog-tree-app.test.js#L128",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/test/catalog-folders.test.js#L67",
+        "https://github.com/smart-tinker/arkita/blob/74df3491880a695f89fa6102bb097a0648f52519/schemka-model-ui/src/catalog-folders.js#L234",
+        "https://github.com/smart-tinker/arkita/actions/runs/49533802457"
       ],
-      "remaining": "Saved Chromium receipts are tied to historical main 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b; no independent renderer re-review on current main 9659f3ceff29dabdf9e09d1ab66ca893a07dfbbf is recorded. Installed Windows/native acceptance remains UNRUN.",
+      "remaining": "Source/DOM scope accepted; installed Windows/userVM acceptance UNRUN.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Путь виден, Back и Home возвращают ожидаемую область, а выбор не смешивается с другой моделью.",
+        "Удаление или перенос текущей папки приводит к ближайшему существующему контексту без сбоя и скрытых правок."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Saved renderer receipts in PR #68 are tied to exact historical public main 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b (tree 04d0cc509e93c19471182f00c4ec30553008e07f): selection/move/delete receipt SHA-256 b33fb31cae36f45be88270111845e7e947b10594fd34508f84cd6b4ad7e1de69 and navigation/bytes/history receipt SHA-256 8ab3b1e9e8184714e724e2a242b9236ed42330d884702ce6d1e1484c3965ea08. The current-main comparison leaves catalog-folders.js and its two focused tests unchanged, while app.js contains additional selection/visual refresh changes; no current-main Chromium rerun is claimed. Main CI 45926069910 and CodeQL 45926069967 passed on 9659f3ceff29dabdf9e09d1ab66ca893a07dfbbf. Criterion remains acceptance-pending, closed_criteria stays empty, and installed Windows/native acceptance remains UNRUN.",
+      "verification": "Source/DOM at 74df3491880a695f89fa6102bb097a0648f52519. Back/Home, project reset and nearest valid ancestor after move/delete; 9d3388be CI 49533802457 both OS PASS. Historical #68 Chromium receipts only, no current-head native. Historical prior review: Saved renderer receipts in PR #68 are tied to exact historical public main 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b (tree 04d0cc509e93c19471182f00c4ec30553008e07f): selection/move/delete receipt SHA-256 b33fb31cae36f45be88270111845e7e947b10594fd34508f84cd6b4ad7e1de69 and navigation/bytes/history receipt SHA-256 8ab3b1e9e8184714e724e2a242b9236ed42330d884702ce6d1e1484c3965ea08. The current-main comparison leaves catalog-folders.js and its two focused tests unchanged, while app.js contains additional selection/visual refresh changes; no current-main Chromium rerun is claimed. Main CI 45926069910 and CodeQL 45926069967 passed on 9659f3ceff29dabdf9e09d1ab66ca893a07dfbbf. Criterion remains acceptance-pending, closed_criteria stays empty, and installed Windows/native acceptance remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
