@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import {createProject,validateProject,exportFiles} from '../../schemka-model-core/src/index.js';
+import {createProject,createStore,validateProject,exportFiles} from '../../schemka-model-core/src/index.js';
 import {newId} from '../../schemka-model-core/src/format.js';
-import {exportExchangeXml,importExchangeXml} from '../src/exchange-xml.js';
+import {EXCHANGE_NAMESPACE,exportExchangeXml,importExchangeXml} from '../src/exchange-xml.js';
 import {validateExchangeXml} from '../../electron/xml-validator.mjs';
 const DOMParser=new JSDOM('').window.DOMParser;
 function model(){const s=createProject('Кириллица & <xml>');s.project.documentation='A\r\nB';s.project.properties=[{key:'dup',value:'1'},{key:'dup',value:'2'}];s.elements=[{id:newId('el'),type:'ApplicationComponent',name:'Приложение',documentation:'',properties:[{key:'__proto__',value:'safe'}]}];const id=newId('view'),occ=newId('occ'),group=newId('vnd');s.views=[{view:{id,name:'Diagram',documentation:'',properties:[{key:'view',value:'x'}]},occurrences:[{id:occ,concept:{kind:'element',id:s.elements[0].id},bounds:{x:20,y:30,width:100,height:50},zIndex:0,parent:{kind:'visualNode',id:group},style:{fill:'#abcdef',stroke:'#123456',strokeWidth:2,fontFamily:'Arial',fontSize:12,fontWeight:'normal',textColor:'#010203'}}],connections:[],visualNodes:[{id:group,kind:'group',name:'Container',documentation:'Doc',properties:[],bounds:{x:0,y:0,width:200,height:200},zIndex:0,parent:null,style:{}}],visualConnectors:[]}];s.folders=[{id:newId('fld'),name:'Same',documentation:'',properties:[],parentFolderId:null,members:[{kind:'element',id:s.elements[0].id}]},{id:newId('fld'),name:'Same',documentation:'',properties:[],parentFolderId:null,members:[{kind:'view',id}]}];return validateProject(s);}
@@ -43,6 +43,43 @@ test('Archi native v5 uses its own namespace/Ecore map, relative child geometry,
  assert.throws(()=>importArchiXml(bytes.toString().replace('version="5.0.0"','version="99.0"'),{DOMParser}),/Версия/);assert.throws(()=>importArchiXml(bytes.toString().replace('source="actor"','source="missing"'),{DOMParser}),/неизвестный концепт/);assert.throws(()=>importArchiXml(bytes.toString().replace('archimate:SketchModelActor','archimate:DiagramModelImage'),{DOMParser}),/drawing/);assert.throws(()=>importArchiXml(new Uint8Array([80,75,3,4]),{DOMParser}),/ZIP/);assert.throws(()=>importExchangeXml(bytes,{DOMParser}),/не .archimate/);
 });
 
+
+test('Exchange reports omitted and rounded fill opacity while preserving exact whole percentages', async () => {
+ const source = model();
+ const { occurrences } = source.views[0];
+ const template = occurrences[0];
+ const cases = [
+  { style: { fillOpacity: 0.37 }, alpha: null, imported: {}, loss: 'fillOpacity не переносится без представимого цвета заливки.' },
+  { style: { fill: 'none', fillOpacity: 0.37 }, alpha: null, imported: {}, loss: 'fillOpacity не переносится без представимого цвета заливки.' },
+  { style: { fill: '#abcdef', fillOpacity: 0.333 }, alpha: '33', imported: { fill: '#abcdef', fillOpacity: 0.33 }, loss: 'fillOpacity 0.333 округлена до 0.33 для Exchange.' },
+  { style: { fill: '#abcdef', fillOpacity: 0 }, alpha: '0', imported: { fill: '#abcdef', fillOpacity: 0 } },
+  { style: { fill: '#abcdef', fillOpacity: 0.37 }, alpha: '37', imported: { fill: '#abcdef', fillOpacity: 0.37 } },
+  { style: { fill: '#abcdef', fillOpacity: 1 }, alpha: '100', imported: { fill: '#abcdef', fillOpacity: 1 } }
+ ].map((scenario, zIndex) => ({ ...scenario, drawing: { ...template, id: newId('occ'), zIndex, style: scenario.style } }));
+ occurrences.splice(0, occurrences.length, ...cases.map(({ drawing }) => drawing));
+
+ const store = createStore(source);
+ store.execute({ type: 'renameProject', name: 'Opacity preview' }, store.revision);
+ const before = store.exportFiles(), history = store.history, revision = store.revision;
+ const result = exportExchangeXml(store.snapshot);
+ await validateExchangeXml(result.bytes);
+
+ const doc = new DOMParser().parseFromString(new TextDecoder().decode(result.bytes), 'application/xml');
+ const nodes = [...doc.getElementsByTagNameNS(EXCHANGE_NAMESPACE, 'node')];
+ const imported = importExchangeXml(result.bytes, { DOMParser }).snapshot.views[0].occurrences;
+ for (const { drawing, alpha, imported: style, loss } of cases) {
+  const node = nodes.find(item => item.getAttribute('identifier') === drawing.id);
+  assert.ok(node, drawing.id);
+  const fill = node.getElementsByTagNameNS(EXCHANGE_NAMESPACE, 'fillColor')[0];
+  assert.equal(fill?.getAttribute('a') ?? null, alpha, drawing.id);
+  assert.equal(Boolean(fill), alpha !== null, drawing.id);
+  assert.deepEqual(imported.find(item => item.id === drawing.id)?.style, style, drawing.id);
+  assert.deepEqual(result.losses.filter(message => message.startsWith(drawing.id + ': fillOpacity ')), loss ? [drawing.id + ': ' + loss] : []);
+ }
+ assert.deepEqual(store.exportFiles(), before);
+ assert.deepEqual(store.history, history);
+ assert.equal(store.revision, revision);
+});
 
 test('Exchange reports the lost view router by ID without changing the native model and still passes XSD', async () => {
   const s = model(); s.views[0].view.router = 'orthogonal';
