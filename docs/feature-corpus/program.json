@@ -9325,15 +9325,26 @@
       "title": "Политика интерактивного содержимого подсказок",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#extensions"
+        "docs/feature-corpus/advanced.md#L3027-L3038",
+        "docs/UX-WORKFLOW.md",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-ui/src/context-hints-ui.js",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-ui/test/context-hints-app.test.js",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-ui/test/browser-smoke.mjs#L37-L130",
+        "https://github.com/smart-tinker/arkita/pull/296",
+        "https://github.com/smart-tinker/arkita/actions/runs/49504841928",
+        "https://github.com/smart-tinker/arkita/actions/runs/49504841992",
+        "https://github.com/smart-tinker/arkita/actions/runs/49504841897"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source/Chromium passive hints scope accepted. Installed Windows/userVM and packaged renderer remain UNRUN.",
       "issue": 57,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Обычный текст модели не получает выполнение скриптов только от выбора объекта.",
+        "Если интерактивность реализована, область доступа, отключение и поведение offline проверены."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Reviewed PR #296 head 92f167d77ff66810667bdca0d72a18a49a1e4e7f, merged 83e212a8886c974f4661f54dc3ecaf619642f413. Exact-head CI 49504841928, CodeQL 49504841992 and Dependency Review 49504841897 succeeded. JSDOM and Ubuntu Chromium cover inert model text, explicit local hints policy, offline disable/re-enable, inspector, no requests/navigation/errors and exact Save bytes/history. Windows CI covers NSIS verification/install/launch; installed Windows, packaged renderer and userVM criterion acceptance remain UNRUN.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -9355,15 +9366,27 @@
       "title": "Управление внешними ресурсами подсказок",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#extensions"
+        "docs/feature-corpus/advanced.md#L3046-L3057",
+        "docs/UX-WORKFLOW.md",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-ui/src/context-hints-ui.js",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-ui/src/documentation-editor.js#L25-L52",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-ui/test/documentation-editor.test.js#L145-L161",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-ui/test/browser-smoke.mjs#L37-L130",
+        "https://github.com/smart-tinker/arkita/pull/296",
+        "https://github.com/smart-tinker/arkita/actions/runs/49504841928",
+        "https://github.com/smart-tinker/arkita/actions/runs/49504841992",
+        "https://github.com/smart-tinker/arkita/actions/runs/49504841897"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Source/Chromium passive hints scope accepted. Live external service and installed Windows/userVM acceptance remain UNRUN.",
       "issue": 57,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Offline режим не блокирует доступ к локальной справке.",
+        "Открытие внешнего адреса и его разрешения явны; недоступный ресурс не ломает инспектор."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "PR #296 head 92f167d77ff66810667bdca0d72a18a49a1e4e7f, merged 83e212a8886c974f4661f54dc3ecaf619642f413. CI 49504841928, CodeQL 49504841992 and DR 49504841897 succeeded. Chromium confirms offline local hints and inspector with inert URL and no network/navigation. External opening is a separate explicit documentation action with HTTP(S) validation and handled errors; source tests cover the host adapter and late failure. No live external resource was fetched. Installed Windows, packaged renderer and userVM remain UNRUN.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10664,25 +10687,29 @@
       "title": "Запуск и диагностика автоматизаций",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/extensions.md#L64",
-        "schemka-model-core/src/automation.js#L29-L80",
-        "schemka-model-core/test/automation.test.js#L9-L45",
-        "schemka-model-io/src/automation.js#L4-L22",
-        "schemka-model-ui/src/automation-ui.js#L33-L59",
-        "schemka-model-ui/test/automation-app.test.js#L353-L445",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-core/src/automation.js",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-core/test/automation.test.js",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-ui/src/automation-ui.js",
+        "https://github.com/smart-tinker/arkita/blob/50cf7ff9e406ef163786eabb8d69fdda6c747ae5/schemka-model-ui/test/automation-app.test.js",
         "https://github.com/smart-tinker/arkita/pull/285",
         "https://github.com/smart-tinker/arkita/actions/runs/49457051161",
         "https://github.com/smart-tinker/arkita/actions/runs/49457051150",
         "https://github.com/smart-tinker/arkita/actions/runs/49457051296",
-        "https://github.com/smart-tinker/arkita/issues/293"
+        "https://github.com/smart-tinker/arkita/pull/295",
+        "https://github.com/smart-tinker/arkita/actions/runs/49487143569",
+        "https://github.com/smart-tinker/arkita/actions/runs/49487143596",
+        "https://github.com/smart-tinker/arkita/actions/runs/49487143578"
       ],
-      "remaining": "Execution-error line mapping remains open: runtime diagnostics derive a line from pretty-printed JSON, while the editor can retain a one-line source or a draft unrelated to the selected installed package. Issue #293 tracks the source/test correction; no criterion is closed here.",
+      "remaining": "Source and JSDOM acceptance only. Real browser/native focus, installed Windows/userVM and packaged-renderer acceptance remain UNRUN.",
       "issue": 57,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Пользователь выбирает локальную автоматизацию, видит входную модель, запуск, результат и ошибку со строкой. Консоль не перехватывает фокус во время редактирования. Доступ к файлам/сети задаётся отдельно от API модели, а пример скрипта воспроизводим на тестовой модели. JS-движок, Node-совместимость и расширение .ajs заранее не навязываются."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "PR #285 source/test evidence remains valid for selecting and explicitly running only the chosen installed automation without changing model/result, bytes, or history. Its exact-head CI 49457051161, CodeQL 49457051150, and Dependency Review 49457051296 succeeded; independent source review was PASS. A separate source review found that runtime error.line is computed from JSON.stringify(manifest, null, 2), not the retained editor text, so the line can point to no line in a one-line source; the editor can also contain unrelated draft text. This criterion remains acceptance-pending under issue #293. File/network/arbitrary-code access is unsupported; only model.read/model.write are granted. Installed Windows/userVM and packaged-renderer acceptance remain UNRUN.",
+      "verification": "PR #285 head 8f417083b2b3317f0f21318cb8e41a7b89193dde (CI 49457051161, CodeQL 49457051150, DR 49457051296) covers explicit selection/run, input model, result and unchanged bytes/history. PR #295 head 9877abd5ddcb853853a02773bbd9ffbe523bd9b2, merge ca5459e5abd7d8b45c25667fa09b2bd1b333cd10, CI 49487143569, CodeQL 49487143596 and DR 49487143578 succeeded. Execution errors show the selected package and a bounded numbered canonical JSON excerpt matching the reported step/line; unrelated draft, caret and focus are preserved in JSDOM. The line refers to displayed normalized JSON, not the original arbitrary formatting. Only model.read/model.write are granted; file/network/arbitrary code are unsupported. Native focus and installed Windows/userVM and packaged renderer remain UNRUN.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
