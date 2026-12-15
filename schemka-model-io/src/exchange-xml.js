@@ -49,10 +49,18 @@ export function exportExchangeXml(state,{language:lang='',folders=true,typeMap={
   losses.push(`${entry.view.id}: числовые zIndex нормализуются по порядку соседей; порядок отображения сохранён.`);
   const all=[...entry.occurrences,...entry.visualNodes],kept=new Set(all.filter(n=>!n.kind||['note','group'].includes(n.kind)).map(n=>n.id));
   for(const n of entry.visualNodes)if(!kept.has(n.id))losses.push(`${n.id}: визуальный ${n.kind} и его ресурс не переносятся.`);
-  const integer=(value,id)=>{const v=Math.max(0,Math.round(value));if(v!==value)losses.push(`${id}: координата ${value} преобразована в ${v}; XSD требует неотрицательные целые.`);return v;};
+  const integer = (value, id, minimum = 0) => {
+   const normalized = Math.max(minimum, Math.round(value));
+   if (normalized !== value) {
+    const change = minimum ? `размер ${value} преобразован` : `координата ${value} преобразована`;
+    const range = minimum ? 'положительные' : 'неотрицательные';
+    losses.push(`${id}: ${change} в ${normalized}; XSD требует ${range} целые.`);
+   }
+   return normalized;
+  };
   const nested=parent=>all.filter(n=>(n.parent&&kept.has(n.parent.id)?n.parent.id:null)===parent&&kept.has(n.id)).sort((a,b)=>a.zIndex-b.zIndex).map(n=>{
    if(n.kind==='note'&&n.name!==n.text)losses.push(`${n.id}: отдельное имя заметки не переносится; сохранён текст.`);const b=n.bounds,type=n.concept?'Element':n.kind==='group'?'Container':'Label';unsupported(n,['locked','instruction','properties']);const tags=n.concept?'':tag('label',n.kind==='note'?n.text:n.name)+tag('documentation',n.documentation);
-   const body=tags+style(n)+nested(n.id);return `<node identifier="${n.id}" xsi:type="${type}"${n.concept?` elementRef="${n.concept.id}"`:''} x="${integer(b.x,n.id)}" y="${integer(b.y,n.id)}" w="${Math.max(1,integer(b.width,n.id))}" h="${Math.max(1,integer(b.height,n.id))}">${body}</node>`;
+   const body=tags+style(n)+nested(n.id);return `<node identifier="${n.id}" xsi:type="${type}"${n.concept?` elementRef="${n.concept.id}"`:''} x="${integer(b.x,n.id)}" y="${integer(b.y,n.id)}" w="${integer(b.width,n.id,1)}" h="${integer(b.height,n.id,1)}">${body}</node>`;
   }).join('');
   const lines=entry.connections.map(c=>{if(c.source.kind!=='occurrence'||c.target.kind!=='occurrence'){losses.push(`${c.id}: связь с привязкой к другой линии не переносится; семантическое отношение сохранено.`);return '';}unsupported(c,['labelPosition','hidden','locked']);for(const point of c.routePoints)if(point.kind==='anchor')losses.push(`${c.id}: точка привязки ${point.id} переносится только как изгиб.`);return `<connection identifier="${c.id}" xsi:type="Relationship" relationshipRef="${c.relationshipId}" source="${c.source.id}" target="${c.target.id}">${style(c)}${c.routePoints.map(p=>`<bendpoint x="${integer(p.point.x,c.id)}" y="${integer(p.point.y,c.id)}"/>`).join('')}</connection>`;}).join('');
   for(const c of entry.visualConnectors)losses.push(`${c.id}: визуальный коннектор не переносится.`);
