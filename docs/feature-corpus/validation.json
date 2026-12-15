@@ -38,9 +38,9 @@
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "c563e524cd35a7d6a656e8e7768b7e4cb6bda03508e6b34734564c20a5ace6d1",
+    "docs/feature-corpus/program.json": "5920a4b30267a2a938e8b8a0e38ce78db2f2085d280e2cc48f8d1c3cd001335b",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
-    "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "43bf23fac29587e18219b723e340c4e830489b2fa928efd9f7221a3199147e10"
+    "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "7288810313863ea66941ce16d939ba31a7cbe7781025033998c1ba572d8b252a"
   },
   "documentation_update": {
     "updated_at": "2026-10-19",
@@ -208,5 +208,17 @@
     "feature_pr_ci": 49278584521,
     "main_ci": 49389375527,
     "main_codeql": 49389375529
+  },
+  "issue12_group46_update": {
+    "updated_at": "2026-12-15",
+    "main_sha": "ca5459e5abd7d8b45c25667fa09b2bd1b333cd10",
+    "scope": "Source/renderer evidence for A-EDITOR-010/011/012/016/018/019/098 only; A-EDITOR-022 and all other records retained. 339 IDs, 13 hashes. A-EDITOR-023 remains pending. Installed Windows/native acceptance remains UNRUN. A-EDITOR-098 uses the folder-properties handler and catalogue JSDOM tests; no separate browser renderer scenario was run.",
+    "result": "Seven criteria accepted in source/renderer scope; group 46 has 8 accepted and 8 pending. Issue #12 remains open.",
+    "pr_295_head": "9877abd5ddcb853853a02773bbd9ffbe523bd9b2",
+    "pr_ci": 49487143569,
+    "main_ci": 49491145368,
+    "main_codeql": 49491145481,
+    "main_ci_status": "success",
+    "main_codeql_status": "success"
   }
 }
