@@ -29,6 +29,20 @@ test('MRU stores canonical distinct paths, limit/disabled and settings survive a
   state = await createDocumentPreferences(data).status(); assert.equal(state.settings.openViews, 'none'); assert.equal(state.settings.backupEnabled, true);
   await prefs.set({ ...state.settings, recentLimit: 0 }); await prefs.remember(b); assert.equal((await prefs.status()).recent.length, 0);
 });
+test('canvas pane bounds persist independently from other window bounds', async t => {
+  const root = await fixture(t), data = path.join(root, 'app'), prefs = createDocumentPreferences(data);
+  const bounds = {
+    main: { x: 20, y: 30, width: 1000, height: 700 },
+    palette: { x: 40, y: 50, width: 420, height: 600 },
+    catalog: { x: 60, y: 70, width: 640, height: 720 },
+    'canvas-pane': { x: -80, y: 90, width: 980, height: 740 },
+  };
+  for (const [kind, value] of Object.entries(bounds)) await prefs.setWindowBounds(value, kind);
+  const reopened = createDocumentPreferences(data);
+  for (const [kind, value] of Object.entries(bounds)) assert.deepEqual(await reopened.windowBounds(kind), value);
+  await assert.rejects(() => reopened.setWindowBounds(bounds['canvas-pane'], 'other'), { code: 'DOCUMENT_SETTINGS' });
+  await assert.rejects(() => reopened.setWindowBounds({ ...bounds['canvas-pane'], width: 0 }, 'canvas-pane'), { code: 'DOCUMENT_SETTINGS' });
+});
 test('backup preserves previous readable bytes, rotates, and an external conflict or failed backup never writes the model', async t => {
   const root = await fixture(t), source = path.join(root, 'Модель.arkita'), first = bytes('first'), second = bytes('second'); await fs.writeFile(source, first);
   const prefs = createDocumentPreferences(path.join(root, 'app')); const settings = (await prefs.status()).settings; await prefs.set({ ...settings, backupEnabled: true, backupLimit: 2 });

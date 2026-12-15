@@ -29,7 +29,7 @@ export function installSmartRelationship({ document, window, canvas, model, open
   function occurrence(node) {
     const item = node?.closest?.('[data-id]');
     if (!item || item.dataset.kind !== 'occurrence' || !canvas.contains(item) || !item.isConnected || !item.getClientRects().length) return null;
-    const style = window.getComputedStyle(item);
+    const style = item.ownerDocument.defaultView.getComputedStyle(item);
     if (style.display === 'none' || ['hidden', 'collapse'].includes(style.visibility)) return null;
     const record = model.view?.occurrences.find(o => o.id === item.dataset.id && (o.concept.kind === 'element' || (relationshipType && o.concept.kind === 'junction')));
     return record ? { node: item, id: record.id } : null;
@@ -37,7 +37,7 @@ export function installSmartRelationship({ document, window, canvas, model, open
   function visualGroup(node) {
     const item = node?.closest?.('[data-id]');
     if (!item || item.dataset.kind !== 'visualNode' || !canvas.contains(item) || !item.isConnected || !item.getClientRects().length) return null;
-    const style = window.getComputedStyle(item);
+    const style = item.ownerDocument.defaultView.getComputedStyle(item);
     if (style.display === 'none' || ['hidden', 'collapse'].includes(style.visibility)) return null;
     const record = model.view?.visualNodes.find(value => value.id === item.dataset.id && value.kind === 'group');
     return record ? { node: item, id: record.id } : null;
@@ -50,9 +50,9 @@ export function installSmartRelationship({ document, window, canvas, model, open
     if (!enabled || event.button !== 0 || !event.isPrimary) return;
     event.preventDefault();
     if (gesture || blocked()) { cancel(); return; }
-    const source = occurrence(event.target), point = canvasDropPoint(canvas, event.clientX, event.clientY, window);
+    const source = occurrence(event.target), point = canvasDropPoint(canvas, event.clientX, event.clientY, canvas.ownerDocument.defaultView);
     if (!source || !point) { cancel(); return; }
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    const line = canvas.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'line');
     line.setAttribute('class', 'smart-link-preview'); line.setAttribute('aria-hidden', 'true');
     for (const [name, value] of Object.entries({ x1: point.x, y1: point.y, x2: point.x, y2: point.y })) line.setAttribute(name, value);
     gesture = { pointerId: event.pointerId, source: { kind: 'occurrence', id: source.id }, node: source.node, line, relationshipType, profileId, store: model.store, revision: model.store.revision, documentToken: readDocumentToken(), viewId: model.viewId };
@@ -64,7 +64,7 @@ export function installSmartRelationship({ document, window, canvas, model, open
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     try {
       if (!current()) { cancel(); return; }
-      const point = canvasDropPoint(canvas, event.clientX, event.clientY, window);
+      const point = canvasDropPoint(canvas, event.clientX, event.clientY, canvas.ownerDocument.defaultView);
       if (point) { gesture.line.setAttribute('x2', point.x); gesture.line.setAttribute('y2', point.y); }
     } catch (error) { cancel(); status(`Магическая связь отменена: ${error.message}`); }
   }
@@ -72,8 +72,8 @@ export function installSmartRelationship({ document, window, canvas, model, open
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     const prior = gesture; let target, container, point, hit, occupied, failure;
     try {
-      point = current() && canvasDropPoint(canvas, event.clientX, event.clientY, window);
-      hit = point && document.elementFromPoint?.(event.clientX, event.clientY);
+      point = current() && canvasDropPoint(canvas, event.clientX, event.clientY, canvas.ownerDocument.defaultView);
+      hit = point && canvas.ownerDocument.elementFromPoint?.(event.clientX, event.clientY);
       target = point && occurrence(hit);
       container = point && visualGroup(hit);
       occupied = point && hit?.closest?.('[data-id]');
