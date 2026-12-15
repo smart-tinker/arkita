@@ -62,3 +62,9 @@ The workspace shell has three primary panes: the model tree/catalog, `.canvas-pa
 - **Acceptance:** exercise pointer and keyboard detach/return, move/resize, selection and data preservation, secondary-display removal, and minimum size with a synthetic model in the exact installed Windows application. Source and renderer checks are separate evidence and cannot establish this native acceptance.
 
 Keep #214's detached-palette rendering out of this route, do not rework #61, and do not change #11 or the corpus ledger.
+
+### Context hints: passive local help
+
+Hints use the installed catalogue and model text locally. Selecting an object never runs scripts or grants content access to the desktop bridge. Canvas instructions use the closed Markdown renderer: raw HTML and external addresses remain text, and no remote content is fetched. The Hints preference disables the panel, including automatic instruction display; re-enabling restores access to local help offline.
+
+Explicit link actions in properties and the documentation editor are separate from hints and follow their own URL and permission checks. An unavailable external address must not prevent inspection or local help.

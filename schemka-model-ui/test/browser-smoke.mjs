@@ -34,6 +34,104 @@ function canvasFixture() {
   return { block, bytes: Buffer.from(serializeProjectFile(store.snapshot)) };
 }
 
+async function verifyOfflineContextHints(browser, url) {
+  const store = createStore(createProject('Synthetic offline hints'));
+  const run = command => store.execute(command, store.revision).created;
+  const { viewId } = run({ type: 'createView', name: 'Local view' });
+  const address = 'https://unavailable.invalid/help';
+  const documentationText = `Local <img src="${address}"> <script>window.hintsPwned=true</script> ${address}`;
+  const { occurrenceId } = run({ type: 'createElementAndOccurrence', viewId, elementType: 'Role',
+    name: 'Offline role', documentation: documentationText,
+    bounds: { x: 40, y: 40, width: 220, height: 120 } });
+  const bytes = Buffer.from(serializeProjectFile(store.snapshot));
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const context = page.context(), external = [], requests = [], navigations = [], popups = [], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const origin = new URL(url).origin;
+  let offline = false;
+  const menu = async (heading, command) => {
+    const item = page.locator(`[data-command="${command}"]`);
+    const group = page.locator('.app-menu').filter({ has: item }), summary = group.locator(':scope > summary');
+    assert.equal(await summary.textContent(), heading);
+    if (!(await group.evaluate(element => element.open))) await summary.click();
+    await item.click();
+  };
+  const setHints = async value => {
+    const trigger = page.locator('#preferences-button');
+    const group = page.locator('.app-menu').filter({ has: trigger });
+    const summary = group.locator(':scope > summary');
+    assert.equal(await summary.textContent(), 'Вид');
+    if (!(await group.evaluate(element => element.open))) await summary.click();
+    await trigger.click();
+    const dialog = page.locator('#preferences-dialog'), checkbox = dialog.locator('#preferences-display-hints');
+    await dialog.waitFor({ state: 'visible' });
+    const section = dialog.locator('details').filter({ has: page.locator('#preferences-display-hints') });
+    if (!(await section.evaluate(element => element.open))) await section.locator(':scope > summary').click();
+    await checkbox.setChecked(value);
+    await dialog.locator('#preferences-apply').click(); await dialog.waitFor({ state: 'hidden' });
+  };
+  try {
+    await context.route('**/*', route => {
+      const target = route.request().url();
+      if (new URL(target).origin !== origin) { external.push(target); return route.abort(); }
+      return route.continue();
+    });
+    page.on('request', request => { if (offline && /^https?:/.test(request.url())) requests.push(request.url()); });
+    page.on('framenavigated', frame => { if (offline) navigations.push(frame.url()); });
+    context.on('page', popup => { if (offline) popups.push(popup); });
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({ name: 'offline-hints.arkita', mimeType: 'application/json', buffer: bytes });
+    await page.locator('#load-project').click(); await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    const history = await page.locator('#history-state').textContent(), location = page.url();
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+    offline = true; await context.setOffline(true);
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    const drawing = page.locator(`#canvas [data-kind="occurrence"][data-id="${occurrenceId}"]`);
+    await drawing.focus(); await page.keyboard.press('Enter');
+    assert.equal(await drawing.getAttribute('aria-pressed'), 'true');
+    await menu('Справка', 'context-hints-toggle');
+    await page.locator('#context-hints-panel').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#context-hints-title').evaluate(element => element === document.activeElement), true);
+    assert.ok((await page.locator('#context-hints-description').textContent()).trim());
+    const documentation = page.locator('#context-hints-documentation');
+    assert.equal(await documentation.textContent(), documentationText);
+    assert.equal(await page.locator('#context-hints-panel a, #context-hints-panel script, #context-hints-panel img, #context-hints-panel iframe').count(), 0);
+    assert.equal(await page.evaluate(() => window.hintsPwned), undefined);
+    await setHints(false);
+    await page.locator('#context-hints-panel').waitFor({ state: 'hidden' });
+    await menu('Справка', 'context-hints-toggle');
+    assert.equal(await page.locator('#context-hints-panel').isVisible(), false, 'disabled hints stay closed offline');
+    await setHints(true);
+    await menu('Справка', 'context-hints-toggle');
+    await page.locator('#context-hints-panel').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#context-hints-documentation').textContent(), documentationText);
+    await menu('Правка', 'inspector-button');
+    await page.locator('#inspector-panel').waitFor({ state: 'visible' });
+    assert.ok((await page.locator('#inspector-content').textContent()).includes('Offline role'));
+    await page.locator('#inspector-close').click(); await page.locator('#inspector-panel').waitFor({ state: 'hidden' });
+    await openFileDialog(page);
+    const pending = page.waitForEvent('download'); await page.locator('#save-project').click();
+    const download = await pending, saved = await readFile(await download.path());
+    assert.deepEqual(saved, bytes, 'offline Save preserves exact model bytes');
+    await page.locator('#file-dialog [data-close]').click();
+    assert.equal(page.url(), location);
+    assert.equal(await page.locator('#history-state').textContent(), history);
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+    assert.equal(await page.locator('#undo').isDisabled(), true);
+    assert.deepEqual(external, [], 'no external requests during loading or offline help');
+    assert.deepEqual(requests, [], 'offline help and inspector make no HTTP requests');
+    assert.deepEqual(navigations, [], 'offline help does not navigate');
+    assert.deepEqual(popups, [], 'offline help does not open a window');
+    assert.deepEqual(errors, [], 'offline help and inspector report no page or console errors');
+  } finally {
+    await context.setOffline(false);
+    await page.close();
+  }
+}
+
 async function verifyReportPdf(browser) {
   const store = createStore(createProject('Synthetic print report'));
   const execute = command => store.execute(command, store.revision).created;
@@ -1917,6 +2015,7 @@ const canvas = canvasFixture();
     assert.equal(await page.locator('#undo').isDisabled(), true, 'theme, focus and SVG export leave history empty');
     assert.deepEqual(await saveThroughBrowser(), ellipseBytes, 'ellipse appearance checks preserve model bytes');
 
+    await verifyOfflineContextHints(browser, url);
     await verifyTutorialHandoffs(browser, url);
     await verifyCanvasPaneDetach(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
