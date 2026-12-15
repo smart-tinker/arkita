@@ -681,7 +681,8 @@ async function verifyCanvasPaneDetach(browser, url) {
     });
     const dragMinimap = async (dx, dy) => {
       const points = await page.locator('#minimap').evaluate((map, delta) => {
-        const camera = map.ownerDocument.getElementById('canvas').viewBox.baseVal;
+        const frame = map.ownerDocument.getElementById('minimap-camera');
+        const camera = Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Number(frame.getAttribute(key))]));
         const center = { x: camera.x + camera.width / 2, y: camera.y + camera.height / 2 };
         const matrix = map.getScreenCTM();
         const screen = point => {
@@ -692,7 +693,8 @@ async function verifyCanvasPaneDetach(browser, url) {
       }, { dx, dy });
       const hit = await page.evaluate(({ x, y }) => {
         const map = document.getElementById('minimap'), target = document.elementFromPoint(x, y);
-        return { inside: Boolean(target && (target === map || map.contains(target))), target: target?.id || target?.tagName || null };
+        const frame = document.getElementById('minimap-camera');
+      return { inside: Boolean(target && (target === frame || frame.contains(target))), target: target?.id || target?.tagName || null };
       }, points.start);
       assert.ok(hit.inside, 'the real minimap drag starts on its hit target: ' + JSON.stringify(hit));
       await page.mouse.move(points.start.x, points.start.y);
