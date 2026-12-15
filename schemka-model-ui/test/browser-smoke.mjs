@@ -665,6 +665,8 @@ async function verifyCanvasPaneDetach(browser, url) {
       });
       console.log('INFO: minimap overlay and hit-target assessment ' + label + ' ' + JSON.stringify(layout));
       assert.ok(layout.mapVisible, label + ': minimap surface is visible');
+      assert.equal(layout.panelWithinStage, true, label + ': minimap panel fits the available canvas stage');
+      assert.ok(layout.overlap.width === 0 || layout.overlap.height === 0, label + ': panel does not overlap the view strip');
       assert.ok(layout.viewStripControls.length >= 3, label + ': visible view-strip controls are present independently of the minimap close button');
       assert.deepEqual(layout.blockedViewStripControls, [], label + ': visible view-strip controls receive pointer hits');
       assert.ok(layout.controls.some(control => control.id === 'minimap-close' && control.hitInside), label + ': minimap close control receives its own pointer hit');
@@ -701,6 +703,7 @@ async function verifyCanvasPaneDetach(browser, url) {
     const verifyMinimapAtViewport = async label => {
       const paneBeforeMinimap = await readPane(page);
       const cameraBeforeMinimap = await cameraBox();
+      await minimapLayout(label);
       await page.locator('#minimap-close').click();
       await page.locator('#minimap-panel').waitFor({ state: 'hidden' });
       assert.equal(await page.locator('#minimap-toggle').getAttribute('aria-expanded'), 'false');
@@ -709,7 +712,6 @@ async function verifyCanvasPaneDetach(browser, url) {
       assert.equal(await page.locator('#minimap-toggle').getAttribute('aria-expanded'), 'true');
       assert.deepEqual({ ...(await readPane(page)), viewBox: paneBeforeMinimap.viewBox }, paneBeforeMinimap,
         label + ': minimap buttons preserve pane state');
-      await minimapLayout(label);
       const paneBeforeAnalysisToggle = await readPane(page);
       const analysisToggle = page.locator('#model-analysis-button');
       assert.equal(await analysisToggle.getAttribute('aria-expanded'), 'true');
