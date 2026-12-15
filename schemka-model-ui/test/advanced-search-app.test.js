@@ -363,3 +363,103 @@ test(`${production ? 'production' : 'source'} search selects an unmatched folder
   assert.equal(h.$('file-state').dataset.dirty, 'false');
   assert.deepEqual(await h.download(), original);
 });
+
+
+// Each scenario owns one app fixture; loading a saved file never resets the Undo session.
+async function propertyScopeFixture(t, propertiesA, propertiesB, multiple = false) {
+  const h = await setup(t), fixture = richLifecycleFixture();
+  fixture.state.elements.find(item => item.id === fixture.a.elementId).properties = propertiesA;
+  fixture.state.elements.find(item => item.id === fixture.b.elementId).properties = propertiesB;
+  const original = Buffer.from(serializeProjectFile(fixture.state));
+  await h.load(original);
+  h.$('views').querySelector('[data-view-id="' + fixture.viewId + '"]').click();
+  const select = (id, shiftKey = false) => {
+    const drawing = h.$('canvas').querySelector('[data-kind="occurrence"][data-id="' + id + '"]');
+    assert.ok(drawing);
+    drawing.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true, cancelable: true }));
+  };
+  select(fixture.a.occurrenceId);
+  if (multiple) select(fixture.b.occurrenceId, true);
+  assert.equal(h.$('canvas').querySelectorAll('.selected[data-kind="occurrence"]').length, multiple ? 2 : 1);
+  const input = (id, value) => {
+    h.$(id).value = value;
+    h.$(id).dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  };
+  const command = h.document.querySelector('[data-command="model-search-advanced"]');
+  command.closest('.app-menu').open = true; command.click();
+  input('advanced-query', 'Shared'); h.$('advanced-search-run').click();
+  await tick(); await tick(); await tick();
+  h.change('advanced-property-scope', 'selection');
+  const apply = async () => {
+    assert.equal(h.$('advanced-search-apply').disabled, false, h.$('advanced-search-error').textContent);
+    h.$('advanced-search-apply').click(); await tick(); await tick(); await tick();
+  };
+  return { h, fixture, original, input, apply };
+}
+
+test('app property suggestions track creation, rename and deletion in the selected drawing', async t => {
+  const { h, fixture, original, input, apply } = await propertyScopeFixture(t,
+    [{ key: 'ProbeAlpha', value: 'red' }], [{ key: 'ProbeBeta', value: 'blue' }]);
+  const keys = () => [...h.$('advanced-property-keys').options].map(option => option.value);
+  const values = key => {
+    input('advanced-property-key', key);
+    return [...h.$('advanced-property-values').options].map(option => option.value);
+  };
+  assert.ok(keys().includes('ProbeAlpha')); assert.ok(keys().includes('ProbeBeta'));
+  assert.deepEqual(values('ProbeAlpha'), ['red']); assert.deepEqual(values('ProbeBeta'), ['blue']);
+  input('advanced-property-key', 'ProbeNew'); input('advanced-property-value', 'amber');
+  h.$('advanced-property-queue').click(); h.$('advanced-property-add').click(); await apply();
+  assert.ok(keys().includes('ProbeNew')); assert.deepEqual(values('ProbeNew'), ['amber']);
+  input('advanced-property-new-key', 'ProbeRenamed'); h.$('advanced-property-rename').click(); await apply();
+  assert.equal(keys().includes('ProbeNew'), false); assert.ok(keys().includes('ProbeRenamed'));
+  assert.deepEqual(values('ProbeRenamed'), ['amber']); assert.deepEqual(values('ProbeBeta'), ['blue']);
+  input('advanced-property-key', 'ProbeRenamed');
+  h.$('advanced-property-remove').click(); await apply();
+  assert.equal(keys().includes('ProbeRenamed'), false); assert.deepEqual(values('ProbeRenamed'), []);
+  h.$('advanced-search-close').click();
+  const expected = deserializeProjectFile(original);
+  assert.deepEqual(expected.elements.find(item => item.id === fixture.b.elementId).properties, [{ key: 'ProbeBeta', value: 'blue' }]);
+  assert.deepEqual(await h.download(), original, 'Other owners and all original data survive');
+});
+
+test('app property order moves multiple rows and stably sorts duplicate keys with Undo in the original session', async t => {
+  const initial = [{ key: 'z', value: '0' }, { key: 'a', value: 'first' }, { key: 'b', value: 'middle' }, { key: 'a', value: 'second' }];
+  const { h, fixture, original, apply } = await propertyScopeFixture(t, initial, [{ key: 'other', value: 'untouched' }]);
+  const order = h.$('advanced-property-order');
+  assert.equal(order.disabled, false); assert.equal(order.options.length, 4);
+  order.options[1].selected = true; order.options[2].selected = true;
+  h.$('advanced-property-up').click(); await apply();
+  h.$('advanced-property-sort').click(); await apply();
+  h.$('advanced-search-close').click();
+  const saved = await h.download(), reopened = deserializeProjectFile(saved);
+  const expected = deserializeProjectFile(original);
+  expected.elements.find(item => item.id === fixture.a.elementId).properties = [initial[1], initial[3], initial[2], initial[0]];
+  assert.deepEqual(reopened, expected, 'Separate decode of saved order keeps duplicate values stable');
+  h.$('undo').click();
+  const moved = deserializeProjectFile(await h.download());
+  expected.elements.find(item => item.id === fixture.a.elementId).properties = [initial[1], initial[2], initial[0], initial[3]];
+  assert.deepEqual(moved, expected);
+  h.$('undo').click(); assert.deepEqual(await h.download(), original);
+});
+
+test('app mixed canvas properties edit only the selected owners and never persist the mixed marker', async t => {
+  const a = [{ key: 'shared', value: 'A' }, { key: 'onlyA', value: 'keep A' }];
+  const b = [{ key: 'shared', value: 'B' }, { key: 'onlyB', value: 'keep B' }];
+  const { h, fixture, original, input, apply } = await propertyScopeFixture(t, a, b, true);
+  const rows = [...h.$('advanced-property-common').querySelectorAll('button')];
+  const shared = rows.find(row => row.textContent.startsWith('shared:'));
+  assert.ok(shared); assert.match(shared.textContent, /значения различаются/);
+  assert.equal(h.$('advanced-property-sort').disabled, true);
+  assert.equal(h.$('advanced-property-up').disabled, true);
+  assert.equal(h.$('advanced-property-down').disabled, true);
+  assert.match(h.$('advanced-property-sort').parentElement.textContent, /Для группы объектов они отключены/);
+  shared.click(); input('advanced-property-value', 'Unified');
+  h.$('advanced-property-set').click(); await apply();
+  h.$('advanced-search-close').click();
+  const expected = deserializeProjectFile(original);
+  expected.elements.find(item => item.id === fixture.a.elementId).properties = [{ key: 'shared', value: 'Unified' }, a[1]];
+  expected.elements.find(item => item.id === fixture.b.elementId).properties = [{ key: 'shared', value: 'Unified' }, b[1]];
+  assert.deepEqual(deserializeProjectFile(await h.download()), expected);
+  assert.match(h.$('history-state').textContent, /1 действий/);
+  h.$('undo').click(); assert.deepEqual(await h.download(), original);
+});
