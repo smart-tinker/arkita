@@ -116,3 +116,45 @@ test(`${mode} explicitly disabled hints stay hidden when an instruction block is
   assert.equal(h.$('context-hints-panel').hidden, true);
   assert.equal(h.document.activeElement, block);
 });
+
+test(`${mode} passive hints and inspector remain usable offline without opening or fetching URLs`, async t => {
+  const h = await setup(t), state = conceptProject(), url = 'https://unavailable.invalid/help';
+  state.elements[0].name = 'Local object';
+  state.elements[0].documentation = `Local <img src=x> ${url}`;
+  const store = createStore(state), viewId = state.views[0].view.id;
+  const id = store.execute({ type: 'createVisualNode', viewId, kind: 'note', name: 'Card', text: 'Draft',
+    instruction: `**Local help** [remote](${url}) <script>bad()</script>`, bounds: { x: 20, y: 20, width: 180, height: 100 } }, store.revision).created.visualNodeId;
+  const bytes = Buffer.from(serializeProjectFile(store.snapshot)); await h.load(bytes);
+  const before = history(h), calls = [];
+  Object.defineProperty(h.window.navigator, 'onLine', { configurable: true, value: false });
+  h.window.fetch = () => { calls.push('fetch'); throw Error('Network disabled'); };
+  h.window.XMLHttpRequest = class { constructor() { calls.push('xhr'); throw Error('Network disabled'); } };
+  h.window.open = () => { calls.push('window.open'); return null; };
+  h.window.schemkaDesktop = { openExternalLink() { calls.push('openExternalLink'); } };
+  select(h, 'element', state.elements[0].id);
+  h.$('context-hints-toggle').click();
+  assert.equal(h.document.activeElement, h.$('context-hints-title'));
+  assert.ok(h.$('context-hints-description').textContent.trim());
+  assert.ok(h.$('context-hints-documentation').textContent.includes(url));
+  assert.equal(h.$('context-hints-panel').querySelector('a,script,img,iframe'), null);
+  const setHints = value => {
+    const settings = structuredClone(PREFERENCE_DEFAULTS); settings.display.hints = value;
+    h.window.dispatchEvent(new h.window.StorageEvent('storage', { key: PREFERENCES_KEY, newValue: serializePreferences(settings) }));
+  };
+  setHints(false); assert.equal(h.$('context-hints-panel').hidden, true);
+  h.$('context-hints-toggle').click(); assert.equal(h.$('context-hints-panel').hidden, true);
+  setHints(true); h.$('context-hints-toggle').click(); assert.equal(h.$('context-hints-panel').hidden, false);
+  const block = h.document.querySelector(`[data-kind="visualNode"][data-id="${id}"]`);
+  block.focus(); key(h, block, 'Enter');
+  const instruction = h.$('context-hints-instruction-content');
+  assert.ok(instruction.textContent.includes(url)); assert.ok(instruction.querySelector('strong'));
+  assert.equal(instruction.querySelector('a,script,img,iframe'), null);
+  assert.equal(h.document.activeElement, block);
+  h.$('context-hints-close').click();
+  select(h, 'element', state.elements[0].id); h.$('inspector-button').click();
+  assert.equal(h.$('inspector-panel').open, true);
+  assert.ok(h.$('inspector-content').textContent.includes('Local object'));
+  h.$('inspector-close').click(); assert.equal(h.$('inspector-panel').open, false);
+  assert.deepEqual(calls, []); delete h.window.schemkaDesktop;
+  assert.deepEqual(history(h), before); assert.deepEqual(await h.download(), bytes);
+});
