@@ -969,85 +969,10 @@ async function verifyCanvasPaneDetach(browser, url) {
     const paneBeforeDirectClose = await readPane(popup);
     console.log('INFO: canvas pane immediately before direct child close ' + JSON.stringify(paneBeforeDirectClose));
     assert.deepEqual(paneBeforeDirectClose, before, 'direct-close fixture state matches immediately before close');
-    await popup.locator('#minimap-panel').evaluate(panel => {
-      const childWindow = panel.ownerDocument.defaultView;
-      const ownerWindow = childWindow.opener;
-      if (!ownerWindow) throw new Error('direct-close diagnostics require the same-origin owner window');
-      const trace = [];
-      const role = candidate => candidate === childWindow ? 'child' : candidate === ownerWindow ? 'owner' : 'other';
-      const record = (type, event, details = {}) => {
-        trace.push({
-          type, phase: event?.eventPhase ?? null,
-          currentTarget: event?.currentTarget ? role(event.currentTarget) : null,
-          panelWindow: role(panel.ownerDocument.defaultView), hidden: panel.hidden, ...details
-        });
-        panel.setAttribute('data-direct-close-trace', JSON.stringify(trace));
-      };
-      if (['hidden', 'setAttribute', 'removeAttribute', 'toggleAttribute'].some(key => Object.hasOwn(panel, key))) {
-        throw new Error('direct-close diagnostics expected native inherited hidden/attribute accessors');
-      }
-      let prototype = panel, hiddenDescriptor;
-      while (prototype && !hiddenDescriptor) {
-        hiddenDescriptor = Object.getOwnPropertyDescriptor(prototype, 'hidden');
-        prototype = Object.getPrototypeOf(prototype);
-      }
-      if (!hiddenDescriptor?.get || !hiddenDescriptor?.set) throw new Error('native hidden accessor is unavailable');
-      Object.defineProperty(panel, 'hidden', {
-        configurable: true, enumerable: hiddenDescriptor.enumerable,
-        get() { return hiddenDescriptor.get.call(this); },
-        set(value) {
-          const before = hiddenDescriptor.get.call(this);
-          hiddenDescriptor.set.call(this, value);
-          record('hidden-property-write', null, {
-            requested: value, before, after: hiddenDescriptor.get.call(this),
-            stack: new Error().stack?.split('\n').slice(2, 8)
-          });
-        }
-      });
-      for (const method of ['setAttribute', 'removeAttribute', 'toggleAttribute']) {
-        const native = panel[method];
-        Object.defineProperty(panel, method, {
-          configurable: true, writable: true,
-          value: function (...args) {
-            if (String(args[0]).toLowerCase() === 'hidden') {
-              record('hidden-attribute-method', null, {
-                method, args, stack: new Error().stack?.split('\n').slice(2, 8)
-              });
-            }
-            return Reflect.apply(native, this, args);
-          }
-        });
-      }
-      for (const [name, target] of [['child', childWindow], ['owner', ownerWindow]]) {
-        for (const capture of [true, false]) {
-          const phase = capture ? 'capture' : 'bubble';
-          target.addEventListener('pagehide', event => record(name + ':pagehide:' + phase, event), capture);
-          target.addEventListener('beforeunload', event => record(name + ':beforeunload:' + phase, event), capture);
-          target.addEventListener('unload', event => record(name + ':unload:' + phase, event), capture);
-        }
-        target.document.addEventListener('visibilitychange', event =>
-          record(name + ':visibilitychange', event), true);
-      }
-      record('trace-installed');
-    });
     const closeEvent = returned(popup);
     await popup.evaluate(() => window.close());
     await closeEvent;
     const paneAfterDirectClose = await readPane(page);
-    const directCloseTrace = await page.locator('#minimap-panel').evaluate(panel => {
-      const tracked = panel.hasAttribute('data-direct-close-trace');
-      const events = tracked ? JSON.parse(panel.getAttribute('data-direct-close-trace')) : [];
-      const result = {
-        tracked, ownerDocument: panel.ownerDocument.defaultView === window ? 'owner' : 'other',
-        hidden: panel.hidden, events
-      };
-      panel.removeAttribute('data-direct-close-trace');
-      delete panel.hidden;
-      for (const method of ['setAttribute', 'removeAttribute', 'toggleAttribute']) delete panel[method];
-      return result;
-    });
-    console.log('INFO: direct-close pagehide/rehoming and minimap hidden-write trace ' + JSON.stringify(directCloseTrace));
-    assert.equal(directCloseTrace.tracked, true, 'diagnostics follow the rehomed minimap panel');
     console.log('INFO: canvas pane immediately after direct child close ' + JSON.stringify(paneAfterDirectClose));
     assert.deepEqual(paneAfterDirectClose, before, 'closing the child window recovers the pane in its owner');
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
