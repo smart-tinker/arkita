@@ -410,7 +410,8 @@ test('actual app explicitly selects and runs only the chosen installed automatio
 
   $('automation-choice').value = manifests[0].id;
   $('automation-choice').dispatchEvent(new h.window.Event('change', { bubbles: true }));
-  assert.ok($('automation-description').textContent.includes(manifests[0].name));
+  assert.ok($('automation-choice').selectedOptions[0].textContent.includes(manifests[0].name));
+  assert.ok($('automation-description').textContent.includes(manifests[0].description));
   assert.ok($('automation-description').textContent.includes(`ID: ${manifests[0].id}`));
   assert.equal($('automation-enabled').checked, true);
   assert.equal($('automation-report').textContent, '', 'Selecting a package does not run it');
