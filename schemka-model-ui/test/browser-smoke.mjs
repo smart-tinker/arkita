@@ -44,7 +44,9 @@ async function verifyOfflineContextHints(browser, url) {
     bounds: { x: 40, y: 40, width: 220, height: 120 } });
   const bytes = Buffer.from(serializeProjectFile(store.snapshot));
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  const context = page.context(), external = [], requests = [], navigations = [], popups = [];
+  const context = page.context(), external = [], requests = [], navigations = [], popups = [], errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   const origin = new URL(url).origin;
   let offline = false;
   const menu = async (heading, command) => {
@@ -53,6 +55,20 @@ async function verifyOfflineContextHints(browser, url) {
     assert.equal(await summary.textContent(), heading);
     if (!(await group.evaluate(element => element.open))) await summary.click();
     await item.click();
+  };
+  const setHints = async value => {
+    const trigger = page.locator('#preferences-button');
+    const group = page.locator('.app-menu').filter({ has: trigger });
+    const summary = group.locator(':scope > summary');
+    assert.equal(await summary.textContent(), 'Вид');
+    if (!(await group.evaluate(element => element.open))) await summary.click();
+    await trigger.click();
+    const dialog = page.locator('#preferences-dialog'), checkbox = dialog.locator('#preferences-display-hints');
+    await dialog.waitFor({ state: 'visible' });
+    const section = dialog.locator('details').filter({ has: checkbox });
+    if (!(await section.evaluate(element => element.open))) await section.locator(':scope > summary').click();
+    await checkbox.setChecked(value);
+    await dialog.locator('#preferences-apply').click(); await dialog.waitFor({ state: 'hidden' });
   };
   try {
     await context.route('**/*', route => {
@@ -83,10 +99,23 @@ async function verifyOfflineContextHints(browser, url) {
     assert.ok((await documentation.textContent()).includes(address));
     assert.equal(await page.locator('#context-hints-panel a, #context-hints-panel script, #context-hints-panel img, #context-hints-panel iframe').count(), 0);
     assert.equal(await page.evaluate(() => window.hintsPwned), undefined);
+    await setHints(false);
+    await page.locator('#context-hints-panel').waitFor({ state: 'hidden' });
+    await menu('Справка', 'context-hints-toggle');
+    assert.equal(await page.locator('#context-hints-panel').isVisible(), false, 'disabled hints stay closed offline');
+    await setHints(true);
+    await menu('Справка', 'context-hints-toggle');
+    await page.locator('#context-hints-panel').waitFor({ state: 'visible' });
+    assert.ok((await page.locator('#context-hints-documentation').textContent()).includes(address));
     await menu('Правка', 'inspector-button');
     await page.locator('#inspector-panel').waitFor({ state: 'visible' });
     assert.ok((await page.locator('#inspector-content').textContent()).includes('Offline role'));
     await page.locator('#inspector-close').click(); await page.locator('#inspector-panel').waitFor({ state: 'hidden' });
+    await openFileDialog(page);
+    const pending = page.waitForEvent('download'); await page.locator('#save-project').click();
+    const download = await pending, saved = await readFile(await download.path());
+    assert.deepEqual(saved, bytes, 'offline Save preserves exact model bytes');
+    await page.locator('#file-dialog [data-close]').click();
     assert.equal(page.url(), location);
     assert.equal(await page.locator('#history-state').textContent(), history);
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
@@ -95,6 +124,7 @@ async function verifyOfflineContextHints(browser, url) {
     assert.deepEqual(requests, [], 'offline help and inspector make no HTTP requests');
     assert.deepEqual(navigations, [], 'offline help does not navigate');
     assert.deepEqual(popups, [], 'offline help does not open a window');
+    assert.deepEqual(errors, [], 'offline help and inspector report no page or console errors');
   } finally {
     await context.setOffline(false);
     await page.close();
