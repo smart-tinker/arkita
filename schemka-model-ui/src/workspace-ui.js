@@ -296,8 +296,8 @@ export function installWorkspace({ document, window, blocked, status, openDialog
     const button = document.createElement('button'); button.type = 'button'; button.dataset.helpTopic = key; button.textContent = title;
     button.addEventListener('click', () => showArticle(key)); nav.append(button);
   }
-  const extensionNav = document.createElement('div'); extensionNav.className = 'help-navigation';
-  extensionNav.setAttribute('aria-label', 'Карточки расширений'); nav.append(extensionNav);
+  const extensionNav = document.createElement('div');
+  extensionNav.setAttribute('role', 'group'); extensionNav.setAttribute('aria-label', 'Карточки расширений'); nav.append(extensionNav);
   function setExtensionCards(entries) {
     const packs = entries.filter(entry => entry.compatibility.compatible).map(entry => entry.manifest);
     const signature = JSON.stringify(packs);
