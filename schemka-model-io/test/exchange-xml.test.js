@@ -272,6 +272,53 @@ test('Exchange retains actual relationship drawings and reports unsupported draw
  assert.equal(store.revision, revision);
 });
 
+test('Exchange reports the emitted minimum size and preserves zero positions and bendpoints', async () => {
+ const source = model();
+ const view = source.views[0], small = view.occurrences[0];
+ small.bounds = { x: 0, y: 0, width: 0.1, height: 0.4 };
+ const element = concept('ApplicationComponent');
+ source.elements.push(element);
+ const control = {
+  ...small, id: newId('occ'), concept: ref(element), zIndex: 1,
+  bounds: { x: 0, y: 0, width: 100, height: 50 }
+ };
+ view.occurrences.push(control);
+ const relation = relationship('Association', small.concept, control.concept);
+ source.relationships.push(relation);
+ const connection = {
+  id: newId('conn'), relationshipId: relation.id, source: ref(small, 'occurrence'), target: ref(control, 'occurrence'),
+  routePoints: [{ kind: 'bend', point: { x: 0, y: 0 } }, { kind: 'bend', point: { x: 0, y: 20 } }],
+  labelPosition: null, style: {}
+ };
+ view.connections.push(connection);
+
+ const store = createStore(source);
+ store.execute({ type: 'renameProject', name: 'Size and zero geometry' }, store.revision);
+ const before = store.exportFiles(), history = store.history, revision = store.revision;
+ const result = exportExchangeXml(store.snapshot);
+ await validateExchangeXml(result.bytes);
+ const doc = parseExchange(result.bytes);
+ const smallXml = exchangeRecord(doc, 'node', small.id), controlXml = exchangeRecord(doc, 'node', control.id);
+ assert.deepEqual(attributes(smallXml, 'x', 'y', 'w', 'h'), ['0', '0', '1', '1']);
+ assert.deepEqual(attributes(controlXml, 'x', 'y', 'w', 'h'), ['0', '0', '100', '50']);
+ const lossesFor = id => result.losses.filter(message => message.startsWith(id + ': '));
+ assert.deepEqual(lossesFor(small.id), [
+  small.id + ': размер 0.1 преобразован в 1; XSD требует положительные целые.',
+  small.id + ': размер 0.4 преобразован в 1; XSD требует положительные целые.'
+ ]);
+ assert.deepEqual(lossesFor(control.id), []);
+ assert.deepEqual(lossesFor(connection.id), []);
+
+ const drawn = exchangeRecord(doc, 'connection', connection.id);
+ assert.deepEqual(exchangeNodes(drawn, 'bendpoint').map(node => attributes(node, 'x', 'y')), [['0', '0'], ['0', '20']]);
+ const restored = importExchangeXml(result.bytes, { DOMParser }).snapshot.views[0];
+ assert.deepEqual(restored.occurrences, [{ ...small, bounds: { x: 0, y: 0, width: 1, height: 1 } }, control]);
+ assert.deepEqual(restored.connections, [connection]);
+ assert.deepEqual(store.exportFiles(), before);
+ assert.deepEqual(store.history, history);
+ assert.equal(store.revision, revision);
+});
+
 test('Exchange reports omitted and rounded fill opacity while preserving exact whole percentages', async () => {
  const source = model();
  const { occurrences } = source.views[0];
