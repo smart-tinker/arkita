@@ -966,10 +966,15 @@ async function verifyCanvasPaneDetach(browser, url) {
     await page.locator('#canvas-detach-menu').click();
     trackPopup(await closePopup);
     await popup.locator('#canvas').waitFor();
+    const paneBeforeDirectClose = await readPane(popup);
+    console.log('INFO: canvas pane immediately before direct child close ' + JSON.stringify(paneBeforeDirectClose));
+    assert.deepEqual(paneBeforeDirectClose, before, 'direct-close fixture state matches immediately before close');
     const closeEvent = returned(popup);
     await popup.evaluate(() => window.close());
     await closeEvent;
-    assert.deepEqual(await readPane(page), before, 'closing the child window recovers the pane in its owner');
+    const paneAfterDirectClose = await readPane(page);
+    console.log('INFO: canvas pane immediately after direct child close ' + JSON.stringify(paneAfterDirectClose));
+    assert.deepEqual(paneAfterDirectClose, before, 'closing the child window recovers the pane in its owner');
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
     assert.equal(await page.locator('#history-state').textContent(), history);
     assert.deepEqual(await save(), bytes, 'detach, resize, edit, Undo, return, and close preserve exact Save Blob bytes');
