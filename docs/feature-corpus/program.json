@@ -973,7 +973,8 @@
         "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L93-L115",
         "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-core/test/model-search-bulk.test.js#L22-L40",
         "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search-app.test.js#L308-L318",
-        "https://github.com/smart-tinker/arkita/pull/312"
+        "https://github.com/smart-tinker/arkita/pull/312",
+        "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L247-L292"
       ],
       "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
@@ -982,7 +983,7 @@
         "Список берётся из актуального каталога модели; сброс возвращает все подходящие объекты без потери свёрнутости веток."
       ],
       "windows_acceptance": "unrun",
-      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Combined type/view/profile filters use current model vocabulary; UI states AND across lists, OR within a list. Reset restores unrestricted lists and disclosure. Installed Windows/userVM remains UNRUN.",
+      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Combined type/view/profile filters use current model vocabulary; UI states AND across lists, OR within a list. Reset restores unrestricted lists and disclosure. Installed Windows/userVM remains UNRUN. Direct multi-type/profile combination and the visible AND/OR rule are also asserted in schemka-model-ui/test/advanced-search.test.js lines 247–292.",
       "implementation_prs": [
         29,
         30,
