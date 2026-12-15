@@ -869,6 +869,10 @@ async function verifyCanvasPaneDetach(browser, url) {
     const cameraAfterViewportRestore = await cameraBox();
     for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(cameraAfterViewportRestore[key] - cameraBeforeNarrowViewport[key]) < 2,
       'restoring the starting viewport also restores the camera: ' + key);
+    const presentation = await page.evaluate(() => ({
+      root: document.documentElement.style.cssText,
+      body: document.body.style.cssText
+    }));
     const before = await readPane(page);
     assert.ok(before.selected.length, 'a drawing is selected before detach');
     assert.equal(before.analysis.open, true);
@@ -882,6 +886,10 @@ async function verifyCanvasPaneDetach(browser, url) {
     await detachByPointer('initial pointer detach');
     await popup.locator('#canvas').waitFor();
     await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas');
+    assert.deepEqual(await popup.evaluate(() => ({
+      root: document.documentElement.style.cssText,
+      body: document.body.style.cssText
+    })), presentation, 'detach preserves owner presentation through CSSOM copying');
     assert.deepEqual(await readPane(popup), before, 'pointer detach preserves selection, view, zoom/pan, and overlay context');
     await popup.setViewportSize({ width: 920, height: 680 });
     assert.deepEqual(await readPane(popup), before, 'resize does not reset pane state or overlays');

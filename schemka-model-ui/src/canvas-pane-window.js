@@ -101,7 +101,11 @@ export function installCanvasPaneWindow({ document, window, pane, onStatus = () 
     if (!target) return;
     for (const [source, destination] of [[document.documentElement, target.documentElement], [document.body, target.body]]) {
       for (const attribute of [...destination.attributes]) destination.removeAttribute(attribute.name);
-      for (const attribute of [...source.attributes]) destination.setAttribute(attribute.name, attribute.value);
+      for (const attribute of [...source.attributes]) {
+        if (attribute.name === 'style') {
+          for (const property of source.style) destination.style.setProperty(property, source.style.getPropertyValue(property), source.style.getPropertyPriority(property));
+        } else destination.setAttribute(attribute.name, attribute.value);
+      }
     }
     target.body.classList.add('canvas-pane-window');
   }
