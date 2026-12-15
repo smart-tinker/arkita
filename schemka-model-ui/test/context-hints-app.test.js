@@ -116,3 +116,17 @@ test(`${mode} explicitly disabled hints stay hidden when an instruction block is
   assert.equal(h.$('context-hints-panel').hidden, true);
   assert.equal(h.document.activeElement, block);
 });
+
+test(`${mode} ordinary object hints keep markup and URLs inert without a host call`, async t => {
+  const h = await setup(t), state = conceptProject(), url = 'https://unavailable.invalid/help';
+  state.elements[0].documentation = `Local <img src=x> <script>bad()</script> ${url}`;
+  const bytes = Buffer.from(serializeProjectFile(state)); await h.load(bytes);
+  const before = history(h), calls = [];
+  h.window.schemkaDesktop = { openExternalLink() { calls.push('openExternalLink'); } };
+  select(h, 'element', state.elements[0].id); h.$('context-hints-toggle').click();
+  assert.equal(h.document.activeElement, h.$('context-hints-title'));
+  assert.equal(h.$('context-hints-documentation').textContent, state.elements[0].documentation);
+  assert.equal(h.$('context-hints-panel').querySelector('a,script,img,iframe'), null);
+  assert.deepEqual(calls, []); delete h.window.schemkaDesktop;
+  assert.deepEqual(history(h), before); assert.deepEqual(await h.download(), bytes);
+});
