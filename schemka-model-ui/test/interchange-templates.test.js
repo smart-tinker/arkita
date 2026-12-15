@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+import { validateExchangeXml } from '../../electron/xml-validator.mjs';
 import { createProject, createStore, exportFiles } from '../../schemka-model-core/src/index.js';
 import { newId } from '../../schemka-model-core/src/format.js';
 import { createController } from '../src/controller.js';
@@ -312,6 +313,113 @@ test('XML validation gates preview/new unsaved document; cancelled and late vali
  const {exportExchangeXml}=await import('../../schemka-model-io/src/exchange-xml.js');const incoming=createProject('From XML'),xml=exportExchangeXml(incoming).bytes;let finish;const h=setup(t,'interchange',{readExternalFiles:async()=>({status:'opened',files:[{name:'model.xml',bytes:xml}]}),validateExchangeXml:()=>new Promise(resolve=>{finish=resolve;})});h.change('interchange-action','xml');const before=h.capture();h.$('interchange-prepare').click();await tick();assert.equal(h.$('interchange-apply').disabled,true);h.$('interchange-close').click();finish({status:'ok'});await tick();assert.deepEqual(h.capture(),before);assert.equal(h.calls.length,0);
  h.dom.window.schemkaDesktop.validateExchangeXml=async bytes=>{assert.deepEqual(bytes,xml);return{status:'ok'};};h.ui.open();h.$('interchange-prepare').click();await tick();assert.equal(h.$('interchange-apply').disabled,true);const generation=h.ui.generation;h.change('interchange-loss-consent',true,true);assert.ok(h.ui.generation>generation);h.$('interchange-apply').click();await tick();assert.equal(h.calls[0][0],'propose');assert.equal(h.calls[0][1].source,'import');assert.equal(h.calls[0][1].unsaved,true);assert.deepEqual(h.capture(),before);
 });
+test('Exchange import validates exact XML before preview and proposes a separate linked model', async t => {
+  const projectId = newId('prj'), sourceId = newId('el'), targetId = newId('el');
+  const viewId = newId('view'), relationId = newId('rel'), lineId = newId('conn');
+  const sourceDrawingId = newId('occ'), targetDrawingId = newId('occ');
+  const xml = `<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="${projectId}">
+    <name>Импорт Exchange</name>
+    <elements>
+      <element identifier="${sourceId}" xsi:type="ApplicationComponent">
+        <name xml:lang="en">Source translation</name><name xml:lang="ru">Источник</name>
+      </element>
+      <element identifier="${targetId}" xsi:type="ApplicationComponent"><name>Endpoint</name></element>
+    </elements>
+    <relationships>
+      <relationship identifier="${relationId}" xsi:type="Association" source="${sourceId}" target="${targetId}"><name>Linked</name></relationship>
+    </relationships>
+    <views><diagrams><view identifier="${viewId}" xsi:type="Diagram"><name>Linked view</name>
+      <node identifier="${sourceDrawingId}" xsi:type="Element" elementRef="${sourceId}" x="0" y="10" w="120" h="60"/>
+      <node identifier="${targetDrawingId}" xsi:type="Element" elementRef="${targetId}" x="240" y="40" w="90" h="50"/>
+      <connection identifier="${lineId}" xsi:type="Relationship" relationshipRef="${relationId}" source="${sourceDrawingId}" target="${targetDrawingId}">
+        <bendpoint x="180" y="30"/>
+      </connection>
+    </view></diagrams></views>
+  </model>`;
+  const encode = text => new TextEncoder().encode(text);
+  const invalidXml = xml.replace('w="120"', 'w="0"');
+  const invalid = encode(invalidXml), valid = encode(xml);
+  let input = invalid, validation;
+  const h = setup(t, 'interchange', {
+    readExternalFiles: async () => ({ status: 'opened', files: [{ name: 'model.xml', bytes: input }] }),
+    validateExchangeXml: bytes => {
+      assert.deepEqual(bytes, input);
+      validation = validateExchangeXml(bytes);
+      return validation;
+    },
+  });
+  h.model.execute({ type: 'createElementInModel', elementType: 'Service', name: 'Current only' });
+  const before = h.capture();
+  const apply = h.$('interchange-apply'), error = h.$('interchange-error');
+  const prepare = () => {
+    validation = undefined;
+    h.$('interchange-prepare').click();
+  };
+  h.change('interchange-action', 'xml');
+  h.change('interchange-language', 'ru');
+
+  prepare();
+  await tick();
+  await assert.rejects(validation, failure => {
+    assert.equal(failure.code, 'XML_XSD');
+    assert.ok(failure.diagnostics.length);
+    assert.equal(error.textContent, failure.message);
+    return true;
+  });
+  assert.equal(apply.disabled, true);
+  assert.equal(h.$('interchange-report').textContent, '');
+  apply.click();
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.capture(), before);
+  assert.deepEqual(invalid, encode(invalidXml));
+
+  input = valid;
+  prepare();
+  assert.equal(apply.disabled, true);
+  await tick();
+  const checked = await validation;
+  assert.equal(checked.status, 'ok');
+  assert.equal(checked.schema.version, '3.1');
+  assert.equal(error.textContent, '');
+  const report = h.$('interchange-report');
+  assert.deepEqual([...report.querySelectorAll(':scope > p')].slice(-2).map(row => row.textContent), [
+    'Метки xml:lang не хранятся в native модели; текст выбранного языка сохранён.',
+    `${sourceId}/name: дополнительный язык en не перенесён: Source translation.`,
+  ]);
+  assert.equal(apply.disabled, true);
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.capture(), before);
+  h.change('interchange-loss-consent', true, true);
+  assert.equal(apply.disabled, false);
+  apply.click();
+  assert.equal(h.calls.length, 1);
+  const [kind, proposal] = h.calls[0];
+  assert.equal(kind, 'propose');
+  assert.equal(proposal.source, 'import');
+  assert.equal(proposal.unsaved, true);
+  const proposed = deserializeProjectFile(proposal.bytes);
+  assert.equal(proposed.project.id, projectId);
+  assert.notEqual(proposed.project.id, h.store.snapshot.project.id);
+  assert.deepEqual(proposed.elements.map(({ id, name }) => [id, name]).sort(),
+    [[sourceId, 'Источник'], [targetId, 'Endpoint']].sort());
+  assert.deepEqual(proposed.relationships.map(({ id, type, label, source, target }) => ({ id, type, label, source, target })), [{
+    id: relationId, type: 'Association', label: 'Linked', source: { kind: 'element', id: sourceId }, target: { kind: 'element', id: targetId },
+  }]);
+  assert.equal(proposed.views.length, 1);
+  const [entry] = proposed.views;
+  assert.equal(entry.view.id, viewId);
+  assert.deepEqual(entry.occurrences.map(({ id, concept, bounds }) => ({ id, concept, bounds })).sort((a, b) => a.id.localeCompare(b.id)), [
+    { id: sourceDrawingId, concept: { kind: 'element', id: sourceId }, bounds: { x: 0, y: 10, width: 120, height: 60 } },
+    { id: targetDrawingId, concept: { kind: 'element', id: targetId }, bounds: { x: 240, y: 40, width: 90, height: 50 } },
+  ].sort((a, b) => a.id.localeCompare(b.id)));
+  assert.deepEqual(entry.connections.map(({ id, relationshipId, source, target, routePoints }) => ({ id, relationshipId, source, target, routePoints })), [{
+    id: lineId, relationshipId: relationId, source: { kind: 'occurrence', id: sourceDrawingId },
+    target: { kind: 'occurrence', id: targetDrawingId }, routePoints: [{ kind: 'bend', point: { x: 180, y: 30 } }],
+  }]);
+  assert.deepEqual(valid, encode(xml));
+  assert.deepEqual(h.capture(), before);
+});
+
 test('XML export validates exact generated bytes, ships optional schemas and leaves local dirty baseline untouched',async t=>{
  let validated;const h=setup(t,'interchange',{validateExchangeXml:async bytes=>{validated=bytes;return{status:'ok',schemas:[{name:'arkita-exchange.xsd',bytes:new TextEncoder().encode('<schema/>')}]};}});h.model.execute({type:'renameProject',name:'Unsaved XML'});h.change('interchange-action','xml-export');h.change('interchange-schemas',true,true);h.$('interchange-prepare').click();await tick();const before=h.capture();assert.ok(validated);h.change('interchange-loss-consent',true,true);h.$('interchange-apply').click();await tick();assert.equal(h.calls[0][1],'xml');assert.deepEqual(h.calls[0][2][0].bytes,validated);assert.equal(h.calls[0][2].length,2);assert.deepEqual(h.capture(),before);
 });
