@@ -13,3 +13,4 @@ export { createBoardPlan, sketchConversionPlan } from './board-plans.js';
 export { XML_LIMITS, safeXmlText } from './xml-safety.js';
 export { EXCHANGE_NAMESPACE, EXCHANGE_VERSION, EXCHANGE_TYPE_CHOICES, exportExchangeXml, importExchangeXml } from './exchange-xml.js';
 export { ARCHI_NAMESPACE, ARCHI_NATIVE_VERSION, importArchiXml, previewArchiXml, collectArchiMappings } from './archi-native.js';
+export { EXTENSION_FILE_LIMIT, readExtension, extensionCompatibility } from './extension.js';
