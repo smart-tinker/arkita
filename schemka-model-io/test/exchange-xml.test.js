@@ -272,6 +272,37 @@ test('Exchange retains actual relationship drawings and reports unsupported draw
  assert.equal(store.revision, revision);
 });
 
+test('Exchange reports an omitted folder label template without changing the XML or source', async () => {
+ const source = model();
+ const [parent, child] = source.folders;
+ parent.childLabelTemplate = 'Синтетическая метка папки';
+ parent.properties = [{ key: 'parent', value: 'property' }];
+ child.parentFolderId = parent.id;
+ child.properties = [{ key: 'child', value: 'property' }];
+
+ const store = createStore(source);
+ store.execute({ type: 'renameProject', name: 'Folder label diagnostics' }, store.revision);
+ const before = store.exportFiles(), history = store.history, revision = store.revision;
+ const out = exportExchangeXml(store.snapshot, { folders: true });
+ const control = structuredClone(store.snapshot);
+ delete control.folders[0].childLabelTemplate;
+ assert.deepEqual(out.bytes, exportExchangeXml(control, { folders: true }).bytes);
+ await validateExchangeXml(out.bytes);
+
+ const lossesFor = id => out.losses.filter(message => message.startsWith(id + ': '));
+ assert.deepEqual(lossesFor(parent.id), [
+  parent.id + ': properties не переносится в Exchange.',
+  parent.id + ': childLabelTemplate не переносится в Exchange.'
+ ]);
+ assert.deepEqual(lossesFor(child.id), [child.id + ': properties не переносится в Exchange.']);
+
+ const restored = importExchangeXml(out.bytes, { DOMParser }).snapshot;
+ assert.deepEqual(restored.folders, control.folders.map(folder => ({ ...folder, properties: [] })));
+ assert.deepEqual(store.exportFiles(), before);
+ assert.deepEqual(store.history, history);
+ assert.equal(store.revision, revision);
+});
+
 test('Exchange reports the emitted minimum size and preserves zero positions and bendpoints', async () => {
  const source = model();
  const view = source.views[0], small = view.occurrences[0];
