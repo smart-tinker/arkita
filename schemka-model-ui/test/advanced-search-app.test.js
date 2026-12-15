@@ -321,6 +321,49 @@ test(`${production ? 'production' : 'source'} catalogue folders survive search, 
   h.$('redo').click(); assert.deepEqual(await h.download(), saved); checkFolders();
 });
 
+test(`${production ? 'production' : 'source'} search selects an unmatched folder when all folders are shown`, async t => {
+  const h = await setup(t), { state, a } = richLifecycleFixture();
+  const folderA = fixtureId('fld', 323), folderB = fixtureId('fld', 324);
+  state.elements.find(item => item.id === a.elementId).name = 'UniqueProbe323';
+  state.folders = [folderA, folderB].map((id, index) => ({
+    id, name: 'Unmatched folder ' + index, parentFolderId: null,
+    members: [], documentation: '', properties: [],
+  }));
+  const original = Buffer.from(serializeProjectFile(state));
+  await h.load(original);
+  const history = h.$('history-state').textContent;
+  const command = h.document.querySelector('[data-command="model-search-advanced"]');
+  command.closest('.app-menu').open = true; command.click(); await tick();
+  h.$('advanced-query').value = 'UniqueProbe323';
+  h.$('advanced-query').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  const search = async () => { h.$('advanced-search-run').click(); await tick(); await tick(); };
+  const rows = () => [...h.$('advanced-search-results').querySelectorAll('.advanced-search-result')];
+  const id = row => row.querySelector('p').textContent.split(' · ').at(-1);
+  await search();
+  assert.deepEqual(rows().map(id), [a.elementId]);
+
+  const folders = h.$('advanced-folders'), filters = folders.closest('details');
+  filters.querySelector('summary').click();
+  assert.equal(filters.open, true);
+  folders.click(); await search();
+  assert.deepEqual(rows().map(id).sort(), [a.elementId, folderA, folderB].sort());
+  const target = rows().find(row => id(row) === folderB);
+  assert.ok(target);
+  target.querySelector('input[type=checkbox]').click();
+  assert.deepEqual(rows().filter(row => row.querySelector('input').checked).map(id), [folderB]);
+  assert.equal(h.$('history-state').textContent, history);
+
+  h.$('advanced-search-reset').click(); await tick(); await tick();
+  const resetIds = rows().map(id);
+  assert.equal(new Set(resetIds).size, resetIds.length);
+  for (const expected of [a.elementId, folderA, folderB]) assert.ok(resetIds.includes(expected));
+  h.$('advanced-search-close').click();
+  assert.equal(h.$('history-state').textContent, history);
+  assert.equal(h.$('undo').disabled, true); assert.equal(h.$('redo').disabled, true);
+  assert.equal(h.$('file-state').dataset.dirty, 'false');
+  assert.deepEqual(await h.download(), original);
+});
+
 
 // Each scenario owns one app fixture; loading a saved file never resets the Undo session.
 async function propertyScopeFixture(t, propertiesA, propertiesB, multiple = false) {
