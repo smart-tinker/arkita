@@ -320,18 +320,22 @@
       "title": "Создание пустой модели с первым представлением",
       "family": "catalog",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/demo.js",
         "schemka-model-ui/src/file-actions.js",
-        "schemka-model-ui/test/file-actions.test.js"
+        "schemka-model-ui/test/file-actions.test.js",
+        "schemka-model-core/src/format.js"
       ],
-      "remaining": "Проверить оба исходных сценария на точном reviewed-кандидате и записать результат отдельно; имеющиеся тесты не являются Windows package acceptance.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; issue #12 remains open for the other pending criteria.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Модель и представление получают независимые устойчивые идентификаторы; пользователь видит, где начать рисовать.",
+        "Создание новой модели при незавершённой работе не приводит к её потере; отмена перехода сохраняет прежний контекст."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Source and automated regression scope reviewed on main ca5459e5abd7d8b45c25667fa09b2bd1b333cd10. createProject allocates a project ID; createBlankModel creates one separately identified empty view. Guarded New tests cover confirmation, active view and Cancel/Close with unchanged bytes, dirty and both histories. The unchanged relevant source/tests are included in PR #295 head 9877abd5ddcb853853a02773bbd9ffbe523bd9b2, whose CI https://github.com/smart-tinker/arkita/actions/runs/49487143569 passed; its merge tree equals this main. Main CI https://github.com/smart-tinker/arkita/actions/runs/49491145368 passed on the exact main SHA (Ubuntu, Windows and gate). Only the two source/renderer clauses are accepted; installed/native Windows is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -350,7 +354,7 @@
       "title": "Каталог модели по типам объектов",
       "family": "catalog",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/catalog-tree.js",
@@ -359,11 +363,14 @@
         "schemka-model-ui/test/catalog-tree.test.js",
         "schemka-model-ui/test/catalog-tree-app.test.js"
       ],
-      "remaining": "Записать criterion-level результат для полноты каталога и группировки current registry; renderer/package acceptance не зафиксирована.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; issue #12 remains open for the other pending criteria.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Каждый объект доступен в дереве ровно как объект модели, независимо от числа его изображений; отношения не теряются вне открытой диаграммы.",
+        "Группы и допустимые типы определяются реестром Arkita; перечень слоёв и типов из Archi 3.2 не зашивается как нормативный."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Source and automated regression scope reviewed on main ca5459e5abd7d8b45c25667fa09b2bd1b333cd10. catalogTreeIndex groups elements by notation family and relationships/views separately; the catalogue test checks one row per filed ID, section counts and view scope without changing bytes. The unchanged relevant source/tests are included in PR #295 head 9877abd5ddcb853853a02773bbd9ffbe523bd9b2, whose CI https://github.com/smart-tinker/arkita/actions/runs/49487143569 passed; its merge tree equals this main. Main CI https://github.com/smart-tinker/arkita/actions/runs/49491145368 passed on the exact main SHA (Ubuntu, Windows and gate). Only the two source/renderer clauses are accepted; installed/native Windows is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -383,20 +390,25 @@
       "title": "Создание элемента прямо в каталоге",
       "family": "catalog",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-ui/src/catalog-folders.js",
         "schemka-model-ui/src/app.js",
         "schemka-model-ui/src/context-actions.js",
         "schemka-model-ui/test/context-actions.test.js",
-        "schemka-model-ui/test/catalog-tree-app.test.js"
+        "schemka-model-ui/test/catalog-tree-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/33",
+        "https://github.com/smart-tinker/arkita/actions/runs/43411461037"
       ],
-      "remaining": "PR #33 открыт и не слит на code-head f1a406dce2ffa23bb4394d9197a2723f5cb59071 поверх main a8a145cbe903ba80d74afd20ab6e1cd8a590105b. Required CI, CodeQL, Dependency Review и Extended CI прошли. Независимое review и installed-user acceptance на Windows не записаны; criterion remains pending.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; issue #12 remains open for the other pending criteria.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Команда создаёт объект выбранного поддерживаемого типа без скрытого изображения на текущем view; новый объект доступен для именования.",
+        "Предлагаемые типы и размещение в каталоге согласованы с реестром Arkita; отмена не оставляет безымянный остаток."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "PR #33 code-head f1a406dce2ffa23bb4394d9197a2723f5cb59071 over main a8a145cbe903ba80d74afd20ab6e1cd8a590105b passed required CI run 43350873840 (Ubuntu/Windows validation and gate), CodeQL run 43350873897, and Dependency Review run 43350873899. Extended CI run 43406746555 passed on the exact head: Windows 292/295 PASS, 0 FAIL, 3 SKIP; Ubuntu 287/295 PASS, 0 FAIL, 8 SKIP. Syntax check passed on both runners (469 JavaScript files). No independent review or installed-user Windows acceptance is recorded; closed_criteria remains empty.",
+      "verification": "Source and automated regression scope reviewed on main ca5459e5abd7d8b45c25667fa09b2bd1b333cd10. Tree creation tests cover supported type selection, required name, Cancel without an orphan, creation without a view, folder placement and Undo. Historical feature PR #33 CI: https://github.com/smart-tinker/arkita/actions/runs/43411461037. The unchanged relevant source/tests are included in PR #295 head 9877abd5ddcb853853a02773bbd9ffbe523bd9b2, whose CI https://github.com/smart-tinker/arkita/actions/runs/49487143569 passed; its merge tree equals this main. Main CI https://github.com/smart-tinker/arkita/actions/runs/49491145368 passed on the exact main SHA (Ubuntu, Windows and gate). Only the two source/renderer clauses are accepted; installed/native Windows is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -515,7 +527,7 @@
       "title": "Удаление из модели с обзором последствий",
       "family": "catalog",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-core/src/store.js",
@@ -523,13 +535,19 @@
         "schemka-model-ui/src/controller.js",
         "schemka-model-core/test/core.test.js",
         "schemka-model-core/test/concept-endpoints.test.js",
-        "schemka-model-ui/test/catalog-tree-app.test.js"
+        "schemka-model-ui/test/catalog-tree-app.test.js",
+        "schemka-model-ui/test/delete-impact-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/69",
+        "https://github.com/smart-tinker/arkita/actions/runs/46202165157"
       ],
-      "remaining": "Записать result для preview затронутого графа, удаления связей/изображений и полного Undo на reviewed-кандидате; реальная UI-проверка не зафиксирована.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; issue #12 remains open for the other pending criteria.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "До подтверждения показаны затронутые представления и зависимые объекты; одинаковые имена не объединяют разные IDs.",
+        "После удаления нет висячих концов отношений, ссылок и изображений; Undo восстанавливает весь затронутый граф и оформление."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Source and automated regression scope reviewed on main ca5459e5abd7d8b45c25667fa09b2bd1b333cd10. Deletion preview tests distinguish equal names across views, relationships and drawings; Cancel preserves bytes, deletion targets the chosen ID, and Undo restores bytes. Core fixed-point tests check transitive relationship cleanup and graph restoration. Historical feature PR #69 CI: https://github.com/smart-tinker/arkita/actions/runs/46202165157. The unchanged relevant source/tests are included in PR #295 head 9877abd5ddcb853853a02773bbd9ffbe523bd9b2, whose CI https://github.com/smart-tinker/arkita/actions/runs/49487143569 passed; its merge tree equals this main. Main CI https://github.com/smart-tinker/arkita/actions/runs/49491145368 passed on the exact main SHA (Ubuntu, Windows and gate). Only the two source/renderer clauses are accepted; installed/native Windows is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -583,18 +601,23 @@
       "title": "Дублирование концепта как независимого объекта",
       "family": "catalog",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-core/src/native-v4-commands.js",
         "schemka-model-ui/src/catalog-folders.js",
-        "schemka-model-ui/test/catalog-folders.test.js"
+        "schemka-model-ui/test/catalog-folders.test.js",
+        "https://github.com/smart-tinker/arkita/pull/67",
+        "https://github.com/smart-tinker/arkita/actions/runs/46173500770"
       ],
-      "remaining": "Проверить criterion bullets о независимом ID, метаданных и том, что прежние отношения/изображения не перепривязываются; отдельный результат не записан.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; issue #12 remains open for the other pending criteria.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Копия имеет новый ID и исходные поддерживаемые метаданные; изменение копии не меняет оригинал.",
+        "Существующие изображения и отношения исходного концепта не перепривязываются к копии; поведение зависимостей показано пользователю."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Source and automated regression scope reviewed on main ca5459e5abd7d8b45c25667fa09b2bd1b333cd10. The duplicate preview counts retained drawings/relations. Cancel is read-only; the copy has a fresh ID, type, documentation and properties, no moved drawings, and edits do not change the original. Undo restores bytes. Historical feature PR #67 CI: https://github.com/smart-tinker/arkita/actions/runs/46173500770. The unchanged relevant source/tests are included in PR #295 head 9877abd5ddcb853853a02773bbd9ffbe523bd9b2, whose CI https://github.com/smart-tinker/arkita/actions/runs/49487143569 passed; its merge tree equals this main. Main CI https://github.com/smart-tinker/arkita/actions/runs/49491145368 passed on the exact main SHA (Ubuntu, Windows and gate). Only the two source/renderer clauses are accepted; installed/native Windows is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -613,19 +636,25 @@
       "title": "Дублирование представления с общими концептами",
       "family": "catalog",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-core/src/store.js",
         "schemka-model-ui/src/view-actions.js",
         "schemka-model-core/test/duplicate-view.test.js",
-        "schemka-model-ui/test/duplicate-order-app.test.js"
+        "schemka-model-ui/test/duplicate-order-app.test.js",
+        "schemka-model-ui/test/delete-impact-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/201",
+        "https://github.com/smart-tinker/arkita/actions/runs/48789168766"
       ],
-      "remaining": "Записать полный criterion-level результат для независимости раскладки, общих концептов, удаления копии и порядка/геометрии.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; issue #12 remains open for the other pending criteria.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Создаются новый view ID и новые IDs изображений/маршрутов; ссылки на концепты сохраняются, взаимный порядок и геометрия воспроизводятся.",
+        "Изменение раскладки копии не меняет оригинальную, а изменение общего имени видно в обеих; удаление копии не удаляет концепты."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test routes reviewed against main f648a7570ea29fea4ea5a4166e0c741d68191886. This is a coverage map, not criterion acceptance; result remains pending and no closed_criteria added.",
+      "verification": "Source and automated regression scope reviewed on main ca5459e5abd7d8b45c25667fa09b2bd1b333cd10. Core tests verify fresh view/drawing/connection IDs, remapped local endpoints, shared concepts, geometry and paint order; moving either layout leaves the other unchanged and shared renames affect both. The catalogue deletion test retains shared model objects; Undo restores bytes. Historical feature PR #201 CI: https://github.com/smart-tinker/arkita/actions/runs/48789168766. The unchanged relevant source/tests are included in PR #295 head 9877abd5ddcb853853a02773bbd9ffbe523bd9b2, whose CI https://github.com/smart-tinker/arkita/actions/runs/49487143569 passed; its merge tree equals this main. Main CI https://github.com/smart-tinker/arkita/actions/runs/49491145368 passed on the exact main SHA (Ubuntu, Windows and gate). Only the two source/renderer clauses are accepted; installed/native Windows is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2987,7 +3016,7 @@
       "title": "Документация папки и подписи её содержимого",
       "family": "catalog",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md",
         "schemka-model-core/src/format.js",
@@ -2999,13 +3028,18 @@
         "schemka-model-ui/test/metadata-app.test.js",
         "schemka-model-ui/src/visual-drawings.js",
         "schemka-model-ui/test/catalog-folders.test.js",
-        "schemka-model-ui/test/catalog-tree-app.test.js"
+        "schemka-model-ui/test/catalog-tree-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/48",
+        "https://github.com/smart-tinker/arkita/actions/runs/43195998294"
       ],
-      "remaining": "Провести установленную Windows acceptance для документации папки и child-label template на выбранном exact package; не считать CI или DOM-тесты native acceptance.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; issue #12 remains open for the other pending criteria.",
       "issue": 46,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Документация и свойства принадлежат папке; шаблон подписи не меняет реальные имена детей.",
+        "Область действия шаблона и наследование явно заданы; перенос ребёнка между папками обновляет отображение без изменения его ID и метаданных."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "PR #48 merged in main as 62aa1639752be2d4d345c97f4610e3673f0e5767. Exact PR-head Ubuntu/Windows CI, CodeQL and Dependency Review passed. Installed Windows GUI acceptance is UNRUN; no criterion is closed by CI alone.",
+      "verification": "Source and automated regression scope reviewed on main ca5459e5abd7d8b45c25667fa09b2bd1b333cd10. Folder documentation roundtrips on the folder. Immediate-child templates do not inherit; moving a child refreshes its label while preserving ID, name, documentation and properties, including after reopen. Historical feature PR #48 CI: https://github.com/smart-tinker/arkita/actions/runs/43195998294. The unchanged relevant source/tests are included in PR #295 head 9877abd5ddcb853853a02773bbd9ffbe523bd9b2, whose CI https://github.com/smart-tinker/arkita/actions/runs/49487143569 passed; its merge tree equals this main. Main CI https://github.com/smart-tinker/arkita/actions/runs/49491145368 passed on the exact main SHA (Ubuntu, Windows and gate). Only the two source/renderer clauses are accepted; installed/native Windows is UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
