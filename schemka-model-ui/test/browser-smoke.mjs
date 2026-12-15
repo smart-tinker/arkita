@@ -39,8 +39,9 @@ async function verifyOfflineContextHints(browser, url) {
   const run = command => store.execute(command, store.revision).created;
   const { viewId } = run({ type: 'createView', name: 'Local view' });
   const address = 'https://unavailable.invalid/help';
+  const documentationText = `Local <img src="${address}"> <script>window.hintsPwned=true</script> ${address}`;
   const { occurrenceId } = run({ type: 'createElementAndOccurrence', viewId, elementType: 'Role',
-    name: 'Offline role', documentation: `Local <img src="${address}"> <script>window.hintsPwned=true</script> ${address}`,
+    name: 'Offline role', documentation: documentationText,
     bounds: { x: 40, y: 40, width: 220, height: 120 } });
   const bytes = Buffer.from(serializeProjectFile(store.snapshot));
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -96,7 +97,7 @@ async function verifyOfflineContextHints(browser, url) {
     assert.equal(await page.locator('#context-hints-title').evaluate(element => element === document.activeElement), true);
     assert.ok((await page.locator('#context-hints-description').textContent()).trim());
     const documentation = page.locator('#context-hints-documentation');
-    assert.ok((await documentation.textContent()).includes(address));
+    assert.equal(await documentation.textContent(), documentationText);
     assert.equal(await page.locator('#context-hints-panel a, #context-hints-panel script, #context-hints-panel img, #context-hints-panel iframe').count(), 0);
     assert.equal(await page.evaluate(() => window.hintsPwned), undefined);
     await setHints(false);
@@ -106,7 +107,7 @@ async function verifyOfflineContextHints(browser, url) {
     await setHints(true);
     await menu('Справка', 'context-hints-toggle');
     await page.locator('#context-hints-panel').waitFor({ state: 'visible' });
-    assert.ok((await page.locator('#context-hints-documentation').textContent()).includes(address));
+    assert.equal(await page.locator('#context-hints-documentation').textContent(), documentationText);
     await menu('Правка', 'inspector-button');
     await page.locator('#inspector-panel').waitFor({ state: 'visible' });
     assert.ok((await page.locator('#inspector-content').textContent()).includes('Offline role'));
