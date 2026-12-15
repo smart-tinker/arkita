@@ -65,7 +65,7 @@ async function verifyOfflineContextHints(browser, url) {
     await trigger.click();
     const dialog = page.locator('#preferences-dialog'), checkbox = dialog.locator('#preferences-display-hints');
     await dialog.waitFor({ state: 'visible' });
-    const section = dialog.locator('details').filter({ has: checkbox });
+    const section = dialog.locator('details').filter({ has: page.locator('#preferences-display-hints') });
     if (!(await section.evaluate(element => element.open))) await section.locator(':scope > summary').click();
     await checkbox.setChecked(value);
     await dialog.locator('#preferences-apply').click(); await dialog.waitFor({ state: 'hidden' });
