@@ -438,7 +438,36 @@ async function verifyTutorialHandoffs(browser, url) {
 async function verifyCanvasPaneDetach(browser, url) {
   const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(10_000);
-  const errors = [];
+  const errors = [], cspDiagnostics = [];
+  const context = page.context();
+  const captureCspDiagnostics = target => target.on('console', message => {
+    const prefix = 'ARKITA_CSP_DIAG ';
+    if (!message.text().startsWith(prefix)) return;
+    try { cspDiagnostics.push(JSON.parse(message.text().slice(prefix.length))); }
+    catch (error) { cspDiagnostics.push({ parseError: error.message, location: message.location() }); }
+  });
+  captureCspDiagnostics(page);
+  context.on('page', captureCspDiagnostics);
+  await context.addInitScript(() => {
+    addEventListener('securitypolicyviolation', event => {
+      const target = event.target?.nodeType === 1 ? event.target : null;
+      const path = [];
+      for (let node = target; node && path.length < 4; node = node.parentElement) {
+        path.push({
+          tag: node.tagName.toLowerCase(), id: node.id || '',
+          className: node.getAttribute('class') || '', style: node.getAttribute('style')
+        });
+      }
+      console.info('ARKITA_CSP_DIAG ' + JSON.stringify({
+        href: location.href, windowRole: window === window.top ? 'top' : 'child',
+        documentURI: event.documentURI, violatedDirective: event.violatedDirective,
+        effectiveDirective: event.effectiveDirective, blockedURI: event.blockedURI,
+        sourceFile: event.sourceFile, lineNumber: event.lineNumber,
+        columnNumber: event.columnNumber, sample: event.sample,
+        targetPath: path
+      }));
+    }, true);
+  });
   const watch = target => {
     target.on('pageerror', error => errors.push(error.message));
     target.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -978,6 +1007,12 @@ async function verifyCanvasPaneDetach(browser, url) {
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
     assert.equal(await page.locator('#history-state').textContent(), history);
     assert.deepEqual(await save(), bytes, 'detach, resize, edit, Undo, return, and close preserve exact Save Blob bytes');
+    if (cspDiagnostics.length || errors.some(error => String(error).includes('Content Security Policy'))) {
+      console.log('INFO: detached-pane CSP violation sources ' + JSON.stringify({
+        violations: cspDiagnostics,
+        consoleErrors: errors.filter(error => String(error).includes('Content Security Policy'))
+      }));
+    }
     assert.deepEqual(errors, [], 'canvas detach and recovery produce no renderer errors');
     console.log('PASS: canvas pane detach/return, resize, owner dialog focus, child-window edit/Undo, owner-menu return, close recovery, exact bytes/history/dirty');
   } finally {
