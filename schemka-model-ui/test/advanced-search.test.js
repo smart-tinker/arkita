@@ -291,3 +291,81 @@ test('combined search refreshes selected property and resets filters', async t =
   assert.equal(h.$('advanced-search-results').querySelector('input:checked'), null);
 });
 
+
+
+test('catalog Replace All previews exact owners under case, word and kind filters and undoes once', async t => {
+  const state = conceptProject();
+  const shared = state.elements[0].id, relation = state.relationships[0].id;
+  const folder = fixtureId('fld', 1);
+  state.relationships = [state.relationships[0]];
+  state.relationships[0].label = 'Сервер 2';
+  for (const view of state.views) view.connections = [];
+  state.junctions[0].name = 'Сервер 20';
+  state.junctions[1].name = 'сервер 2';
+  state.folders = [{ id: folder, name: 'Сервер 2', parentFolderId: null,
+    members: [{ kind: 'element', id: shared }], documentation: '', properties: [] }];
+  const occurrence = state.views[0].occurrences.find(item => item.concept.id === shared);
+  state.views[1].occurrences.push({ ...structuredClone(occurrence), id: fixtureId('occ', 101) });
+
+  const h = await setup(t, undefined, state);
+  const before = h.capture(), snapshot = structuredClone(h.store.snapshot);
+  const ids = () => [...h.$('advanced-search-results').querySelectorAll('.advanced-search-result > p')]
+    .map(row => row.textContent.split(' · ').at(-1)).sort();
+  const kinds = values => {
+    const select = h.$('advanced-kinds');
+    for (const option of select.options) option.selected = values.includes(option.value);
+    select.dispatchEvent(new h.dom.window.Event('change', { bubbles: true }));
+  };
+  const preview = async () => { h.$('advanced-replace-all').click(); await tick(); };
+  const checkPreview = expected => {
+    const panel = h.$('advanced-search-preview');
+    assert.equal(panel.hidden, false);
+    assert.equal(panel.querySelector('h3').textContent, 'Будут изменены объекты: ' + expected.length);
+    assert.deepEqual([...panel.querySelectorAll('details > summary')].map(row => row.textContent).sort(), expected.slice().sort());
+    assert.equal(h.$('advanced-search-apply').disabled, false);
+  };
+  h.input('advanced-query', 'Сервер 2');
+  h.input('advanced-replacement', 'Узел');
+  h.$('advanced-documentation').click();
+  h.$('advanced-properties').click();
+  kinds(['element', 'junction', 'folder', 'relationship']);
+  await h.submit();
+  const near = state.junctions.map(item => item.id);
+  assert.deepEqual(ids(), [shared, relation, folder, ...near].sort());
+  h.$('advanced-case').click();
+  await h.submit();
+  assert.deepEqual(ids(), [shared, relation, folder, near[0]].sort());
+  h.$('advanced-whole').click();
+  await h.submit();
+  assert.deepEqual(ids(), [shared, relation, folder].sort());
+
+  kinds(['element']);
+  await preview();
+  assert.match(h.$('advanced-search-error').textContent, /обновите поиск/);
+  await h.submit();
+  await preview();
+  checkPreview(['element · ' + shared]);
+  h.$('advanced-search-discard').click();
+  assert.deepEqual(h.capture(), before);
+
+  kinds(['element', 'folder', 'relationship']);
+  await h.submit();
+  await preview();
+  const expectedIds = ['element · ' + shared, 'folder · ' + folder, 'relationship · ' + relation];
+  checkPreview(expectedIds);
+  h.$('advanced-search-discard').click();
+  assert.deepEqual(h.capture(), before);
+  await preview();
+  checkPreview(expectedIds);
+  h.$('advanced-search-apply').click();
+  h.$('advanced-search-apply').click();
+  await tick();
+  snapshot.elements.find(item => item.id === shared).name = 'Узел';
+  snapshot.relationships.find(item => item.id === relation).label = 'Узел';
+  snapshot.folders.find(item => item.id === folder).name = 'Узел';
+  assert.deepEqual(h.store.snapshot, snapshot);
+  assert.equal(h.store.history.undo, before.history.undo + 1);
+  h.model.undo();
+  assert.deepEqual(h.store.exportFiles(), before.files);
+  assert.equal(h.store.history.undo, before.history.undo);
+});
