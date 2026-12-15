@@ -349,3 +349,97 @@ test('actual app editor remains usable after an automation installation write is
   h.$('undo').click();
   assert.deepEqual(await h.download(), before);
 });
+
+test('actual app explicitly selects and runs only the chosen installed automation', async t => {
+  const source = createStore(createProject('Synthetic automation selection'));
+  const addView = name => source.execute({ type: 'createView', name }, source.revision).created.viewId;
+  const alphaView = addView('Alpha view'), betaView = addView('Beta view');
+  const original = Buffer.from(serializeProjectFile(source.snapshot)), state = deserializeProjectFile(original);
+  const manifests = [
+    { ...EXAMPLE_AUTOMATION, id: 'arkita.test-selection-alpha', name: 'Alpha view package', description: 'Read Alpha view only.', steps: [{ action: 'query', query: { kind: 'view', ids: [alphaView] } }] },
+    { ...EXAMPLE_AUTOMATION, id: 'arkita.test-selection-beta', name: 'Beta view package', description: 'Read Beta view only.', steps: [{ action: 'query', query: { kind: 'view', ids: [betaView] } }] }
+  ];
+  let nextManifest = 0;
+  let savedBytes;
+  const h = await setup(t, {
+    async openProject() { return { status: 'opened', name: 'automation-selection.arkita', bytes: Uint8Array.from(original) }; },
+    async readExternalFiles(kind) {
+      assert.equal(kind, 'automation');
+      const manifest = manifests[nextManifest++];
+      assert.ok(manifest, 'Only the two synthetic package imports are expected');
+      return { status: 'opened', files: [{ bytes: new TextEncoder().encode(JSON.stringify(manifest)) }] };
+    },
+    async saveProject(bytes) {
+      savedBytes = Buffer.from(bytes);
+      return { status: 'saved', name: 'automation-selection.arkita' };
+    }
+  });
+  const { $ } = h, tick = () => new Promise(resolve => setImmediate(resolve));
+  async function saveBytes() {
+    savedBytes = undefined;
+    $('file-button').click();
+    $('save-project').click();
+    await tick();
+    assert.ok(savedBytes, $('file-feedback').textContent);
+    $('file-dialog').close();
+    return savedBytes;
+  }
+  $('file-button').click(); $('desktop-open-project').click(); await tick(); $('load-project').click(); await tick();
+  assert.equal($('file-dialog').open, false, $('file-feedback').textContent);
+  const before = await saveBytes();
+  assert.deepEqual(before, original);
+  const snapshot = () => ({
+    dirty: $('file-state').dataset.dirty, history: $('history-state').textContent,
+    undoDisabled: $('undo').disabled, redoDisabled: $('redo').disabled
+  });
+  const beforeState = snapshot();
+
+  openAutomationEditor(h);
+  for (const manifest of manifests) {
+    $('automation-import').click(); await tick();
+    assert.ok($('automation-install-report').textContent.includes(manifest.id));
+    changeAutomationConsent(h, 'automation-install-consent');
+    $('automation-install').click();
+    assert.equal($('automation-choice').value, manifest.id);
+    changeAutomationConsent(h, 'automation-enabled');
+    assert.equal($('automation-run').disabled, false);
+    assert.equal($('automation-report').textContent, '');
+  }
+  assert.deepEqual([...$('automation-choice').options].map(option => option.value).sort(), manifests.map(item => item.id).sort());
+  assert.equal($('automation-choice').value, manifests[1].id, 'The last installed package is selected automatically');
+
+  $('automation-choice').value = manifests[0].id;
+  $('automation-choice').dispatchEvent(new h.window.Event('change', { bubbles: true }));
+  assert.ok($('automation-choice').selectedOptions[0].textContent.includes(manifests[0].name));
+  assert.ok($('automation-description').textContent.includes(manifests[0].description));
+  assert.ok($('automation-description').textContent.includes(`ID: ${manifests[0].id}`));
+  assert.equal($('automation-enabled').checked, true);
+  assert.equal($('automation-report').textContent, '', 'Selecting a package does not run it');
+  $('automation-close').click();
+  assert.equal($('automation-report').textContent, '');
+  assert.deepEqual(snapshot(), beforeState);
+  assert.deepEqual(await saveBytes(), before);
+
+  openAutomationEditor(h);
+  assert.equal($('automation-choice').value, manifests[0].id);
+  $('automation-run').click();
+  assert.equal($('automation-report').textContent, `Модель: ${state.project.name} (${state.project.id})\nПодготовка ${manifests[0].name}…`);
+  for (let attempt = 0; attempt < 100 && !$('automation-cancel-run').disabled; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.equal($('automation-cancel-run').disabled, true, $('automation-feedback').textContent);
+  assert.match($('automation-feedback').textContent, /Запрос завершён/);
+  const result = JSON.parse($('automation-report').textContent);
+  assert.equal(result.model, state.project.name);
+  const revisionAfterLoad = 1; // createStore starts at 0; this fixture loads the project once.
+  assert.equal(result.revision, revisionAfterLoad);
+  assert.deepEqual(result.changes, []);
+  assert.equal(result.queries.length, 1);
+  assert.deepEqual(result.queries[0].rows.map(row => [row.kind, row.id, row.name]), [['view', alphaView, 'Alpha view']]);
+  assert.equal(result.log.length, 1);
+
+  $('automation-close').click();
+  assert.deepEqual(snapshot(), beforeState);
+  assert.deepEqual(await saveBytes(), before);
+});
+
