@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { createStore } from '../../schemka-model-core/src/index.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
+import { fixtureId } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { createController } from '../src/controller.js';
 import { createProjectSession } from '../src/project-session.js';
 import { findModelObjects, installModelSearch } from '../src/model-search.js';
@@ -113,4 +114,18 @@ test('large result lists render a bounded first page, report the full total and 
   assert.equal(h.document.activeElement, h.results()[200]); assert.equal(new Set(h.results().map(button => button.dataset.searchId)).size, 220);
   h.query('сервер 219'); assert.equal(h.results().length, 1); assert.equal(h.$('model-search-more').hidden, true);
   assert.deepEqual(h.capture(), before);
+});
+
+test('catalog search orders numeric Cyrillic names and preserves equal-name IDs', () => {
+  const state = conceptProject(), id = n => fixtureId('el', n);
+  state.elements.push(...[
+    [110, 'Контур QA 10'], [103, 'Контур QA 2'],
+    [101, 'Контур QA 1'], [102, 'Контур QA 2'],
+  ].map(([n, name]) => ({ ...state.elements[0], id: id(n), name })));
+  const before = structuredClone(state);
+  const results = s => findModelObjects(s, 'контур qa', 'element').map(item => item.id);
+  const expected = [101, 102, 103, 110].map(id);
+  assert.deepEqual(results(state), expected);
+  assert.deepEqual(results({ ...state, elements: [...state.elements].reverse() }), expected);
+  assert.deepEqual(state, before);
 });
