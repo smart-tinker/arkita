@@ -127,6 +127,54 @@ test(`${production ? 'production' : 'source'} global property manager previews c
   h.$('undo').click(); assert.deepEqual(await h.download(), saved);
   h.$('redo').click(); assert.deepEqual(await h.download(), removed);
 });
+test('queued property preview distinguishes all and missing without applying a cancelled set', async t => {
+  for (const mode of ['all', 'missing']) {
+    const h = await setup(t), { state, a, b } = richLifecycleFixture();
+    const first = state.elements.find(item => item.id === a.elementId);
+    const second = state.elements.find(item => item.id === b.elementId);
+    first.name = 'BulkProbe A'; second.name = 'BulkProbe B';
+    first.properties = [{ key: 'owner', value: 'A' }];
+    second.properties = [{ key: 'owner', value: 'B' }, { key: 'keep', value: 'untouched' }];
+    const original = Buffer.from(serializeProjectFile(state));
+    await h.load(original);
+    const history = h.$('history-state').textContent;
+    const input = (id, value) => {
+      const el = h.$(id); el.value = value;
+      el.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+    };
+    const command = h.document.querySelector('[data-command="model-search-advanced"]');
+    command.closest('.app-menu').open = true; command.click(); await tick();
+    input('advanced-query', 'BulkProbe'); h.$('advanced-search-run').click(); await tick(); await tick();
+    h.change('advanced-property-mode', mode);
+    const entries = [{ key: 'owner', value: 'new' }, { key: 'alpha', value: '1' }, { key: 'beta', value: '2' }];
+    for (const row of entries) {
+      input('advanced-property-key', row.key); input('advanced-property-value', row.value);
+      h.$('advanced-property-queue').click();
+    }
+    assert.equal(h.$('advanced-property-draft').children.length, 3);
+    h.$('advanced-property-add').click();
+    const preview = h.$('advanced-search-preview');
+    assert.equal(preview.hidden, false);
+    const rows = [...preview.querySelectorAll('details')];
+    assert.equal(rows.length, 2);
+    for (const item of [first, second]) {
+      const row = rows.find(el => el.querySelector('summary').textContent === 'element · ' + item.id);
+      assert.ok(row, 'Preview includes the exact owner ' + item.id);
+      const after = [...item.properties, ...entries.filter(entry => mode === 'all' || entry.key !== 'owner')];
+      assert.equal(row.querySelector('pre').textContent,
+        'До:\n' + JSON.stringify({ properties: item.properties }, null, 2) +
+        '\nПосле:\n' + JSON.stringify({ properties: after }, null, 2));
+    }
+    assert.equal(h.$('history-state').textContent, history);
+    h.$('advanced-search-discard').click();
+    assert.equal(preview.hidden, true); assert.equal(h.$('advanced-search-apply').disabled, true);
+    h.$('advanced-search-close').click();
+    assert.equal(h.$('history-state').textContent, history);
+    assert.equal(h.$('undo').disabled, true); assert.equal(h.$('redo').disabled, true);
+    assert.deepEqual(await h.download(), original);
+  }
+});
+
 test(`${production ? 'production' : 'source'} property suggestions, add/remove and saved order survive native-file reopen`, async t => {
   const h = await setup(t), fixture = richLifecycleFixture();
   await h.load(Buffer.from(serializeProjectFile(fixture.state)));
