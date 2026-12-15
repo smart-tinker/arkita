@@ -5488,16 +5488,24 @@
       "title": "Настройки файлов и разделителя CSV",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
-        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md#L73",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/src/csv.js#L46-L76",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/electron/external-files.mjs#L61-L87",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/electron/test/automation-cli.test.mjs#L11-L17",
+        "https://github.com/smart-tinker/arkita/pull/77"
       ],
-      "remaining": "The directory chooser used in QA was substituted. The native directory picker and installed packaged write path remain UNRUN; this record does not claim installed Windows/native acceptance.",
+      "remaining": "Physical directory chooser and writing through the installed Windows package remain UNRUN. The partial-write evidence used injected ENOSPC.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Все таблицы получают согласованные имена; разделители внутри значений корректно экранируются.",
+        "Коллизия файлов и частичная ошибка записи не объявляются полной выгрузкой."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source 63746034111952f2eb25d0f5eaeb34812f0806d0. Both numbered clauses verified in source/IO scope. Saved independent QA on 3a4a58afe154ab88cd8bcd4383d0d6b0fa47b40b checked six consistent table names, comma/semicolon/tab escaping and simulated ENOSPC on the second file with a substituted chooser: no saved result and already written bytes retained. The external-files and exclusive writer blobs match that SHA. Separately, the CLI regression verifies EEXIST on a repeated export and byte-for-byte preservation of the existing output.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5646,18 +5654,26 @@
       "title": "Создание концептов из CSV",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/164",
-        "https://github.com/smart-tinker/arkita/commit/d17f1618f3c4a28d0321453384c90cec908bf6cc"
+        "https://github.com/smart-tinker/arkita/commit/d17f1618f3c4a28d0321453384c90cec908bf6cc",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/src/csv.js#L112-L127",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-ui/test/interchange-templates.test.js#L34-L96",
+        "https://github.com/smart-tinker/arkita/actions/runs/46149947225",
+        "https://github.com/smart-tinker/arkita/pull/262",
+        "https://github.com/smart-tinker/arkita/actions/runs/49289755057"
       ],
-      "remaining": "One elements CSV in JSDOM: invalid late row blocks proposal; blank ID in csv-new generates an ID in a separate unsaved model and leaves current bytes, history, revision and dirty state unchanged. Multi-file, relationship-reference and native scenarios remain unrun.",
+      "remaining": "Desktop chooser and proposal callback were stubbed. The generated ID is checked for its element prefix in a valid, deserialized package. Installed Windows/userVM remains UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Отсутствующий ID генерируется; ссылки требуют разрешимого ID; новые типы соответствуют Arkita4.",
+        "Весь пакет проверяется до применения, не оставляя частично созданных концептов."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source 63746034111952f2eb25d0f5eaeb34812f0806d0. Both numbered clauses verified in source/JSDOM. The importer generates a blank ID and checks CURRENT_CATALOG types. PR #164 head fccc0ec911ab95c60b8165d64af247a59fd66ce1 CI 46149947225 verifies unknown type rejection after a valid row. PR #262 head c25e3c8ae56a4714736b3ffcbd5109c600a5ceca CI 49289755057 tests relationship-first and elements-second CSV input, exact typed cross-file/forward references, missing-reference refusal without proposal or mutation, and a valid separate unsaved proposal.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5724,18 +5740,27 @@
       "title": "Изменение концов отношений из CSV",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/93",
-        "https://github.com/smart-tinker/arkita/commit/80f74b20ba3b1e4113c1c4d64d83cb5e6380ebf5"
+        "https://github.com/smart-tinker/arkita/commit/80f74b20ba3b1e4113c1c4d64d83cb5e6380ebf5",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/src/csv.js#L159-L185",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/test/interchange.test.js#L175-L219",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-core/test/semantic-editing.test.js#L21-L22",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-ui/test/interchange-templates.test.js#L180-L224",
+        "https://github.com/smart-tinker/arkita/actions/runs/46101007216",
+        "https://github.com/smart-tinker/arkita/actions/runs/44242414446"
       ],
-      "remaining": "Explicit drawing bindings and batch validation of the final endpoint pair are covered by source and tests. Dedicated Chromium after the final sync and installed native acceptance remain unrun.",
+      "remaining": "Dedicated post-sync Chromium and installed Windows/userVM remain UNRUN. Scope is the implemented semantic registry and explicit drawing bindings.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Ссылки и семантические ограничения проверяются до commit.",
+        "Preview показывает влияние на все view; недопустимая перепривязка отклоняет пакет."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source 63746034111952f2eb25d0f5eaeb34812f0806d0. Both numbered clauses verified in source/JSDOM. Validation rejects unresolved and wrong drawing references before Apply; the shared rebind planner checks the final semantic pair and refuses invalid or locked drawings. Renderer tests show exact binding choices and affected drawings in two views, keep geometry, and apply with one Undo. PR #93 exact head ed604f06f4d38b9b8f153034ba610ad9d267c132 CI 46101007216 passed. Dedicated two-end Chromium evidence is historical on 06115233908e5b04411d0f786499c713f42cfeab.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5861,20 +5886,27 @@
       "title": "Импорт другой модели в текущую",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/1",
         "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
         "https://github.com/smart-tinker/arkita/pull/163",
-        "https://github.com/smart-tinker/arkita/commit/584553af13aad0a437512f57487598e44f65408c"
+        "https://github.com/smart-tinker/arkita/commit/584553af13aad0a437512f57487598e44f65408c",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/src/model-transfer.js#L63-L97",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/test/interchange.test.js#L17-L33",
+        "https://github.com/smart-tinker/arkita/actions/runs/46145479660",
+        "https://github.com/smart-tinker/arkita/actions/runs/46148299142"
       ],
-      "remaining": "Test-only coverage of IMPORT_COLLISION across view paths with bytes, history and revision unchanged. The first reported collision is a connection ID; installed native acceptance remains unrun.",
+      "remaining": "The first collision in the focused fixture is a connection ID reused across view paths. Installed Windows chooser and native workflow remain UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Сопоставление ID и типа явно задано; коллизии разных объектов обнаруживаются.",
+        "Валидация выполняется до применения; отсутствие объекта в источнике не означает скрытое удаление."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source 63746034111952f2eb25d0f5eaeb34812f0806d0. Both numbered clauses verified in source/IO scope. Preview uses explicit reuse/remap, rejects cross-record/path ID collisions and conflicting type or kind, and builds a detached validated union from target records. Core tests prove that omitted source records remain and wrong type refuses; PR #163 exact head aab5601b0a09a1bd78efbcff408e17ee36ef424f CI 46145479660 checks IMPORT_COLLISION with unchanged target/source bytes, revision and history.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5981,19 +6013,28 @@
       "title": "Явная политика пользовательских свойств при merge",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/1",
         "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
-        "https://github.com/smart-tinker/arkita/issues/165"
+        "https://github.com/smart-tinker/arkita/issues/165",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/src/model-transfer.js#L57-L66",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-ui/test/interchange-templates.test.js#L97-L144",
+        "https://github.com/smart-tinker/arkita/pull/269",
+        "https://github.com/smart-tinker/arkita/actions/runs/49383952643",
+        "https://github.com/smart-tinker/arkita/pull/271",
+        "https://github.com/smart-tinker/arkita/actions/runs/49393566294"
       ],
-      "remaining": "V4 replace/Undo evidence covers repeated property rows. The corpus criterion conflicts with the V4 contract; issue #165 awaits the owner decision. Installed Windows remains UNRUN.",
+      "remaining": "The file chooser was stubbed. Installed Windows/userVM remains UNRUN. Any uniqueness rule requires a future data format and explicit migration.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Preview показывает значения свойств до и после применения. В V4 режим replace заменяет весь список свойств целевой записи, представленной во входной модели. Режим merge сохраняет локальные строки, ключи которых отсутствуют во входящем списке, затем добавляет все входящие строки в их исходном порядке, включая повторы ключей.",
+        "Выбранная политика детерминирована и полностью обратима."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source 63746034111952f2eb25d0f5eaeb34812f0806d0. Both numbered clauses verified in source/JSDOM under the decided V4 contract. #165 closed after #269 aligned ordered repeated property rows. #271 exact head a59d9ce4c5dfd08e038d3f425043e8af1adde945 CI 49393566294 used checkout ea6447cec28ed29adfc421f8738db946ed1fbafb with the same tree. For both replace and merge the exact before/after rows and untouched state are asserted, Apply produces one Undo, and Undo restores the original bytes. The policy source, renderer and focused test blobs match that checkout.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -6104,18 +6145,30 @@
       "title": "Проверка XML и поставка схемы обмена",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
         "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
         "https://github.com/smart-tinker/arkita/pull/1",
-        "https://github.com/smart-tinker/arkita/actions/runs/43858177729"
+        "https://github.com/smart-tinker/arkita/actions/runs/43858177729",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/src/exchange-xml.js#L6-L11",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/src/exchange-xml.js#L72-L73",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/electron/xml-worker.mjs#L5-L27",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/electron/test/xml-validator.test.mjs#L5-L15",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/test/exchange-xml.test.js#L128-L135",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/package.json#L61-L63",
+        "https://github.com/smart-tinker/arkita/pull/284",
+        "https://github.com/smart-tinker/arkita/actions/runs/49439881524",
+        "https://github.com/smart-tinker/arkita/actions/runs/49451209324"
       ],
-      "remaining": "Native installed-app/XML file-dialog acceptance remains UNRUN.",
+      "remaining": "Installed Windows offline XML file-dialog and optional schema export are UNRUN. Evidence covers the pinned schema and tested conversion, with no broader semantic-conformance claim.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Используется та же версия схемы, что объявлена экспортом; проверка воспроизводима без произвольной сети.",
+        "Ошибка XSD отделена от ошибки семантического преобразования."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source 63746034111952f2eb25d0f5eaeb34812f0806d0. Both numbered clauses verified in source/automated scope for the pinned Exchange 3.1 Preliminary mapping. Export declares 3.1 and the local entry schema; the worker checks pinned hashes and uses only in-memory buffers with network parsing disabled. Validator tests distinguish XML_XSD from XML_SYNTAX. The separate real-XSD/semantic conversion regression in PR #284 head 8b18e91430de830f450e9a179eb9c02b04db564a CI 49439881524 shows that an XSD-valid unsupported field still rejects with XML_CONVERSION. Packaging lists the schema directory.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -6271,16 +6324,24 @@
       "title": "Импорт Open Exchange в новую модель",
       "family": "interoperability",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
-        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-io/src/exchange-xml.js#L86-L114",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-ui/src/interchange-ui.js#L248-L282",
+        "https://github.com/smart-tinker/arkita/blob/63746034111952f2eb25d0f5eaeb34812f0806d0/schemka-model-ui/test/interchange-templates.test.js#L316-L428",
+        "https://github.com/smart-tinker/arkita/pull/310",
+        "https://github.com/smart-tinker/arkita/actions/runs/49573439042"
       ],
-      "remaining": "Exchange import validates before creating a separate unsaved model; invalid references are rejected before opening, losses are shown, and source bytes remain unchanged. Installed Windows/native acceptance remains UNRUN.",
+      "remaining": "Evidence is bounded to the supported Exchange mapping and this synthetic fixture. The real XSD worker ran in JSDOM tests with a stubbed chooser, IPC adapter and document handoff. Installed Windows and userVM remain UNRUN.",
       "issue": 54,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Схема, ссылки, отношения и геометрия проверяются до открытия результата.",
+        "Конвертация выдаёт полный список непреносимых данных; текущая модель не перезаписывается."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Exact source 63746034111952f2eb25d0f5eaeb34812f0806d0. Both numbered clauses verified in source/renderer scope for pinned Exchange XSD 3.1 Preliminary. PR #310 exact head 7e6b418ef13ebbc09e6d152f3b8ff0fcdefb8797, merge 63746034111952f2eb25d0f5eaeb34812f0806d0. CI 49573439042 checked out a3c34622c21104fc556755a408c2024e3e4ce71c with the same tree; subtest 580 passed on Ubuntu and Windows. The real offline validator rejects the zero-width fixture before any proposal. Valid input preserves semantic and drawing IDs and references, bounds and the bend. Preview shows the complete diagnostic list for this fixture, including all four exact-ID language fallbacks and the omitted translation, before consent. Apply proposes a separate unsaved model while input bytes, current bytes, revision, history and dirty state stay unchanged.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
