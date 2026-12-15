@@ -114,3 +114,21 @@ test('large result lists render a bounded first page, report the full total and 
   h.query('сервер 219'); assert.equal(h.results().length, 1); assert.equal(h.$('model-search-more').hidden, true);
   assert.deepEqual(h.capture(), before);
 });
+
+test('clearing search preserves expanded and collapsed catalogue branches', t => {
+  const h = setup(t), tree = h.$('tree-model'), host = h.$('catalog-folders-host');
+  tree.open = true;
+  const branches = ['Expanded', 'Collapsed'].map((name, i) => {
+    const branch = h.document.createElement('details');
+    const summary = h.document.createElement('summary');
+    summary.textContent = name; branch.append(summary); branch.open = i === 0;
+    host.append(branch); return branch;
+  });
+  h.query('сервер'); h.category('element');
+  assert.equal(tree.hidden, true);
+  h.$('model-search-clear').click();
+  assert.equal(tree.hidden, false); assert.equal(tree.open, true);
+  assert.equal(h.$('model-search-category').value, 'all');
+  assert.equal(host.children[0], branches[0]); assert.equal(host.children[1], branches[1]);
+  assert.equal(branches[0].open, true); assert.equal(branches[1].open, false);
+});
