@@ -436,7 +436,7 @@ test('actual app explicitly selects and runs only the chosen installed automatio
   assert.deepEqual(result.changes, []);
   assert.equal(result.queries.length, 1);
   assert.deepEqual(result.queries[0].rows.map(row => [row.kind, row.id, row.name]), [['view', alphaView, 'Alpha view']]);
-  assert.equal(result.logs.length, 1);
+  assert.equal(result.log.length, 1);
 
   $('automation-close').click();
   assert.deepEqual(snapshot(), beforeState);
