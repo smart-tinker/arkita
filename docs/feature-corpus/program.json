@@ -10630,26 +10630,25 @@
       "title": "Запуск и диагностика автоматизаций",
       "family": "extensions",
       "historical_status": "absent",
-      "current_status": "accepted",
+      "current_status": "acceptance-pending",
       "evidence": [
         "docs/feature-corpus/extensions.md#L64",
         "schemka-model-core/src/automation.js#L29-L80",
         "schemka-model-core/test/automation.test.js#L9-L45",
-        "schemka-model-ui/src/automation-ui.js#L29-L63",
-        "schemka-model-ui/test/automation-app.test.js#L25-L196",
-        "schemka-model-ui/test/automation-app.test.js#L281-L445",
+        "schemka-model-io/src/automation.js#L4-L22",
+        "schemka-model-ui/src/automation-ui.js#L33-L59",
+        "schemka-model-ui/test/automation-app.test.js#L353-L445",
         "https://github.com/smart-tinker/arkita/pull/285",
         "https://github.com/smart-tinker/arkita/actions/runs/49457051161",
         "https://github.com/smart-tinker/arkita/actions/runs/49457051150",
-        "https://github.com/smart-tinker/arkita/actions/runs/49457051296"
+        "https://github.com/smart-tinker/arkita/actions/runs/49457051296",
+        "https://github.com/smart-tinker/arkita/issues/293"
       ],
-      "remaining": "Installed Windows/userVM and packaged-renderer acceptance remain UNRUN. The supported automation API is limited to model.read/model.write; file, network, and arbitrary-code capabilities are not granted or claimed by this acceptance.",
+      "remaining": "Execution-error line mapping remains open: runtime diagnostics derive a line from pretty-printed JSON, while the editor can retain a one-line source or a draft unrelated to the selected installed package. Issue #293 tracks the source/test correction; no criterion is closed here.",
       "issue": 57,
-      "closed_criteria": [
-        "Пользователь выбирает локальную автоматизацию, видит входную модель, запуск, результат и ошибку со строкой. Консоль не перехватывает фокус во время редактирования. Доступ к файлам/сети задаётся отдельно от API модели, а пример скрипта воспроизводим на тестовой модели. JS-движок, Node-совместимость и расширение `.ajs` заранее не навязываются."
-      ],
+      "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Current main 18a80c66bacc89e99046ddff29a6a51831447797 contains reviewed PR #285 (head 8f417083b2b3317f0f21318cb8e41a7b89193dde; merge ba8efe34bab97136e0e44a79e1a5c11603c5dbc2). Exact-head CI 49457051161, CodeQL 49457051150, and Dependency Review 49457051296 succeeded. The selected-automation test verifies selection/dismissal does not run automation, explicit selection runs only Alpha, and model/result, bytes, and history remain unchanged. Existing source/app tests cover the command boundary, diagnostics, and focus behavior; the capability surface grants only model.read/model.write. Independent Model/Data review was PASS. No installed Windows or userVM claim.",
+      "verification": "PR #285 source/test evidence remains valid for selecting and explicitly running only the chosen installed automation without changing model/result, bytes, or history. Its exact-head CI 49457051161, CodeQL 49457051150, and Dependency Review 49457051296 succeeded; independent source review was PASS. A separate source review found that runtime error.line is computed from JSON.stringify(manifest, null, 2), not the retained editor text, so the line can point to no line in a one-line source; the editor can also contain unrelated draft text. This criterion remains acceptance-pending under issue #293. File/network/arbitrary-code access is unsupported; only model.read/model.write are granted. Installed Windows/userVM and packaged-renderer acceptance remain UNRUN.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
