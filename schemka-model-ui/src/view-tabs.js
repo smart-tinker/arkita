@@ -1,6 +1,6 @@
 import { orderedViews } from './controller.js';
 /** Opened editor tabs are session UI state. Closing/reordering never edits a model. */
-export function installViewTabs({ document, window, model, activateView, render, blocked, status }) {
+export function installViewTabs({ document, ownerDocument = document, window, ownerWindow = window, model, activateView, render, blocked, status, openDialog = id => ownerDocument.getElementById(id)?.showModal() }) {
   const tabs = document.getElementById('view-tabs'), remembered = new Map();
   let ids = [], settings = { openViews: 'first', autoViewLimit: 5 }, resetGeneration = 0, touched = 0, dragged = null, bulkGeneration = 0;
   function capture() { if (model.viewId) remembered.set(model.viewId, { selection: model.selection, selections: model.selections }); }
@@ -58,9 +58,9 @@ export function installViewTabs({ document, window, model, activateView, render,
     if (event.key === 'Delete' || (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'w') { event.preventDefault(); event.stopPropagation(); close(id); }
     if (event.altKey && ['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); event.stopImmediatePropagation(); const i = ids.indexOf(id), next = i + (event.key === 'ArrowLeft' ? -1 : 1); if (next >= 0 && next < ids.length) { [ids[i], ids[next]] = [ids[next], ids[i]]; touched++; paint(); } }
   });
-  const dialog = document.createElement('dialog'); dialog.id = 'open-views-dialog'; dialog.setAttribute('aria-labelledby', 'open-views-title');
+  const dialog = ownerDocument.createElement('dialog'); dialog.id = 'open-views-dialog'; dialog.setAttribute('aria-labelledby', 'open-views-title');
   dialog.innerHTML = '<h2 id="open-views-title">Открыть представления</h2><p id="open-views-count"></p><progress hidden></progress><div class="button-row"><button type="button" data-confirm>Открыть</button><button type="button" data-cancel>Отмена</button></div>';
-  document.body.append(dialog); let queued = [], stamp;
+  ownerDocument.body.append(dialog); let queued = [], stamp;
   const cancel = () => { bulkGeneration++; queued = []; dialog.close(); };
   dialog.querySelector('[data-cancel]').addEventListener('click', cancel); dialog.addEventListener('cancel', cancel);
   dialog.querySelector('[data-confirm]').addEventListener('click', async () => {
@@ -73,12 +73,12 @@ export function installViewTabs({ document, window, model, activateView, render,
   function openMany(requested) {
     if (blocked()) return false; reconcile(); const available = new Set(model.store.snapshot.views.map(entry => entry.view.id)); queued = [...new Set(requested)].filter(id => available.has(id) && !ids.includes(id)); stamp = model.store.revision;
     dialog.querySelector('#open-views-count').textContent = `Будет открыто вкладок: ${queued.length}. Уже открытые повторно не добавляются.`;
-    dialog.querySelector('progress').hidden = true; dialog.querySelector('[data-confirm]').disabled = !queued.length; dialog.showModal(); return true;
+    dialog.querySelector('progress').hidden = true; dialog.querySelector('[data-confirm]').disabled = !queued.length; openDialog(dialog.id); return true;
   }
   const openAll = document.createElement('button'); openAll.type = 'button'; openAll.textContent = 'Открыть все представления…'; openAll.id = 'open-all-views'; openAll.addEventListener('click', () => openMany(orderedViews(model.store.snapshot.views).map(entry => entry.view.id))); document.getElementById('views')?.after(openAll);
-  window.addEventListener('arkita-document-settings', event => { settings = event.detail; });
+  ownerWindow.addEventListener('arkita-document-settings', event => { settings = event.detail; });
   reset();
-  if (window.schemkaDesktop?.documentPreferences) { const generation = resetGeneration, interactions = touched; window.schemkaDesktop.documentPreferences().then(result => { if (result.status !== 'ok') return; settings = result.settings; if (interactions === touched) { reset(); render(); } }).catch(() => {}); }
+  if (ownerWindow.schemkaDesktop?.documentPreferences) { const generation = resetGeneration, interactions = touched; ownerWindow.schemkaDesktop.documentPreferences().then(result => { if (result.status !== 'ok') return; settings = result.settings; if (interactions === touched) { reset(); render(); } }).catch(() => {}); }
   window.addEventListener('pagehide', () => { bulkGeneration++; });
   return { beforeActivate, afterActivate, reset, render: paint, close, reorder, openMany, get ids() { reconcile(); return ids.slice(); } };
 }

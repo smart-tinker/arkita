@@ -464,7 +464,13 @@ h1 {
   flex-direction:column;
   min-width:0;
   min-height:0;
+  overflow-y:auto;
 }
+.canvas-panel-placeholder { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; min-height:0; padding:24px; text-align:center; background:var(--canvas); border:1px dashed var(--line); }
+.canvas-panel-placeholder h2,.canvas-panel-placeholder p { margin:0 0 8px; }
+body.canvas-pane-window { display:block; width:100vw; height:100dvh; }
+.canvas-pane-window-host { width:100vw; height:100dvh; }
+body.canvas-pane-window .canvas-panel { width:100%; height:100%; }
 .context-hints-panel { position:fixed; right:16px; bottom:52px; z-index:40; width:min(380px,calc(100vw - 32px)); max-height:min(65vh,520px); overflow:auto; padding:14px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); box-shadow:0 4px 24px var(--node-shadow); font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
 .context-hints-heading { display:flex; align-items:center; gap:8px; }
 .context-hints-heading h2 { margin:0; flex:1; font-size:13px; }
@@ -475,13 +481,13 @@ h1 {
 #context-hints-documentation { white-space:pre-wrap; padding:8px; border-left:3px solid var(--line); }
 #context-hints-details { margin:10px 0 0; padding-left:18px; }
 #context-hints-details li { margin:7px 0; }
-.canvas-stage { position:relative; display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; }
-.minimap-panel { position:absolute; z-index:5; right:12px; bottom:12px; width:min(240px,calc(100% - 24px)); padding:8px; background:var(--surface); border:1px solid var(--line); border-radius:5px; box-shadow:0 3px 16px var(--node-shadow); }
-.minimap-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+.canvas-stage { position:relative; display:flex; flex-direction:column; flex:1; min-width:0; min-height:144px; }
+.minimap-panel { position:absolute; z-index:5; right:12px; bottom:12px; width:min(240px,calc(100% - 24px)); max-height:calc(100% - 24px); display:flex; flex-direction:column; overflow:hidden; padding:8px; background:var(--surface); border:1px solid var(--line); border-radius:5px; box-shadow:0 3px 16px var(--node-shadow); }
+.minimap-heading { display:flex; flex:none; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
 .minimap-heading h2 { margin:0; font-size:12px; }
 .minimap-heading button { min-width:24px; padding:0 5px; font-size:18px; line-height:22px; }
 #minimap-empty { font-size:11px; color:var(--muted); margin:4px 0; }
-#minimap { display:block; width:100%; height:140px; background:var(--canvas); cursor:crosshair; touch-action:none; user-select:none; }
+#minimap { display:block; flex:1 1 140px; min-height:60px; width:100%; height:auto; background:var(--canvas); cursor:crosshair; touch-action:none; user-select:none; }
 #minimap:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
 #minimap-drawing,#minimap-drawing * { pointer-events:none; }
 #minimap-drawing .node-box { filter:none; }
@@ -1799,7 +1805,8 @@ button { border-radius:5px; }
 .catalog-footer { font-size:11px; border-top:1px solid var(--line); margin-top:auto; padding-top:12px; }
 .catalog-footer .eyebrow { display:none; }
 .catalog-footer strong { font-size:10px; }
-.view-strip { min-height:41px; padding:4px 8px; gap:5px; background:var(--subtle); flex-wrap:wrap; }
+.view-strip { position:relative; z-index:6; min-height:41px; padding:4px 8px; gap:5px; background:var(--subtle); flex-wrap:wrap; }
+
 #view-tabs { gap:3px; }
 #view-tabs button { border-radius:4px 4px 0 0; font-size:12px; min-height:32px; }
 .view-strip>button { min-height:28px; font-size:11px; padding:4px 7px; }
@@ -2071,3 +2078,8 @@ body[data-preference-viewpoint-hints="false"] #viewpoint-scope { display:none; }
 .workspace-resizer[hidden] { display:none!important; }
 body.workspace-resizing,body.workspace-resizing * { cursor:col-resize!important; user-select:none!important; }
 @media(max-width:850px) { .workspace-resizer { display:none; } }
+
+/* Keep the detached pane usable when a display is smaller than the normal minimum. */
+.canvas-pane-window-host { overflow: auto; }
+.canvas-pane-window .canvas-panel { height: auto; min-height: 100%; }
+.canvas-pane-window .view-strip { height: auto; min-height: 43px; flex-wrap: wrap; }

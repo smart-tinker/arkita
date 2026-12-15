@@ -1,9 +1,15 @@
 /** The existing renderer beforeunload guard is the authority for dirty/transient state. */
-export function installWindowGuards(window, dialog, files) {
+export function installWindowGuards(window, dialog, files, { canvasPane = null } = {}) {
   for (const name of ['will-navigate', 'will-frame-navigate', 'will-redirect', 'will-attach-webview']) {
     window.webContents.on(name, event => event.preventDefault());
   }
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.setWindowOpenHandler(details => {
+    if (canvasPane && details.url === 'about:blank' && details.frameName === canvasPane.frameName) {
+      const options = typeof canvasPane.options === 'function' ? canvasPane.options(details) : canvasPane.options;
+      return { action: 'allow', overrideBrowserWindowOptions: options };
+    }
+    return { action: 'deny' };
+  });
   window.on('close', event => { if (files.busy) event.preventDefault(); });
   window.webContents.on('will-prevent-unload', event => {
     if (files.busy) return;

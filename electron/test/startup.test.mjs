@@ -7,6 +7,7 @@ const main = process.env.SCHEMKA_STARTUP_MAIN || fileURLToPath(new URL('../main.
 const harness = fileURLToPath(new URL('./helpers/startup-harness.mjs', import.meta.url));
 for (const [scenario, description] of [
   ['ready', 'entry evaluation settles before ready, then creates one fully guarded local window'],
+  ['canvas-pane-bounds', 'canvas bounds clamp to the primary display and rejected persistence stays contained'],
   ['launch-file', 'cold association opens one Unicode model window; warm opens preserve it and deduplicate'],
   ['launch-file-dev', 'development argv opens the model without an extra blank window'],
   ['launch-multiple', 'cold launch opens distinct valid files once and reports each invalid file'],

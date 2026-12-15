@@ -23,7 +23,8 @@ app.setName('Arkita');
 app.setAppUserModelId('org.smart-tinker.arkita');
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([{ scheme: 'schemka', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-let window, documents, startupComplete = false;
+let window, documents, startupComplete = false, canvasPaneBounds = null;
+const canvasPaneWindows = new Set();
 const waitingFiles = [];
 function reportOpen(result) { if (result?.status === 'error') dialog.showErrorBox('Arkita: модель не открыта', result.message || 'Не удалось открыть модель.'); }
 async function openLaunchedFile(selected) {
@@ -56,6 +57,7 @@ const palettes = createPaletteService({ BrowserWindow, screen, session: local, r
 const catalogs = createCatalogService({ BrowserWindow, screen, session: local, root, loadBounds: preferences.windowBounds, saveBounds: preferences.setWindowBounds });
 async function createDocument(initial = { kind: 'new' }) {
   let savedBounds; try { savedBounds = await preferences.windowBounds('main'); } catch { /* Defaults preserve startup if local settings cannot be read. */ }
+  try { canvasPaneBounds = await preferences.windowBounds('canvas-pane'); } catch { canvasPaneBounds = null; }
   const bounds = visibleWindowBounds(savedBounds, screen.getAllDisplays());
   const next = new BrowserWindow({ ...bounds, minWidth: 760, minHeight: 540, title: 'Arkita',
     webPreferences: { preload: path.join(root, 'electron/preload.cjs'), session: local,
@@ -75,13 +77,27 @@ async function createDocument(initial = { kind: 'new' }) {
     isFileBusy: () => record.files.busy || record.openBusy || documents.externalBusy(record),
     gitPath: app.isPackaged && process.platform === 'win32' ? path.join(process.resourcesPath, 'git', 'cmd', 'git.exe') : undefined });
   documents.register(record);
+  next.webContents.on('did-create-window', (child, details) => {
+    if (details.url !== 'about:blank' || details.frameName !== 'arkita-canvas-pane') { child.close(); return; }
+    canvasPaneWindows.add(child);
+    const initial = visibleWindowBounds(canvasPaneBounds, screen.getAllDisplays(), { primaryDisplay: screen.getPrimaryDisplay() });
+    watchWindowBounds(child, nextBounds => { canvasPaneBounds = nextBounds; return preferences.setWindowBounds(nextBounds, 'canvas-pane'); }, initial);
+    installWindowGuards(child, dialog, { busy: false, hasDirectoryIssue: false });
+    child.once('closed', () => canvasPaneWindows.delete(child));
+  });
   next.on('focus', () => { window = next; });
   next.once('closed', () => { clip.closed(record); palettes.closed(record); catalogs.closed(record); if (window === next) window = documents.records.at(-1)?.window; });
   installWindowGuards(next, dialog, {
     get busy() { return record.files.busy || record.git.busy || record.openBusy; },
     get hasDirectoryIssue() { return record.files.hasDirectoryIssue; },
     requestSaveClose() { record.closeRequest = randomUUID(); next.webContents.send('schemka:save-and-close', record.closeRequest); },
-  });
+  }, { canvasPane: { frameName: 'arkita-canvas-pane', options: () => {
+    const bounds = visibleWindowBounds(canvasPaneBounds, screen.getAllDisplays(), { primaryDisplay: screen.getPrimaryDisplay() });
+    return { parent: next, ...bounds, minWidth: Math.min(760, bounds.width), minHeight: Math.min(540, bounds.height), title: 'Arkita — полотно',
+      webPreferences: { preload: path.join(root, 'electron/preload.cjs'), session: local,
+        nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true,
+        allowRunningInsecureContent: false, webviewTag: false, navigateOnDragDrop: false } };
+  } } });
   next.webContents.on('render-process-gone', (_event, details) => {
     clip.closed(record);
     dialog.showErrorBox('Arkita: редактор остановлен', `Причина: ${details.reason}. Несохранённая модель этого окна могла быть потеряна. Проверьте последний подтверждённый файл или резервную копию. Другие окна сохраняют свои модели.`);
@@ -89,7 +105,15 @@ async function createDocument(initial = { kind: 'new' }) {
   await next.loadURL(APP_URL); return record;
 }
 documents = createDocumentRegistry({ create: createDocument, dialog, readFile: selected => prepareFileOpen(selected, { dialog }) });
-for (const name of ['display-removed', 'display-metrics-changed']) screen.on(name, () => { for (const record of documents.records) if (!record.window.isDestroyed()) record.window.setBounds(visibleWindowBounds(record.window.getNormalBounds(), screen.getAllDisplays())); });
+for (const name of ['display-removed', 'display-metrics-changed']) screen.on(name, () => {
+  const displays = screen.getAllDisplays();
+  for (const record of documents.records) if (!record.window.isDestroyed()) record.window.setBounds(visibleWindowBounds(record.window.getNormalBounds(), displays));
+  for (const child of canvasPaneWindows) if (!child.isDestroyed()) {
+    const bounds = visibleWindowBounds(child.getNormalBounds(), displays, { primaryDisplay: screen.getPrimaryDisplay() });
+    child.setMinimumSize(Math.min(760, bounds.width), Math.min(540, bounds.height));
+    child.setBounds(bounds);
+  }
+});
 function handle(name, action) {
   ipcMain.handle(`schemka:${name}`, (event, ...args) => {
     const record = documents.resolve(event);

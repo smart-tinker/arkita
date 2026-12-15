@@ -69,11 +69,13 @@ import { installLayoutEditor } from './layout-editor.js';
 import { contextActions } from './context-actions.js';
 import { connectionGeometry, viewGeometryBounds, routePointAt, nearestRoutePoint } from './connection-geometry.js';
 import { DRAFT_NOTATION, UNKNOWN_NOTATION, notationElement, notationJunction, notationRelationship, notationDefs, notationLine, notationBox, installNotationUI } from './notation.js';
+import { installCanvasPaneWindow } from './canvas-pane-window.js';
 
 let readLeaveState = null;
 installModelUnloadGuard({ window, readState: () => readLeaveState?.() });
 
-const $ = id => document.getElementById(id);
+let canvasPane;
+const $ = id => document.getElementById(id) || canvasPane?.document.getElementById(id);
 let preferenceStorageError = '';
 let teamProfile = null, teamProfileError = '';
 if (window.schemkaDesktop?.readTeamProfile) {
@@ -86,11 +88,12 @@ let semanticEditing = null;
 const model = createController(createDemo(), { interceptPlacement: (command, revision) => semanticEditing?.interceptPlacement(command, revision) ?? null, displayView: view => applyPreferenceView(view, preferenceState), prepareCommand: command => prepareCreationCommand(command, preferenceState) });
 const projectSession = createProjectSession(model.store);
 const svg = $('canvas');
+canvasPane = installCanvasPaneWindow({ document, window, pane: $('view-panel'), onStatus: status });
 const NS = 'http://www.w3.org/2000/svg';
 installTheme(document, window, preferences, () => { if (model.view) refreshDrawingTextColors(svg, model.view); });
 applyPreferencePresentation(document, window, preferenceState);
 document.body.dataset.preferenceQuickAdd = String(preferenceState.behavior.quickAdd); document.body.dataset.preferenceViewpointHints = String(preferenceState.behavior.viewpointHints);
-const inline = createInlineEditor({ document, read: () => model.store.snapshot, revision: () => model.store.revision,
+const inline = createInlineEditor({ document: canvasPane.document, read: () => model.store.snapshot, revision: () => model.store.revision,
   execute: command => model.execute(command), render: () => render(), report: text => status(text), restore: bookmark => restoreFocus(bookmark) });
 let gesture = null;
 let pendingDelete = null;
@@ -211,8 +214,8 @@ function renameFrom(element) {
   return true;
 }
 function focusBookmark() {
-  const active = document.activeElement;
-  if (!active || active === document.body) return null;
+  const active = svg.ownerDocument.activeElement;
+  if (!active || active === svg.ownerDocument.body) return null;
   const fallbackId = active.closest('#model-search-region') ? 'model-search' : null;
   for (const key of ['data-focus-key', 'data-id', 'data-element-id', 'data-relationship-id', 'data-inspector-action']) {
     if (active.hasAttribute(key)) return { active, selector: `[${key}="${active.getAttribute(key)}"]`, fallbackId };
@@ -220,7 +223,7 @@ function focusBookmark() {
   return { active, id: active.id, fallbackId };
 }
 function focusVisiblePanel() {
-  const mobile = window.matchMedia('(max-width: 850px)').matches;
+  const mobile = canvasPane.window.matchMedia('(max-width: 850px)').matches;
   const region = mobile ? document.body.dataset.mobilePanel : 'canvas';
   const candidates = region === 'inspector'
     ? [...$('inspector-content').querySelectorAll('button'), ...document.querySelectorAll('.toolbox button,.toolbox summary')]
@@ -230,7 +233,7 @@ function focusVisiblePanel() {
 function restoreFocus(bookmark) {
   if (!bookmark) return;
   const target = bookmark.active.isConnected ? bookmark.active
-    : bookmark.selector ? document.querySelector(bookmark.selector) : bookmark.id ? $(bookmark.id) : null;
+    : bookmark.selector ? canvasPane.document.querySelector(bookmark.selector) : bookmark.id ? $(bookmark.id) : null;
   if (target && !target.matches(':disabled,[inert]') && target.getClientRects().length) target.focus({ preventScroll: true });
   else if (bookmark.fallbackId) $(bookmark.fallbackId)?.focus({ preventScroll: true });
   else focusVisiblePanel();
@@ -241,7 +244,7 @@ function panel(name) {
   document.body.dataset.mobilePanel = name;
   for (const item of document.querySelectorAll('[data-panel]')) item.setAttribute('aria-pressed', String(item.dataset.panel === name));
   if (name === 'canvas') { fitPendingCaptions(); minimap?.refresh(); }
-  if (document.activeElement !== document.body && !document.activeElement.getClientRects().length) focusVisiblePanel();
+  if (svg.ownerDocument.activeElement !== svg.ownerDocument.body && !svg.ownerDocument.activeElement.getClientRects().length) focusVisiblePanel();
 }
 function selectedObjects(selected = model.selection) {
   const state = model.store.snapshot;
@@ -259,7 +262,7 @@ function closeInspector() {
   inline.cancel(false);
   catalogueInspectorTarget = null;
   dialog.close();
-  if (document.activeElement === document.body || !document.activeElement?.getClientRects().length) focusVisiblePanel();
+  if (svg.ownerDocument.activeElement === svg.ownerDocument.body || !svg.ownerDocument.activeElement?.getClientRects().length) focusVisiblePanel();
 }
 function openInspector(selection = model.selection, inspectCatalogue = false) {
   if (workbenchBlocked()) return;
@@ -826,7 +829,11 @@ function perform(command, message, selectCreated) {
   } catch (error) { status(`Изменение уже сохранено, но интерфейс не обновлён полностью: ${error.message}`, 'error'); }
   return result;
 }
-function openDialog(id) { if (id !== 'catalog-selection-dialog') catalogSelection?.cancel(); if (id !== 'semantic-editing-dialog') semanticEditing?.cancel(); if (id !== 'host-policy-dialog') hostPolicyUI?.cancel(); if (id !== 'automation-dialog') automationUI?.cancel(); if (id !== 'related-drawings-dialog') relatedDrawingsUI?.cancel(); if (id !== 'model-gallery-dialog') modelGallery?.cancel(); if (id !== 'relationship-reference-dialog') relationshipReference?.cancel(); if (id !== 'preferences-dialog') preferencesUI?.cancel(); if (id !== 'interchange-dialog') interchangeUI?.cancel(); if (id !== 'templates-dialog') templatesUI?.cancel(); if (id !== 'export-report-dialog') exportReportUI?.cancel(); if (id !== 'fragment-dialog') fragmentClipboard?.cancel(); if (id !== 'gesture-settings-dialog') gestureTools?.cancel(); if (id !== 'diagram-tools-dialog') editingTools?.cancel(); if (id !== 'visual-dialog') visualsUI?.cancel(); if (id !== 'catalog-folder-dialog') catalogFolders?.cancel(); if (id !== 'alignment-dialog') alignmentUI?.cancel(); if (id !== 'where-used-dialog') whereUsed?.cancel(); if (id !== 'inspector-panel') closeInspector(); if (!['object-properties-dialog', 'occurrence-size-dialog'].includes(id)) objectProperties?.cancel(); if (id !== 'documentation-dialog') documentationEditor?.cancel(); if (id !== 'viewpoint-dialog') viewpointUI?.cancel(); if (id !== 'customization-dialog') customizationUI?.cancel(); if (id !== 'multiplicity-dialog') multiplicityEditor?.cancel(); inline.cancel(false); viewport?.cancel(); gestureTools?.stop(); cancelEditingGestures(); $(id).showModal(); }
+function openDialog(id) {
+  const show = () => { if (id !== 'catalog-selection-dialog') catalogSelection?.cancel(); if (id !== 'semantic-editing-dialog') semanticEditing?.cancel(); if (id !== 'host-policy-dialog') hostPolicyUI?.cancel(); if (id !== 'automation-dialog') automationUI?.cancel(); if (id !== 'related-drawings-dialog') relatedDrawingsUI?.cancel(); if (id !== 'model-gallery-dialog') modelGallery?.cancel(); if (id !== 'relationship-reference-dialog') relationshipReference?.cancel(); if (id !== 'preferences-dialog') preferencesUI?.cancel(); if (id !== 'interchange-dialog') interchangeUI?.cancel(); if (id !== 'templates-dialog') templatesUI?.cancel(); if (id !== 'export-report-dialog') exportReportUI?.cancel(); if (id !== 'fragment-dialog') fragmentClipboard?.cancel(); if (id !== 'gesture-settings-dialog') gestureTools?.cancel(); if (id !== 'diagram-tools-dialog') editingTools?.cancel(); if (id !== 'visual-dialog') visualsUI?.cancel(); if (id !== 'catalog-folder-dialog') catalogFolders?.cancel(); if (id !== 'alignment-dialog') alignmentUI?.cancel(); if (id !== 'where-used-dialog') whereUsed?.cancel(); if (id !== 'inspector-panel') closeInspector(); if (!['object-properties-dialog', 'occurrence-size-dialog'].includes(id)) objectProperties?.cancel(); if (id !== 'documentation-dialog') documentationEditor?.cancel(); if (id !== 'viewpoint-dialog') viewpointUI?.cancel(); if (id !== 'customization-dialog') customizationUI?.cancel(); if (id !== 'multiplicity-dialog') multiplicityEditor?.cancel(); inline.cancel(false); viewport?.cancel(); gestureTools?.stop(); cancelEditingGestures(); $(id).showModal();
+  };
+  return canvasPane.detached ? canvasPane.openOwnerDialog(id, show) : show();
+}
 function askDelete(kind, id) {
   cancelGesture();
   const global = ['element', 'junction', 'relationship'].includes(kind);
@@ -1043,14 +1050,14 @@ svg.addEventListener('pointerdown', event => {
   if (smartRelationship?.enabled) { smartRelationship.start(event); return; }
   if (event.target.closest('.inline-editor')) return;
   if (event.button !== 0 || gesture || !event.isPrimary) return;
-  if (document.querySelector('dialog[open]') || files?.transient || git?.transient || !model.view) return;
+  if (canvasPane.document.querySelector('dialog[open]') || files?.transient || git?.transient || !model.view) return;
   cancelPreferenceMotion(svg);
   const target = event.target.closest('[data-id]');
   const matrix = svg.getScreenCTM(), start = localPoint(event, matrix);
   if (!start) return;
   event.preventDefault();
   if (!target) {
-    if (!canvasDropPoint(svg, event.clientX, event.clientY, window)) return;
+    if (!canvasDropPoint(svg, event.clientX, event.clientY, canvasPane.window)) return;
     closeInspector(); whereUsed?.cancel(); inline.cancel(false); layoutEditor?.cancel();
     const rectangle = vector('rect', { class: 'selection-marquee', x: start.x, y: start.y, width: 0, height: 0, 'aria-hidden': 'true' });
     svg.append(rectangle);
@@ -1091,7 +1098,7 @@ svg.addEventListener('pointermove', event => {
 svg.addEventListener('pointerup', event => {
   if (smartRelationship?.active) { gestureTools?.stop(); smartRelationship.finish(event); return; }
   if (!gesture || gesture.pointerId !== event.pointerId) return;
-  if (gesture.revision !== model.store.revision || gesture.viewId !== model.viewId || !canvasDropPoint(svg, event.clientX, event.clientY, window)) { cancelCanvasMove(); return; }
+  if (gesture.revision !== model.store.revision || gesture.viewId !== model.viewId || !canvasDropPoint(svg, event.clientX, event.clientY, canvasPane.window)) { cancelCanvasMove(); return; }
   if (gesture.type === 'marquee') previewMarquee(event);
   else {
     previewMove(event);
@@ -1115,17 +1122,17 @@ svg.addEventListener('pointerup', event => {
 });
 svg.addEventListener('pointercancel', cancelGesture);
 svg.addEventListener('lostpointercapture', () => { if (gesture || smartRelationship?.active) cancelGesture(); });
-window.addEventListener('blur', () => {
+canvasPane.window.addEventListener('blur', () => {
   // Native file pickers blur the owner while its modal request is still pending.
-  if (document.querySelector('dialog[open]')) { cancelCanvasMove(); viewport?.cancel(); }
+  if (canvasPane.document.querySelector('dialog[open]')) { cancelCanvasMove(); viewport?.cancel(); }
   else cancelGesture();
   inline.cancel(false);
 });
-window.addEventListener('resize', () => {
+canvasPane.window.addEventListener('resize', () => {
   cancelGesture(); inline.cancel(false);
   fitPendingCaptions();
   minimap?.refresh();
-  if (document.activeElement === document.body || !document.activeElement?.getClientRects().length) focusVisiblePanel();
+  if (canvasPane.document.activeElement === canvasPane.document.body || !canvasPane.document.activeElement?.getClientRects().length) focusVisiblePanel();
 });
 svg.addEventListener('keydown', event => {
   const target = event.target.closest('[data-id]');
@@ -1135,10 +1142,10 @@ svg.addEventListener('keydown', event => {
     event.preventDefault(); select({ kind: target.dataset.kind, id: target.dataset.id }, true, event.shiftKey ? 'toggle' : 'replace');
   }
 });
-document.addEventListener('keydown', event => {
+canvasPane.listenDocumentBoth('keydown', event => {
   const editing = event.target.closest('input,select,textarea,[contenteditable=true],[data-catalog-section] > summary,[data-folder-id] > summary,[data-palette-group] > summary');
   if (event.key === 'Escape' && (gesture || smartRelationship?.enabled || visualsUI?.enabled || visualsUI?.active || editingTools?.active)) { event.preventDefault(); cancelGesture(); return; }
-  if (document.querySelector('dialog[open]') || editing || contextMenu?.active || internalDrag?.active) return;
+  if (canvasPane.document.querySelector('dialog[open]') || editing || contextMenu?.active || internalDrag?.active) return;
   const key = shortcutKey(event);
   if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y')) { event.preventDefault(); history(key === 'y' || event.shiftKey ? 'redo' : 'undo'); return; }
   if (smartRelationship?.enabled) return;
@@ -1168,12 +1175,12 @@ document.addEventListener('keydown', event => {
 function resolveContext(target, event) {
   if (workspace?.active) return null;
   const canvasItem = target.closest('#canvas [data-id]');
-  if (canvasItem) { catalogSelection?.scopeFromCanvas(); return { kind: canvasItem.dataset.kind, id: canvasItem.dataset.id, anchorId: canvasItem.dataset.anchorId || null, point: event.type === 'contextmenu' && event.button === 2 ? canvasDropPoint(svg, event.clientX, event.clientY, window) : null }; }
+  if (canvasItem) { catalogSelection?.scopeFromCanvas(); return { kind: canvasItem.dataset.kind, id: canvasItem.dataset.id, anchorId: canvasItem.dataset.anchorId || null, point: event.type === 'contextmenu' && event.button === 2 ? canvasDropPoint(svg, event.clientX, event.clientY, canvasPane.window) : null }; }
   if (target.closest('#canvas')) {
     catalogSelection?.scopeFromCanvas();
     const rect = svg.getBoundingClientRect();
     const pointer = event.type === 'contextmenu' && event.button === 2;
-    const point = canvasDropPoint(svg, pointer ? event.clientX : rect.left + rect.width / 2, pointer ? event.clientY : rect.top + rect.height / 2, window);
+    const point = canvasDropPoint(svg, pointer ? event.clientX : rect.left + rect.width / 2, pointer ? event.clientY : rect.top + rect.height / 2, canvasPane.window);
     return { kind: 'canvas', point };
   }
   const section = target.closest('[data-catalog-section] > summary');
@@ -1257,12 +1264,12 @@ const menuActions = {
   fit() { $('fit-button').click(); },
   undo() { history('undo'); }, redo() { history('redo'); },
 };
-notationUI = installNotationUI({ document, readReference: () => model.store.snapshot.project.metamodel, readViews: () => model.store.snapshot.views,
+notationUI = installNotationUI({ document: canvasPane.document, paletteDocument: document, readReference: () => model.store.snapshot.project.metamodel, readViews: () => model.store.snapshot.views,
   renderCanvas() { const bookmark = focusBookmark(); renderCanvas(); renderInspector(); restoreFocus(bookmark); },
-  blocked: () => Boolean(inline.active || gesture || smartRelationship?.enabled || layoutEditor?.active || internalDrag?.active || model.drag || files?.transient || git?.transient || contextMenu?.active || document.querySelector('dialog[open]')), report: status });
-layoutEditor = installLayoutEditor({ document, window, canvas: svg, model,
+  blocked: () => Boolean(inline.active || gesture || smartRelationship?.enabled || layoutEditor?.active || internalDrag?.active || model.drag || files?.transient || git?.transient || contextMenu?.active || canvasPane.document.querySelector('dialog[open]')), report: status });
+layoutEditor = installLayoutEditor({ document: canvasPane.document, window: canvasPane.window, canvas: svg, model,
   enabled: () => notationUI.storedGeometry || Boolean(selectedObjects().connection?.routePoints.some(point => point.kind === 'anchor')) || selectedObjects().connection?.source.kind === 'connection' || selectedObjects().connection?.target.kind === 'connection',
-  blocked: () => Boolean(inline.active || gesture || smartRelationship?.enabled || internalDrag?.active || model.drag || files?.transient || git?.transient || contextMenu?.active || document.querySelector('dialog[open]')),
+  blocked: () => Boolean(inline.active || gesture || smartRelationship?.enabled || internalDrag?.active || model.drag || files?.transient || git?.transient || contextMenu?.active || canvasPane.document.querySelector('dialog[open]')),
   storedGeometry: () => notationUI.storedGeometry,
   constrainLayout(layout, target, event) {
     if (!gestureTools) return layout;
@@ -1272,8 +1279,8 @@ layoutEditor = installLayoutEditor({ document, window, canvas: svg, model,
   },
   geometryFor: (connection, view) => connectionGeometry(connection, view.occurrences, occurrenceContourFor(), notationUI.storedGeometry, view.connections),
   preview: view => { if (view) updateGeometry(view); }, redraw: render, status });
-internalDrag = installInternalDrag({ document, window, canvas: svg, model, readCreationSize: () => preferenceState.defaults, previewPlacement: bounds => semanticEditing?.previewPlacement(bounds), clearPlacementPreview: () => semanticEditing?.clearPreview(), onRelationshipDrop: (id, point) => relatedDrawingsUI.open(id, point),
-  beforeStart(source) { if (source.draggable && source.closest('.catalog')) return false; smartRelationship?.cancel(); if (window.matchMedia('(max-width: 850px)').matches || document.querySelector('dialog[open]')) return false; layoutEditor.cancel(); inline.cancel(false); contextMenu?.close(false); cancelCanvasMove(); },
+internalDrag = installInternalDrag({ document: canvasPane.document, window: canvasPane.window, canvas: svg, model, readCreationSize: () => preferenceState.defaults, previewPlacement: bounds => semanticEditing?.previewPlacement(bounds), clearPlacementPreview: () => semanticEditing?.clearPreview(), onRelationshipDrop: (id, point) => relatedDrawingsUI.open(id, point),
+  beforeStart(source) { if (source.draggable && source.closest('.catalog')) return false; smartRelationship?.cancel(); if (canvasPane.window.matchMedia('(max-width: 850px)').matches || canvasPane.document.querySelector('dialog[open]')) return false; layoutEditor.cancel(); inline.cancel(false); contextMenu?.close(false); cancelCanvasMove(); },
   onCommitted(result, command) { render(); panel('canvas'); focusSelected(); if (preferenceState.behavior.renameAfterCreate && ['createElementAndOccurrence','createJunctionAndOccurrence'].includes(command.type)) renameFrom(svg.querySelector(`[data-id="${result.created.occurrenceId}"]`)); }, status });
 contextMenu = installContextMenu({ document, window, host: $('context-menu'), resolveContext,
   buildItems: context => contextActions(context, model, menuActions), readBoundary: () => ({ revision: model.store.revision, viewId: model.viewId }),
@@ -1297,17 +1304,17 @@ smartRelationship = installSmartRelationship({ document, window, canvas: svg, mo
     editingTools?.quickAdd(true, point, { atomic: true, sourceOccurrenceId, relationshipType, parentRef });
   },
   beforeStart: cancelGesture, status,
-  blocked: () => Boolean(inline.active || gesture || layoutEditor?.active || internalDrag?.active || files?.transient || git?.transient || document.querySelector('dialog[open]')) });
+  blocked: () => Boolean(inline.active || gesture || layoutEditor?.active || internalDrag?.active || files?.transient || git?.transient || canvasPane.document.querySelector('dialog[open]')) });
 documentationEditor = installDocumentationEditor({ document, model, session: projectSession, openDialog, render, status,
   blocked: propertyEditorBlocked });
 multiplicityEditor = installMultiplicityEditor({ document, model, openDialog, render, status,
   blocked: propertyEditorBlocked });
 customizationUI = installCustomizationUI({ document, model, openDialog, render, status,
   blocked: propertyEditorBlocked, openAssets: () => visualsUI?.assets() });
-viewpointUI = installViewpointUI({ document, model, openDialog, render, status,
+viewpointUI = installViewpointUI({ document: canvasPane.document, model, openDialog, render, status,
   beforeChange() { objectProperties?.cancel(); documentationEditor?.cancel(); inline.cancel(false); cancelGesture(); multiplicityEditor?.cancel(); customizationUI?.cancel(); model.select(null); },
   addConcept(concept) { if (concept.kind === 'relationship') showExistingRelationship(concept.id); else menuActions.addOccurrence(concept); },
-  blocked: () => Boolean(files?.transient || git?.transient || document.querySelector('dialog[open]')) });
+  blocked: () => Boolean(files?.transient || git?.transient || canvasPane.document.querySelector('dialog[open]')) });
 profileUI = installProfileUI({ document, model, openDialog });
 installViewActions({ document, model, openDialog, render, panel, status, setFit(value) { fit = value; } });
 files = installFileActions({ document, window, model, readDirtyMarker: () => preferenceState.display.dirtyMarker, session: projectSession, inline, cancelGesture,
@@ -1315,7 +1322,7 @@ files = installFileActions({ document, window, model, readDirtyMarker: () => pre
     bounds: viewGeometryBounds(model.view.occurrences, model.view.connections, occurrenceContourFor(), notationUI.storedGeometry, displayedLabelBounds) }),
   blocked: () => Boolean(git?.transient),
   routeImageDrop: (event, file) => visualsUI?.routeImageDrop(event, file),
-  canSave: () => !workspace?.active && !hostPolicyUI?.transient && !automationUI?.transient && !git?.transient && !inline.active && !gesture && !internalDrag.active && !smartRelationship.enabled && !layoutEditor.active && !fragmentClipboard?.active && !exportReportUI?.active && !interchangeUI?.transient && !templatesUI?.transient && !editingTools?.active && !visualsUI?.enabled && !model.drag && !objectProperties?.active && !document.querySelector('dialog[open]:not(#file-dialog)'),
+  canSave: () => !workspace?.active && !hostPolicyUI?.transient && !automationUI?.transient && !git?.transient && !inline.active && !gesture && !internalDrag.active && !smartRelationship.enabled && !layoutEditor.active && !fragmentClipboard?.active && !exportReportUI?.active && !interchangeUI?.transient && !templatesUI?.transient && !editingTools?.active && !visualsUI?.enabled && !model.drag && !objectProperties?.active && !canvasPane.document.querySelector('dialog[open]:not(#file-dialog)'),
   readInteractionGeneration: readEditingGeneration,
   render, status, openDialog, afterLoad() { catalogSelection?.reset(); whereUsed?.cancel(); viewport?.clear(); objectProperties?.cancel(); clearPendingCaptions(); documentationEditor.cancel(); viewpointUI.cancel(); customizationUI.cancel(); multiplicityEditor.cancel(); model.afterLoad(); viewTabs?.reset(); modelAnalysis?.reset(); contextHints?.reset(); fragmentClipboard?.refresh(); notationUI.resetStoredGeometry(); layoutEditor.reset(); fit = false; pendingDelete = null; panel('canvas'); } });
 
@@ -1324,19 +1331,19 @@ function readEditingGeneration() {
 }
 git = installGitActions({ document, window, model, session: projectSession, files, openDialog, render, status,
   readInteractionGeneration: readEditingGeneration,
-  blocked: () => Boolean(inline.active || gesture || files.transient || document.querySelector('dialog[open]')) });
+  blocked: () => Boolean(inline.active || gesture || files.transient || canvasPane.document.querySelector('dialog[open]')) });
 
 // A native Git write may finish after its dialog closes; protect the editor until it settles.
-for (const type of ['pointerdown', 'click', 'keydown']) document.addEventListener(type, event => {
+for (const type of ['pointerdown', 'click', 'keydown']) canvasPane.listenDocumentBoth(type, event => {
   if (git?.transient && !event.target.closest?.('#git-dialog')) {
     event.preventDefault(); event.stopImmediatePropagation();
     status('Дождитесь завершения операции Git.', 'blocking');
   }
 }, true);
 
-const workbenchBlocked = (except = '') => Boolean(workspace?.active || catalogSelection?.active || semanticEditing?.active || hostPolicyUI?.active || hostPolicyUI?.transient || (except !== 'automation' && automationUI?.active) || automationUI?.transient || preferencesUI?.active || detachedPalette?.transient || detachedCatalog?.transient || (except !== 'interchange' && (interchangeUI?.active || interchangeUI?.transient)) || (except !== 'templates' && (templatesUI?.active || templatesUI?.transient)) || (except !== 'clipboard' && fragmentClipboard?.active) || (except !== 'export' && exportReportUI?.active) || inline.active || gesture || smartRelationship.enabled || layoutEditor.active || internalDrag.active || catalogFolders?.active || visualsUI?.active || visualsUI?.enabled || editingTools?.active || gestureTools?.active || model.drag || files.transient || git?.transient || viewport?.active || document.querySelector(except === 'host' ? 'dialog[open]:not(#git-dialog)' : except === 'automation' ? 'dialog[open]:not(#automation-dialog)' : 'dialog[open]'));
+const workbenchBlocked = (except = '') => Boolean(workspace?.active || catalogSelection?.active || semanticEditing?.active || hostPolicyUI?.active || hostPolicyUI?.transient || (except !== 'automation' && automationUI?.active) || automationUI?.transient || preferencesUI?.active || detachedPalette?.transient || detachedCatalog?.transient || (except !== 'interchange' && (interchangeUI?.active || interchangeUI?.transient)) || (except !== 'templates' && (templatesUI?.active || templatesUI?.transient)) || (except !== 'clipboard' && fragmentClipboard?.active) || (except !== 'export' && exportReportUI?.active) || inline.active || gesture || smartRelationship.enabled || layoutEditor.active || internalDrag.active || catalogFolders?.active || visualsUI?.active || visualsUI?.enabled || editingTools?.active || gestureTools?.active || model.drag || files.transient || git?.transient || viewport?.active || canvasPane.document.querySelector(except === 'host' ? 'dialog[open]:not(#git-dialog)' : except === 'automation' ? 'dialog[open]:not(#automation-dialog)' : 'dialog[open]'));
 function propertyEditorBlocked() {
-  return Boolean(workspace?.active || inline.active || gesture || smartRelationship?.enabled || layoutEditor?.active || internalDrag?.active || model.drag || files?.transient || git?.transient || fragmentClipboard?.active || viewport?.active || document.querySelector('dialog[open]:not(#inspector-panel)'));
+  return Boolean(workspace?.active || inline.active || gesture || smartRelationship?.enabled || layoutEditor?.active || internalDrag?.active || model.drag || files?.transient || git?.transient || fragmentClipboard?.active || viewport?.active || canvasPane.document.querySelector('dialog[open]:not(#inspector-panel)'));
 }
 objectProperties = installObjectProperties({ document, model, openLink: url => documentationEditor.openLink(url), readResizeBehavior: () => preferenceState.behavior.resizeChildren, openDialog, render, status, blocked: propertyEditorBlocked });
 metadataUI = installMetadataUI({ document, model, readLocation: async () => { const token = projectSession.documentToken, result = await window.schemkaDesktop?.documentLocation?.(token); if (result?.status === 'error') throw Error(result.message || 'Путь недоступен'); return token === projectSession.documentToken && result?.status === 'ok' ? result.path : null; }, openDialog, documentationEditor, objectProperties, blocked: workbenchBlocked, status });
@@ -1348,17 +1355,17 @@ catalogFolders = installCatalogFolders({ document, window, preferences, model, r
       bounds: point ? { x: snap(point.x), y: snap(point.y), width: concept.kind === 'junction' ? 36 : preferenceState.defaults.width, height: concept.kind === 'junction' ? 36 : preferenceState.defaults.height } : nextBounds(concept.kind) }, 'Экземпляр добавлен в представление', 'occurrenceId');
   } });
 
-visualsUI = installVisualsUI({ document, window, model, readResizeBehavior: () => preferenceState.behavior.resizeChildren, readDefaults: () => preferenceState.defaults, canvas: svg, render, status, openDialog, blocked: workbenchBlocked,
+visualsUI = installVisualsUI({ document: canvasPane.document, window: canvasPane.window, model, readResizeBehavior: () => preferenceState.behavior.resizeChildren, readDefaults: () => preferenceState.defaults, canvas: svg, render, status, openDialog, blocked: workbenchBlocked,
   beforeChange: () => { viewport?.cancel(); cancelEditingGestures(); }, nextBounds,
   openMetadata: owner => metadataUI.open(owner), activateView, removeDrawing: ref => askDeleteSelection([ref]) });
 
-editingTools = installEditingTools({ document, window, model, readResizeBehavior: () => preferenceState.behavior.resizeChildren, readQuickAdd: () => preferenceState.behavior.quickAdd, readMagicOrder: () => preferenceState.behavior.magicOrder, readDefaults: () => preferenceState.defaults, canvas: svg, openDialog, render, status, blocked: workbenchBlocked,
+editingTools = installEditingTools({ document: canvasPane.document, window: canvasPane.window, model, readResizeBehavior: () => preferenceState.behavior.resizeChildren, readQuickAdd: () => preferenceState.behavior.quickAdd, readMagicOrder: () => preferenceState.behavior.magicOrder, readDefaults: () => preferenceState.defaults, canvas: svg, openDialog, render, status, blocked: workbenchBlocked,
   beforeChange: () => { viewport?.cancel(); cancelEditingGestures(); }, nextBounds,
   preview: view => { updateGeometry(view); paintSelection(view); },
   selectMany: refs => { model.selectMany(refs); render(); focusSelected(); },
   readDocumentToken: () => projectSession.documentToken });
 
-alignmentUI = installAlignmentUI({ document, window, model, openDialog, render, status, blocked: workbenchBlocked });
+alignmentUI = installAlignmentUI({ document: canvasPane.document, window: canvasPane.window, model, openDialog, render, status, blocked: workbenchBlocked });
 whereUsed = installWhereUsed({ document, preferences, model, openDialog, status, blocked: propertyEditorBlocked,
   navigate(usage, concept) {
     activateView(usage.viewId);
@@ -1379,17 +1386,17 @@ whereUsed = installWhereUsed({ document, preferences, model, openDialog, status,
       $('inspector-content').querySelector('[data-inspector-action="where-used"]')?.focus();
     } else focusSelected();
   } });
-viewport = installViewport({ document, window, readMargin: () => preferenceState.gestures.margin, readZoomAtPointer: () => preferenceState.behavior.zoomAtPointer, canvas: svg, viewId: () => model.viewId, revision: () => model.store.revision, blocked: workbenchBlocked, beforeChange: cancelEditingGestures, status });
-viewTabs = installViewTabs({ document, window, model, activateView, render, blocked: workbenchBlocked, status });
-gestureTools = installGestureTools({ document, window, preferences, model, canvas: svg, viewport: () => viewport, openDialog, blocked: workbenchBlocked, status,
+viewport = installViewport({ document: canvasPane.document, window: canvasPane.window, readMargin: () => preferenceState.gestures.margin, readZoomAtPointer: () => preferenceState.behavior.zoomAtPointer, canvas: svg, viewId: () => model.viewId, revision: () => model.store.revision, blocked: workbenchBlocked, beforeChange: cancelEditingGestures, status });
+viewTabs = installViewTabs({ document: canvasPane.document, ownerDocument: document, window: canvasPane.window, ownerWindow: window, model, activateView, render, blocked: workbenchBlocked, status, openDialog });
+gestureTools = installGestureTools({ document: canvasPane.document, window: canvasPane.window, preferences, model, canvas: svg, viewport: () => viewport, openDialog, blocked: workbenchBlocked, status,
   redraw: render, onScroll: event => { if (smartRelationship?.active) smartRelationship.move(event); else if (gesture?.type === 'move') previewMove(event); else gestureTools.stop(); } });
-minimap = installMinimap({ document, window, canvas: svg, viewport, viewId: () => model.viewId, blocked: workbenchBlocked, status,
+minimap = installMinimap({ document: canvasPane.document, window: canvasPane.window, canvas: svg, viewport, viewId: () => model.viewId, blocked: workbenchBlocked, status,
   fallbackBounds() {
     const view = model.view;
     return view && viewGeometryBounds(view.occurrences, view.connections, occurrenceContourFor(), notationUI.storedGeometry, displayedLabelBounds);
   } });
 contextHints = installContextHints({ document, window, model, readEnabled: () => preferenceState.display.hints, blocked: workbenchBlocked, status });
-modelAnalysis = installModelAnalysis({ document, window, preferences, model, openDialog, render, panel, status, blocked: propertyEditorBlocked,
+modelAnalysis = installModelAnalysis({ document: canvasPane.document, window: canvasPane.window, preferences, model, openDialog, render, panel, status, blocked: propertyEditorBlocked,
   setFit(value) { fit = value; },
   chooseTarget(target) {
     if (target.kind === 'view') activateView(target.id);
@@ -1408,7 +1415,7 @@ modelAnalysis = installModelAnalysis({ document, window, preferences, model, ope
       if (result) { panel('canvas'); focusSelected(); }
     }
   } });
-installWorkbench({ document, window, preferences, onDefaultPaste: () => fragmentClipboard?.run('paste'), onHelp: target => workspace?.openContextHelp(target), onHistory: action => { if (workspace?.active || inline.active || files.transient || git?.transient || document.querySelector('dialog[open]')) { status('Завершите или отмените текущую правку перед историей.', 'blocking'); return; } history(action); }, files, blocked: workbenchBlocked, status });
+installWorkbench({ document, window, canvasPane, preferences, onDefaultPaste: () => fragmentClipboard?.run('paste'), onHelp: target => workspace?.openContextHelp(target), onHistory: action => { if (workspace?.active || inline.active || files.transient || git?.transient || canvasPane.document.querySelector('dialog[open]')) { status('Завершите или отмените текущую правку перед историей.', 'blocking'); return; } history(action); }, files, blocked: workbenchBlocked, status });
 workspace = installWorkspace({ document, window, preferences, blocked: workbenchBlocked, status, openDialog, panel, beforeHelp: cancelGesture,
   canHelp: () => !inline.active && !files.transient && !git?.transient && !gesture && !model.drag && !internalDrag?.active && !viewport?.active });
 detachedCatalog = installDetachedCatalog({ document, window, model, session: projectSession, preferences, blocked: workbenchBlocked, status, panel,
@@ -1421,13 +1428,13 @@ modelSearch = installModelSearch({ document, preferences, model, panel, selectCo
     const drawing = drawingFor(model.view, ref);
     const bounds = drawing?.bounds ?? (drawing && (ref.kind === 'visualConnector' ? visualGeometry(drawing, model.view, occurrenceContourFor(), notationUI.storedGeometry) : connectionGeometry(drawing, model.view.occurrences, occurrenceContourFor(), notationUI.storedGeometry, model.view.connections)).bounds);
     if (bounds) viewport?.reveal(bounds);
-    if (!document.querySelector('dialog[open]')) focusSelected();
+    if (!canvasPane.document.querySelector('dialog[open]')) focusSelected();
   } });
 catalogSelection = installCatalogSelection({ document, model, openDialog, status, blocked: workbenchBlocked, linkedSelection: () => preferenceState.behavior.linkedSelection,
   onPrimary(ref) { if (preferenceState.behavior.linkedSelection) selectCatalogConcept(ref); else renderInspector(); },
   editProperties: owners => modelSearch.advanced.open({ owners }) });
 svg.addEventListener('pointerdown', () => catalogSelection.scopeFromCanvas(), true);
-fragmentClipboard = installFragmentClipboard({ document, model, readPasteMode: () => preferenceState.behavior.pasteMode, session: projectSession, desktop: window.schemkaDesktop, openDialog, blocked: () => workbenchBlocked('clipboard'), perform, render, status, focus: focusSelected,
+fragmentClipboard = installFragmentClipboard({ document: canvasPane.document, model, readPasteMode: () => preferenceState.behavior.pasteMode, session: projectSession, desktop: window.schemkaDesktop, openDialog, blocked: () => workbenchBlocked('clipboard'), perform, render, status, focus: focusSelected,
   imageSnapshot: () => rasterizeViewSvg(snapshotViewSvg(model.store.snapshot, model.viewId), { document, window }),
   readPastePoint() { const [x, y] = svg.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number); return { x: x + 40, y: y + 40 }; } });
 interchangeUI = installInterchangeUI({ document, window, model, session: projectSession, files, openDialog, render, status, blocked: () => workbenchBlocked('interchange') });
@@ -1474,13 +1481,13 @@ render();
 if (preferenceStorageError) status(preferenceStorageError, 'error');
 readLeaveState = createModelLeaveState({ model, session: projectSession, inline,
   directoryWarning: () => Boolean(files?.directoryWarning),
-  transient: () => Boolean(workspace?.active || catalogSelection?.active || semanticEditing?.active || hostPolicyUI?.active || hostPolicyUI?.transient || automationUI?.active || automationUI?.transient || preferencesUI?.active || detachedPalette?.transient || detachedCatalog?.transient || objectProperties?.active || documentationEditor?.active || catalogFolders?.active || visualsUI?.active || visualsUI?.enabled || editingTools?.active || interchangeUI?.transient || templatesUI?.transient || exportReportUI?.active || fragmentClipboard?.active || smartRelationship?.enabled || gesture || layoutEditor?.active || internalDrag?.active || model.drag || files?.transient || git?.transient || document.querySelector('dialog[open]')) });
+  transient: () => Boolean(workspace?.active || catalogSelection?.active || semanticEditing?.active || hostPolicyUI?.active || hostPolicyUI?.transient || automationUI?.active || automationUI?.transient || preferencesUI?.active || detachedPalette?.transient || detachedCatalog?.transient || objectProperties?.active || documentationEditor?.active || catalogFolders?.active || visualsUI?.active || visualsUI?.enabled || editingTools?.active || interchangeUI?.transient || templatesUI?.transient || exportReportUI?.active || fragmentClipboard?.active || smartRelationship?.enabled || gesture || layoutEditor?.active || internalDrag?.active || model.drag || files?.transient || git?.transient || canvasPane.document.querySelector('dialog[open]')) });
 
 for (const id of ['project-name', 'project-tree-name']) $(id).addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); renameFrom(event.currentTarget); });
-document.addEventListener('dblclick', event => {
-  if (workspace?.active || event.target.closest('.inline-editor') || document.querySelector('dialog[open]')) return;
+canvasPane.listenDocumentBoth('dblclick', event => {
+  if (workspace?.active || event.target.closest('.inline-editor') || canvasPane.document.querySelector('dialog[open]')) return;
   if (renameFrom(event.target)) event.preventDefault();
 });
-document.addEventListener('pointerdown', event => {
+canvasPane.listenDocumentBoth('pointerdown', event => {
   if (!event.defaultPrevented && inline.active && !event.target.closest('.inline-editor')) inline.cancel(false);
 }, true);

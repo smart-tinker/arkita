@@ -435,6 +435,600 @@ async function verifyTutorialHandoffs(browser, url) {
     await page.close();
   }
 }
+async function verifyCanvasPaneDetach(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(10_000);
+  const errors = [], cspDiagnostics = [];
+  const context = page.context();
+  const captureCspDiagnostics = target => target.on('console', message => {
+    const prefix = 'ARKITA_CSP_DIAG ';
+    if (!message.text().startsWith(prefix)) return;
+    try { cspDiagnostics.push(JSON.parse(message.text().slice(prefix.length))); }
+    catch (error) { cspDiagnostics.push({ parseError: error.message, location: message.location() }); }
+  });
+  captureCspDiagnostics(page);
+  context.on('page', captureCspDiagnostics);
+  await context.addInitScript(() => {
+    addEventListener('securitypolicyviolation', event => {
+      const target = event.target?.nodeType === 1 ? event.target : null;
+      const path = [];
+      for (let node = target; node && path.length < 4; node = node.parentElement) {
+        path.push({
+          tag: node.tagName.toLowerCase(), id: node.id || '',
+          className: node.getAttribute('class') || '', style: node.getAttribute('style')
+        });
+      }
+      console.info('ARKITA_CSP_DIAG ' + JSON.stringify({
+        href: location.href, windowRole: window === window.top ? 'top' : 'child',
+        documentURI: event.documentURI, violatedDirective: event.violatedDirective,
+        effectiveDirective: event.effectiveDirective, blockedURI: event.blockedURI,
+        sourceFile: event.sourceFile, lineNumber: event.lineNumber,
+        columnNumber: event.columnNumber, sample: event.sample,
+        targetPath: path
+      }));
+    }, true);
+  });
+  const watch = target => {
+    target.on('pageerror', error => errors.push(error.message));
+    target.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  };
+  watch(page);
+  let popup;
+  const save = async () => {
+    await openFileDialog(page);
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-project').click();
+    const download = await pending;
+    const bytes = await readFile(await download.path());
+    await page.locator('#file-dialog [data-close]').click();
+    return bytes;
+  };
+  const readPane = async target => ({
+    selected: await target.locator('#canvas .selected[data-kind]').evaluateAll(items =>
+      items.map(item => `${item.dataset.kind}:${item.dataset.id}`).sort()
+    ),
+    viewId: await target.locator('#view-tabs [aria-selected="true"]').getAttribute('data-view-id'),
+    viewBox: await target.locator('#canvas').getAttribute('viewBox'),
+    analysis: await target.locator('#model-analysis-panel').evaluate(panel => ({
+      open: !panel.hidden,
+      root: document.querySelector('#analysis-root').textContent,
+      depth: document.querySelector('#analysis-depth').value,
+      direction: document.querySelector('#analysis-direction').value
+    })),
+    minimapOpen: await target.locator('#minimap-panel').evaluate(panel => !panel.hidden)
+  });
+  const verifyDetachedDragBreakpoint = async (ownerWidth, paneWidth, shouldStart, paneState) => {
+    await page.setViewportSize({ width: ownerWidth, height: 800 });
+    await popup.setViewportSize({ width: paneWidth, height: 680 });
+    assert.equal(await page.evaluate(() => matchMedia('(max-width: 850px)').matches), ownerWidth <= 850);
+    assert.equal(await popup.evaluate(() => matchMedia('(max-width: 850px)').matches), paneWidth <= 850);
+    const history = await page.locator('#history-state').textContent();
+    const dirty = await page.locator('#file-state').getAttribute('data-dirty');
+    await popup.evaluate(() => {
+      const probe = document.createElement('button');
+      probe.id = 'canvas-drag-threshold-probe';
+      probe.type = 'button';
+      probe.dataset.dragType = 'ApplicationComponent';
+      probe.textContent = 'Drag threshold probe';
+      Object.assign(probe.style, { position: 'fixed', left: '12px', top: '12px', zIndex: '99999' });
+      document.body.append(probe);
+    });
+    const probe = popup.locator('#canvas-drag-threshold-probe'), box = await probe.boundingBox();
+    assert.ok(box, 'detached drag probe is visible');
+    await popup.mouse.move(box.x + 10, box.y + 10);
+    await popup.mouse.down();
+    await popup.mouse.move(box.x + 26, box.y + 26);
+    const ghost = popup.locator('.internal-drag-ghost');
+    if (shouldStart) await ghost.waitFor({ state: 'visible' });
+    else assert.equal(await ghost.count(), 0, 'the drag guard uses the detached pane breakpoint');
+    if (shouldStart) await popup.keyboard.press('Escape');
+    await popup.mouse.up();
+    await ghost.waitFor({ state: 'detached' });
+    await probe.evaluate(node => node.remove());
+    assert.equal(await page.locator('#history-state').textContent(), history);
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.deepEqual(await readPane(popup), paneState, 'a rejected or cancelled threshold probe preserves the active pane');
+  };
+  const returned = async child => {
+    const closed = child.waitForEvent('close');
+    await closed;
+    await page.locator('#view-panel').waitFor({ state: 'visible' });
+  };
+  const trackPopup = child => { popup = child; watch(child); };
+  const detachByPointer = async stage => {
+    await page.evaluate(stage => {
+      const button = document.querySelector('#canvas-detach'), rect = button?.getBoundingClientRect();
+      const name = node => node && `${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ''}`;
+      const hit = rect && document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      const trace = window.__canvasPanePointerTrace = {
+        stage, events: [], openCalls: 0,
+        before: {
+          rect: rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          hit: name(hit), hitInside: Boolean(hit && (hit === button || button.contains(hit))),
+          hidden: button?.hidden, disabled: button?.disabled,
+          display: button && getComputedStyle(button).display,
+          pageFocus: document.hasFocus(), active: name(document.activeElement),
+          placeholder: Boolean(document.querySelector('#canvas-pane-placeholder'))
+        }
+      };
+      for (const type of ['pointerdown', 'click']) button?.addEventListener(type, event =>
+        trace.events.push({ type, target: name(event.target), trusted: event.isTrusted, activation: navigator.userActivation?.isActive ?? null }),
+      { capture: true, once: true });
+      const descriptor = Object.getOwnPropertyDescriptor(window, 'open'), nativeOpen = window.open;
+      try {
+        Object.defineProperty(window, 'open', {
+          configurable: true, enumerable: descriptor?.enumerable ?? true, writable: true,
+          value: function (...args) {
+            trace.openCalls++;
+            trace.openActivation = navigator.userActivation?.isActive ?? null;
+            const result = Reflect.apply(nativeOpen, window, args);
+            trace.openResult = Boolean(result);
+            return result;
+          }
+        });
+        trace.restoreOpen = () => { if (descriptor) Object.defineProperty(window, 'open', descriptor); else delete window.open; };
+      } catch (error) { trace.instrumentationError = error.message; }
+    }, stage);
+    const pending = page.waitForEvent('popup').then(child => ({ child }), error => ({ error }));
+    let popupWaitError = '';
+    try {
+      await page.locator('#canvas-detach').click();
+      const result = await pending;
+      if (result.error) { popupWaitError = result.error.message; throw result.error; }
+      await page.evaluate(() => window.__canvasPanePointerTrace?.restoreOpen?.());
+      trackPopup(result.child);
+      return result.child;
+    } catch (error) {
+      const result = await pending;
+      popupWaitError ||= result.error?.message || '';
+      const contextPages = page.context().pages().length;
+      let diagnostic = {}, diagnosticError = '', restoreError = '';
+      try {
+        diagnostic = await page.evaluate(popupWaitError => {
+          const t = window.__canvasPanePointerTrace, button = document.querySelector('#canvas-detach');
+          const statuses = [...document.querySelectorAll('[role="status"],[role="alert"]')].map(node => node.textContent.trim()).filter(Boolean).slice(-6);
+          return {
+            stage: t?.stage, before: t?.before, events: t?.events,
+            openCalls: t?.openCalls, openResult: t?.openResult, openActivation: t?.openActivation,
+            popupWaitError, instrumentationError: t?.instrumentationError,
+            after: {
+              pageFocus: document.hasFocus(), active: document.activeElement?.id || document.activeElement?.tagName,
+              detachHidden: button?.hidden, returnHidden: document.querySelector('#canvas-return')?.hidden,
+              placeholder: Boolean(document.querySelector('#canvas-pane-placeholder')),
+              canvasInOwner: Boolean(document.querySelector('#view-panel')?.contains(document.querySelector('#canvas'))),
+              statuses
+            }
+          };
+        }, popupWaitError);
+      } catch (failure) { diagnosticError = failure.message; }
+      try { await page.evaluate(() => window.__canvasPanePointerTrace?.restoreOpen?.()); }
+      catch (failure) { restoreError = failure.message; }
+      console.error(`FAIL: canvas pane pointer detach ${JSON.stringify({ ...diagnostic, cause: error.message, popupWaitError, diagnosticError, restoreError, contextPages, rendererErrors: errors.slice(-5) })}`);
+      throw error;
+    }
+  };
+  try {
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    const bytes = await save();
+    const history = await page.locator('#history-state').textContent();
+    const dirty = await page.locator('#file-state').getAttribute('data-dirty');
+    await page.locator('#open-all-views').click();
+    await page.locator('#open-views-dialog [data-confirm]').click();
+    await page.locator('#open-views-dialog').waitFor({ state: 'hidden' });
+    const originalBox = await page.locator('#canvas').getAttribute('viewBox');
+    await page.locator('#canvas .node').first().click();
+    await page.locator('#canvas').hover({ position: { x: 240, y: 150 } });
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -120);
+    await page.keyboard.up('Control');
+    await page.mouse.wheel(24, 18);
+    assert.notEqual(await page.locator('#canvas').getAttribute('viewBox'), originalBox, 'zoom and pan create a non-default camera state');
+    await page.locator('#model-analysis-button').click();
+    await page.locator('#analysis-depth').selectOption('2');
+    await page.locator('#analysis-direction').selectOption('outgoing');
+    await page.locator('#minimap-toggle').click();
+    await page.locator('#minimap-panel').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#minimap-toggle').getAttribute('aria-expanded'), 'true');
+    const minimapLayout = async label => {
+      const layout = await page.evaluate(() => {
+        const rect = element => {
+          const { left, top, right, bottom } = element.getBoundingClientRect();
+          return { left, top, right, bottom };
+        };
+        const intersect = (a, b) => {
+          const left = Math.max(a.left, b.left), top = Math.max(a.top, b.top);
+          const right = Math.min(a.right, b.right), bottom = Math.min(a.bottom, b.bottom);
+          return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+        };
+        const panelElement = document.getElementById('minimap-panel');
+        const canvasPanel = document.querySelector('.canvas-panel');
+        const mapElement = document.getElementById('minimap');
+        const panel = rect(panelElement), stage = rect(document.querySelector('.canvas-stage'));
+        const strip = rect(document.querySelector('.view-strip')), overlap = intersect(panel, strip);
+        const viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+        const controls = [...document.querySelectorAll(
+          '.view-strip button,.viewpoint-controls button,.viewpoint-controls select,.notation-controls summary,#minimap-toggle,#minimap-close'
+        )].filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden').map(element => {
+          const box = rect(element), covered = intersect(panel, box), tabsViewport = element.closest('#view-tabs');
+          const visibleRect = intersect(intersect(box, viewport), tabsViewport ? rect(tabsViewport) : viewport);
+          const sample = visibleRect.width && visibleRect.height
+            ? { x: visibleRect.left + visibleRect.width / 2, y: visibleRect.top + visibleRect.height / 2 }
+            : null;
+          const target = sample ? document.elementFromPoint(sample.x, sample.y) : null;
+          return {
+            id: element.id || element.tagName.toLowerCase(),
+            group: element.closest('.view-strip') ? 'view-strip'
+              : element.closest('.viewpoint-controls') ? 'viewpoint-controls'
+                : element.closest('.notation-controls') ? 'notation-controls'
+                  : element.id === 'minimap-toggle' ? 'minimap-toggle' : 'minimap-panel',
+            rect: box,
+            visibleRect,
+            sample,
+            visible: Boolean(visibleRect.width && visibleRect.height),
+            overlapWithPanel: Boolean(covered.width && covered.height),
+            hitInside: Boolean(target && (target === element || element.contains(target))),
+            hit: target?.id || target?.tagName?.toLowerCase() || null,
+            disabled: Boolean(element.disabled)
+          };
+        });
+        const coveredElements = [...document.querySelectorAll('#canvas .node,#canvas .connection')].map(element => {
+          const box = rect(element), covered = intersect(panel, box);
+          const ratio = covered.width * covered.height / Math.max(1, (box.right - box.left) * (box.bottom - box.top));
+          return {
+            id: element.dataset.id || element.id || element.textContent.trim().replace(/\s+/g, ' ').slice(0, 80),
+            kind: element.classList.contains('connection') ? 'connection' : 'node',
+            coverage: ratio
+          };
+        }).filter(element => element.coverage > 0);
+        const overlapTarget = overlap.width && overlap.height
+          ? document.elementFromPoint(overlap.left + overlap.width / 2, overlap.top + overlap.height / 2)
+          : null;
+        return {
+          viewport: { width: innerWidth, height: innerHeight },
+          panel, stage, viewStrip: strip, panelWithinStage:
+            panel.left >= stage.left && panel.right <= stage.right && panel.top >= stage.top && panel.bottom <= stage.bottom,
+          canvasPanelScrollable: canvasPanel.scrollHeight > canvasPanel.clientHeight,
+          overlap, overlapHit: overlapTarget?.id || overlapTarget?.tagName?.toLowerCase() || null,
+          controlsIntersectingPanel: controls.filter(control => control.overlapWithPanel).map(control => control.id),
+          viewStripControls: controls.filter(control => control.group === 'view-strip' && control.visible),
+          blockedViewStripControls: controls.filter(control => control.group === 'view-strip' && control.visible && !control.hitInside),
+          blockedControls: controls.filter(control => control.visible && !control.hitInside),
+          controls,
+          mapVisible: Boolean(mapElement.getClientRects().length && getComputedStyle(mapElement).visibility !== 'hidden'),
+          coveredElements: coveredElements.map(({ id, kind, coverage }) => ({ id, kind, coverage: Number(coverage.toFixed(3)) })),
+          substantiallyCoveredElements: coveredElements.filter(element => element.coverage >= .5).length
+        };
+      });
+      console.log('INFO: minimap overlay and hit-target assessment ' + label + ' ' + JSON.stringify(layout));
+      assert.ok(layout.mapVisible, label + ': minimap surface is visible');
+      assert.equal(layout.panelWithinStage, true, label + ': minimap panel fits the available canvas stage');
+      if (label === 'narrow 1000x620') assert.equal(layout.canvasPanelScrollable, true, label + ': canvas pane remains vertically scrollable at short height');
+      assert.ok(layout.overlap.width === 0 || layout.overlap.height === 0, label + ': panel does not overlap the view strip');
+      assert.ok(layout.viewStripControls.length >= 3, label + ': visible view-strip controls are present independently of the minimap close button');
+      assert.deepEqual(layout.blockedViewStripControls, [], label + ': visible view-strip controls receive pointer hits');
+      assert.ok(layout.controls.some(control => control.id === 'minimap-close' && control.hitInside), label + ': minimap close control receives its own pointer hit');
+      assert.ok(layout.controls.some(control => control.id === 'minimap-toggle' && control.hitInside), label + ': minimap toggle control receives its own pointer hit');
+      assert.deepEqual(layout.blockedControls, [], label + ': controls remain pointer-accessible in and outside the overlap zone');
+      assert.equal(layout.substantiallyCoveredElements, 0, label + ': panel does not substantially cover visible diagram elements');
+      return layout;
+    };
+    const cameraBox = async () => page.locator('#canvas').evaluate(svg => {
+      const { x, y, width, height } = svg.viewBox.baseVal;
+      return { x, y, width, height };
+    });
+    const viewTabMetrics = async () => page.locator('#view-tabs').evaluate(scrollport => {
+      const rect = element => {
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        return { left, top, right, bottom };
+      };
+      const intersect = (a, b) => {
+        const left = Math.max(a.left, b.left), top = Math.max(a.top, b.top);
+        const right = Math.min(a.right, b.right), bottom = Math.min(a.bottom, b.bottom);
+        return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+      };
+      const scrollportRect = rect(scrollport), viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+      const clip = intersect(scrollportRect, viewport);
+      const tabs = [...scrollport.querySelectorAll('[role="tab"]')].map(tab => {
+        const tabRect = rect(tab), visibleRect = intersect(intersect(tabRect, clip), viewport);
+        const point = visibleRect.width && visibleRect.height
+          ? { x: visibleRect.left + visibleRect.width / 2, y: visibleRect.top + visibleRect.height / 2 }
+          : null;
+        const target = point ? document.elementFromPoint(point.x, point.y) : null;
+        return {
+          viewId: tab.dataset.viewId,
+          selected: tab.getAttribute('aria-selected') === 'true',
+          rect: tabRect,
+          visibleRect,
+          point,
+          hit: target?.id || target?.tagName?.toLowerCase() || null,
+          hitInside: Boolean(target && (target === tab || tab.contains(target)))
+        };
+      });
+      return { rect: scrollportRect, scrollLeft: scrollport.scrollLeft, scrollWidth: scrollport.scrollWidth,
+        clientWidth: scrollport.clientWidth, clip, tabs };
+    });
+    const verifyNarrowViewTabScroll = async () => {
+      const beforePane = await readPane(page);
+      const initial = await viewTabMetrics();
+      console.log('INFO: view-tab scroll before narrow-window input ' + JSON.stringify(initial));
+      assert.ok(initial.tabs.length > 1, 'the narrow pane keeps multiple view tabs');
+      const originalAtStart = initial.tabs.find(tab => tab.viewId === beforePane.viewId);
+      assert.ok(originalAtStart, 'the active view has a tab before scrolling');
+      const otherAtStart = initial.tabs.find(tab => tab.viewId !== beforePane.viewId && tab.visibleRect.width > 0 && tab.visibleRect.height > 0);
+      assert.ok(otherAtStart, 'a different view tab is visible before scrolling: ' + JSON.stringify(initial));
+      assert.ok(otherAtStart.hitInside, 'the visible clipped portion of the other tab receives pointer input: ' + JSON.stringify(otherAtStart));
+      await page.mouse.click(otherAtStart.point.x, otherAtStart.point.y);
+      await page.waitForFunction(viewId => document.querySelector('#view-tabs [data-view-id="' + viewId + '"]')?.getAttribute('aria-selected') === 'true', otherAtStart.viewId);
+      assert.equal((await readPane(page)).viewId, otherAtStart.viewId, 'ordinary pointer input selects the visible other view tab');
+      const beforeScroll = await viewTabMetrics();
+      assert.ok(Math.abs(beforeScroll.scrollLeft - initial.scrollLeft) < 1, 'clicking the visible tab does not move the tab scroll position');
+      const maxScroll = beforeScroll.scrollWidth - beforeScroll.clientWidth;
+      assert.ok(maxScroll > 1, 'view tabs have a real horizontal scroll range: ' + JSON.stringify(beforeScroll));
+      const activeTab = beforeScroll.tabs.find(tab => tab.viewId === beforePane.viewId);
+      const direction = activeTab.rect.left < beforeScroll.clip.left ? -1
+        : activeTab.rect.right > beforeScroll.clip.right ? 1
+          : beforeScroll.scrollLeft < maxScroll - 1 ? 1 : -1;
+      const delta = Math.max(120, maxScroll) * direction;
+      const scrollPoint = { x: beforeScroll.rect.left + beforeScroll.clientWidth / 2, y: beforeScroll.rect.top + (beforeScroll.rect.bottom - beforeScroll.rect.top) / 2 };
+      await page.mouse.move(scrollPoint.x, scrollPoint.y);
+      await page.mouse.wheel(delta, 0);
+      await page.waitForFunction(({ previous, direction }) => {
+        const scrollport = document.getElementById('view-tabs');
+        return direction > 0 ? scrollport.scrollLeft > previous + 1 : scrollport.scrollLeft < previous - 1;
+      }, { previous: beforeScroll.scrollLeft, direction });
+      const scrolled = await viewTabMetrics();
+      console.log('INFO: view-tab scroll after narrow-window wheel ' + JSON.stringify(scrolled));
+      assert.notEqual(scrolled.scrollLeft, beforeScroll.scrollLeft, 'ordinary horizontal wheel input scrolls the view-tab strip');
+      const activeAfterScroll = scrolled.tabs.find(tab => tab.viewId === beforePane.viewId);
+      assert.ok(activeAfterScroll?.point && activeAfterScroll.hitInside, 'scrolling exposes the clipped active tab to pointer input: ' + JSON.stringify(activeAfterScroll));
+      await page.mouse.click(activeAfterScroll.point.x, activeAfterScroll.point.y);
+      await page.waitForFunction(viewId => document.querySelector('#view-tabs [data-view-id="' + viewId + '"]')?.getAttribute('aria-selected') === 'true', beforePane.viewId);
+      assert.equal((await readPane(page)).viewId, beforePane.viewId, 'ordinary pointer input restores the original active view tab');
+      const beforeReverse = await viewTabMetrics();
+      const actualDelta = beforeReverse.scrollLeft - initial.scrollLeft;
+      assert.ok(Math.abs(actualDelta) > 1, 'the narrow-tab scroll moved from its starting offset: ' + JSON.stringify(beforeReverse));
+      await page.mouse.move(scrollPoint.x, scrollPoint.y);
+      await page.mouse.wheel(-actualDelta, 0);
+      await page.waitForFunction(previous => Math.abs(document.getElementById('view-tabs').scrollLeft - previous) < 1, initial.scrollLeft);
+      const restored = await viewTabMetrics();
+      console.log('INFO: view-tab scroll restored after narrow-window input ' + JSON.stringify(restored));
+      assert.ok(Math.abs(restored.scrollLeft - initial.scrollLeft) < 1, 'reverse wheel by the measured delta restores the starting tab-scroll position');
+      assert.deepEqual(await readPane(page), beforePane, 'ordinary view-tab clicks restore the original active pane state');
+      assert.equal(await page.locator('#history-state').textContent(), history, 'view-tab scrolling and selection preserve history');
+      assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty, 'view-tab scrolling and selection preserve dirty state');
+    };
+    const dragMinimap = async (dx, dy) => {
+      const points = await page.locator('#minimap').evaluate((map, delta) => {
+        const frame = map.ownerDocument.getElementById('minimap-camera');
+        const camera = Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Number(frame.getAttribute(key))]));
+        const center = { x: camera.x + camera.width / 2, y: camera.y + camera.height / 2 };
+        const matrix = map.getScreenCTM();
+        const screen = point => {
+          const transformed = new DOMPoint(point.x, point.y).matrixTransform(matrix);
+          return { x: transformed.x, y: transformed.y };
+        };
+        return { start: screen(center), end: screen({ x: center.x + delta.dx, y: center.y + delta.dy }) };
+      }, { dx, dy });
+      const hit = await page.evaluate(({ x, y }) => {
+        const map = document.getElementById('minimap'), target = document.elementFromPoint(x, y);
+        const frame = document.getElementById('minimap-camera');
+        return { inside: Boolean(target && (target === frame || frame.contains(target))), target: target?.id || target?.tagName || null };
+      }, points.start);
+      assert.ok(hit.inside, 'the real minimap drag starts on its hit target: ' + JSON.stringify(hit));
+      await page.mouse.move(points.start.x, points.start.y);
+      await page.mouse.down();
+      await page.mouse.move(points.end.x, points.end.y, { steps: 4 });
+      await page.mouse.up();
+    };
+    const verifyMinimapAtViewport = async label => {
+      const paneBeforeMinimap = await readPane(page);
+      const cameraBeforeMinimap = await cameraBox();
+      await minimapLayout(label);
+      if (label === 'narrow 1000x620') await verifyNarrowViewTabScroll();
+      await page.locator('#minimap-close').click();
+      await page.locator('#minimap-panel').waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('#minimap-toggle').getAttribute('aria-expanded'), 'false');
+      await page.locator('#minimap-toggle').click();
+      await page.locator('#minimap-panel').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#minimap-toggle').getAttribute('aria-expanded'), 'true');
+      assert.deepEqual({ ...(await readPane(page)), viewBox: paneBeforeMinimap.viewBox }, paneBeforeMinimap,
+        label + ': minimap buttons preserve pane state');
+      const paneBeforeAnalysisToggle = await readPane(page);
+      const analysisToggle = page.locator('#model-analysis-button');
+      assert.equal(await analysisToggle.getAttribute('aria-expanded'), 'true');
+      await analysisToggle.click();
+      await page.locator('#model-analysis-panel').waitFor({ state: 'hidden' });
+      assert.equal(await analysisToggle.getAttribute('aria-expanded'), 'false');
+      await analysisToggle.click();
+      await page.locator('#model-analysis-panel').waitFor({ state: 'visible' });
+      assert.deepEqual({ ...(await readPane(page)), viewBox: paneBeforeAnalysisToggle.viewBox }, paneBeforeAnalysisToggle,
+        label + ': actual view-strip button closes and restores the analysis overlay');
+      const delta = { x: cameraBeforeMinimap.width * .12, y: cameraBeforeMinimap.height * .1 };
+      await dragMinimap(delta.x, delta.y);
+      const moved = await cameraBox();
+      assert.ok(Math.abs(moved.x - cameraBeforeMinimap.x - delta.x) < 2 &&
+        Math.abs(moved.y - cameraBeforeMinimap.y - delta.y) < 2,
+      label + ': real pointer drag moves the viewport');
+      await dragMinimap(-delta.x, -delta.y);
+      const restored = await cameraBox();
+      for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(restored[key] - cameraBeforeMinimap[key]) < 2,
+        label + ': reversing the real pointer drag restores the initial viewport: ' + key);
+      assert.deepEqual({ ...(await readPane(page)), viewBox: paneBeforeMinimap.viewBox }, paneBeforeMinimap,
+        label + ': pointer pan and restore preserve selection, active view, and overlays');
+      assert.equal(await page.locator('#history-state').textContent(), history, label + ': minimap interaction preserves history');
+      assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty, label + ': minimap interaction preserves dirty state');
+    };
+    await verifyMinimapAtViewport('initial 1280x800');
+    const cameraBeforeNarrowViewport = await cameraBox();
+    await page.setViewportSize({ width: 1000, height: 620 });
+    await page.waitForFunction(() => innerWidth === 1000 && innerHeight === 620);
+    await verifyMinimapAtViewport('narrow 1000x620');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForFunction(() => innerWidth === 1280 && innerHeight === 800);
+    const cameraAfterViewportRestore = await cameraBox();
+    for (const key of ['x', 'y', 'width', 'height']) assert.ok(Math.abs(cameraAfterViewportRestore[key] - cameraBeforeNarrowViewport[key]) < 2,
+      'restoring the starting viewport also restores the camera: ' + key);
+    const presentation = await page.evaluate(() => ({
+      root: document.documentElement.style.cssText,
+      body: document.body.style.cssText
+    }));
+    const before = await readPane(page);
+    assert.ok(before.selected.length, 'a drawing is selected before detach');
+    assert.equal(before.analysis.open, true);
+    assert.equal(before.minimapOpen, true);
+    assert.notEqual(before.analysis.root, '', 'analysis has a current root');
+    assert.equal(before.analysis.depth, '2');
+    assert.equal(before.analysis.direction, 'outgoing');
+    assert.equal(dirty, 'false', 'the fixture starts clean');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+
+    await detachByPointer('initial pointer detach');
+    await popup.locator('#canvas').waitFor();
+    await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas');
+    assert.deepEqual(await popup.evaluate(() => ({
+      root: document.documentElement.style.cssText,
+      body: document.body.style.cssText
+    })), presentation, 'detach preserves owner presentation through CSSOM copying');
+    assert.deepEqual(await readPane(popup), before, 'pointer detach preserves selection, view, zoom/pan, and overlay context');
+    await popup.setViewportSize({ width: 920, height: 680 });
+    assert.deepEqual(await readPane(popup), before, 'resize does not reset pane state or overlays');
+    const viewIds = await popup.locator('#view-tabs [role="tab"]').evaluateAll(items => items.map(item => item.dataset.viewId));
+    assert.ok(viewIds.length > 1, 'the detached pane retains its view tabs');
+    const otherViewId = viewIds.find(id => id !== before.viewId);
+    await popup.locator(`#view-tabs [data-view-id="${otherViewId}"]`).click();
+    await popup.locator(`#view-tabs [data-view-id="${otherViewId}"][aria-selected="true"]`).waitFor();
+    await popup.locator(`#view-tabs [data-view-id="${before.viewId}"]`).click();
+    await popup.locator(`#view-tabs [data-view-id="${before.viewId}"][aria-selected="true"]`).waitFor();
+    assert.deepEqual(await readPane(popup), before, 'view tabs remain interactive and return to the original view context');
+    await verifyDetachedDragBreakpoint(1280, 850, false, before);
+    await verifyDetachedDragBreakpoint(850, 851, true, before);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await popup.setViewportSize({ width: 920, height: 680 });
+
+    const pointerReturn = returned(popup);
+    await page.locator('#canvas-pane-placeholder button').click();
+    await pointerReturn;
+    await page.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas-detach');
+    assert.deepEqual(await readPane(page), before, 'pointer return restores pane state and focus to the initiating control');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.equal(await page.locator('#history-state').textContent(), history);
+
+    const keyboardPopup = page.waitForEvent('popup');
+    await page.locator('#canvas-detach').focus();
+    await page.keyboard.press('Enter');
+    trackPopup(await keyboardPopup);
+    await popup.locator('#canvas').waitFor();
+    await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas');
+    assert.deepEqual(await readPane(popup), before, 'keyboard detach after pointer return preserves the same pane');
+    await popup.setViewportSize({ width: 920, height: 680 });
+
+    await popup.waitForFunction(() => !document.getElementById('analysis-export')?.disabled);
+    const svgDownloadPending = popup.waitForEvent('download', { timeout: 10_000 });
+    await popup.locator('#analysis-export').click();
+    const svgDownload = await svgDownloadPending;
+    assert.match(svgDownload.suggestedFilename(), /\.svg$/i);
+    assert.match((await readFile(await svgDownload.path(), 'utf8')), /<svg\b/);
+
+    const beforeTools = await readPane(popup);
+    const historyBeforeTools = await page.locator('#history-state').textContent();
+    const dirtyBeforeTools = await page.locator('#file-state').getAttribute('data-dirty');
+    await page.getByText('Правка', { exact: true }).click();
+    await page.locator('#diagram-tools-button').click();
+    await page.locator('#diagram-geometry').click();
+    const geometryX = page.locator('#diagram-x');
+    await geometryX.waitFor({ state: 'visible' });
+    await geometryX.fill(await geometryX.inputValue());
+    await page.locator('#diagram-tools-cancel').click();
+    assert.deepEqual(await readPane(popup), beforeTools, 'constructable AbortController keeps detached geometry preview cancelable');
+    assert.equal(await page.locator('#history-state').textContent(), historyBeforeTools);
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirtyBeforeTools);
+
+    await popup.locator('#new-view').click();
+    await page.locator('#view-dialog').waitFor({ state: 'visible' });
+    assert.equal(await popup.locator('#view-dialog').count(), 0, 'the dialog remains in the owner window');
+    await page.keyboard.press('Escape');
+    await page.locator('#view-dialog').waitFor({ state: 'hidden' });
+    await popup.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'new-view');
+    assert.equal(await popup.locator('.view-tab').count(), viewIds.length, 'cancelling the owner view dialog preserves the pane tabs');
+    assert.equal(await page.locator('#history-state').textContent(), history, 'closing the owner dialog does not alter history');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty, 'closing the owner dialog does not dirty the model');
+    const selectedNode = popup.locator('#canvas .node').first();
+    await selectedNode.focus();
+    await popup.keyboard.press('F2');
+    const nameEditor = popup.locator('.inline-editor input').first();
+    await nameEditor.waitFor();
+    await nameEditor.fill('Detached canvas undo check');
+    await nameEditor.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#file-state')?.dataset.dirty === 'true');
+    assert.notEqual(await page.locator('#history-state').textContent(), history, 'a child-window edit reaches the owner history');
+    await popup.keyboard.press('Control+Z');
+    await page.waitForFunction(() => document.querySelector('#file-state')?.dataset.dirty === 'false');
+    assert.equal(await page.locator('#history-state').textContent(), history, 'one Undo restores the original history position');
+    assert.deepEqual(await readPane(popup), before, 'Undo restores the original selected pane state');
+
+    const firstReturn = returned(popup);
+    await popup.locator('#canvas-return').focus();
+    await popup.keyboard.press('Space');
+    await firstReturn;
+    assert.deepEqual(await readPane(page), before, 'keyboard return restores the same pane state');
+
+    await detachByPointer('mouse detach after keyboard return');
+    await popup.locator('#canvas').waitFor();
+    const repeatedPointerReturn = returned(popup);
+    await page.locator('#canvas-pane-placeholder button').click();
+    await repeatedPointerReturn;
+    await page.waitForFunction(() => document.hasFocus() && document.activeElement?.id === 'canvas-detach');
+    assert.deepEqual(await readPane(page), before, 'repeated mouse detach after keyboard return preserves state and restores focus');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.equal(await page.locator('#history-state').textContent(), history);
+
+
+
+    const menuPopup = page.waitForEvent('popup');
+    await page.getByText('Вид', { exact: true }).click();
+    await page.locator('#canvas-detach-menu').click();
+    trackPopup(await menuPopup);
+    await popup.locator('#canvas').waitFor();
+    const menuReturn = returned(popup);
+    await page.locator('#canvas-return-menu').press('Enter');
+    await menuReturn;
+    assert.deepEqual(await readPane(page), before, 'owner-menu return restores pane state');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.equal(await page.locator('#history-state').textContent(), history);
+    await page.getByText('Вид', { exact: true }).click();
+
+    const closePopup = page.waitForEvent('popup');
+    await page.getByText('Вид', { exact: true }).click();
+    await page.locator('#canvas-detach-menu').click();
+    trackPopup(await closePopup);
+    await popup.locator('#canvas').waitFor();
+    const paneBeforeDirectClose = await readPane(popup);
+    console.log('INFO: canvas pane immediately before direct child close ' + JSON.stringify(paneBeforeDirectClose));
+    assert.deepEqual(paneBeforeDirectClose, before, 'direct-close fixture state matches immediately before close');
+    const closeEvent = returned(popup);
+    await popup.evaluate(() => window.close());
+    await closeEvent;
+    const paneAfterDirectClose = await readPane(page);
+    console.log('INFO: canvas pane immediately after direct child close ' + JSON.stringify(paneAfterDirectClose));
+    assert.deepEqual(paneAfterDirectClose, before, 'closing the child window recovers the pane in its owner');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), dirty);
+    assert.equal(await page.locator('#history-state').textContent(), history);
+    assert.deepEqual(await save(), bytes, 'detach, resize, edit, Undo, return, and close preserve exact Save Blob bytes');
+    if (cspDiagnostics.length || errors.some(error => String(error).includes('Content Security Policy'))) {
+      console.log('INFO: detached-pane CSP violation sources ' + JSON.stringify({
+        violations: cspDiagnostics,
+        consoleErrors: errors.filter(error => String(error).includes('Content Security Policy'))
+      }));
+    }
+    assert.deepEqual(errors, [], 'canvas detach and recovery produce no renderer errors');
+    console.log('PASS: canvas pane detach/return, resize, owner dialog focus, child-window edit/Undo, owner-menu return, close recovery, exact bytes/history/dirty');
+  } finally {
+    if (popup && !popup.isClosed()) await popup.close();
+    await page.close();
+  }
+}
+
 async function run() {
   let chromium;
   try {
@@ -1324,6 +1918,7 @@ const canvas = canvasFixture();
     assert.deepEqual(await saveThroughBrowser(), ellipseBytes, 'ellipse appearance checks preserve model bytes');
 
     await verifyTutorialHandoffs(browser, url);
+    await verifyCanvasPaneDetach(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
     console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
