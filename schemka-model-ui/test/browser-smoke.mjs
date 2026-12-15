@@ -613,6 +613,7 @@ async function verifyCanvasPaneDetach(browser, url) {
           return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
         };
         const panelElement = document.getElementById('minimap-panel');
+        const canvasPanel = document.querySelector('.canvas-panel');
         const mapElement = document.getElementById('minimap');
         const panel = rect(panelElement), stage = rect(document.querySelector('.canvas-stage'));
         const strip = rect(document.querySelector('.view-strip')), overlap = intersect(panel, strip);
@@ -652,6 +653,7 @@ async function verifyCanvasPaneDetach(browser, url) {
           viewport: { width: innerWidth, height: innerHeight },
           panel, stage, viewStrip: strip, panelWithinStage:
             panel.left >= stage.left && panel.right <= stage.right && panel.top >= stage.top && panel.bottom <= stage.bottom,
+          canvasPanelScrollable: canvasPanel.scrollHeight > canvasPanel.clientHeight,
           overlap, overlapHit: overlapTarget?.id || overlapTarget?.tagName?.toLowerCase() || null,
           controlsIntersectingPanel: controls.filter(control => control.overlapWithPanel).map(control => control.id),
           viewStripControls: controls.filter(control => control.group === 'view-strip'),
@@ -666,6 +668,7 @@ async function verifyCanvasPaneDetach(browser, url) {
       console.log('INFO: minimap overlay and hit-target assessment ' + label + ' ' + JSON.stringify(layout));
       assert.ok(layout.mapVisible, label + ': minimap surface is visible');
       assert.equal(layout.panelWithinStage, true, label + ': minimap panel fits the available canvas stage');
+      if (label === 'narrow 1000x620') assert.equal(layout.canvasPanelScrollable, true, label + ': canvas pane remains vertically scrollable at short height');
       assert.ok(layout.overlap.width === 0 || layout.overlap.height === 0, label + ': panel does not overlap the view strip');
       assert.ok(layout.viewStripControls.length >= 3, label + ': visible view-strip controls are present independently of the minimap close button');
       assert.deepEqual(layout.blockedViewStripControls, [], label + ': visible view-strip controls receive pointer hits');
@@ -694,7 +697,7 @@ async function verifyCanvasPaneDetach(browser, url) {
       const hit = await page.evaluate(({ x, y }) => {
         const map = document.getElementById('minimap'), target = document.elementFromPoint(x, y);
         const frame = document.getElementById('minimap-camera');
-      return { inside: Boolean(target && (target === frame || frame.contains(target))), target: target?.id || target?.tagName || null };
+        return { inside: Boolean(target && (target === frame || frame.contains(target))), target: target?.id || target?.tagName || null };
       }, points.start);
       assert.ok(hit.inside, 'the real minimap drag starts on its hit target: ' + JSON.stringify(hit));
       await page.mouse.move(points.start.x, points.start.y);
