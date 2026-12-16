@@ -363,3 +363,75 @@ test('smart chooser keeps direct and reverse groups distinct when both endpoint 
   assert.ok(labels.includes('ALLOWED · Прямое: Same endpoint → Same endpoint'));
   assert.ok(labels.includes('ALLOWED · Обратное: Same endpoint → Same endpoint'));
 });
+\ntest('parallel relationships stay explicit across chooser reuse, new and cancel paths', () => {
+  const store = createStore(createProject('Parallel relationship chooser'));
+  const run = command => store.execute(command, store.revision).created;
+  const { viewId } = run({ type: 'createView', name: 'Repeated endpoints' });
+  const source = run({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: 'Shared source', bounds: { x: 20, y: 20, width: 160, height: 80 } });
+  const sourceOther = run({ type: 'addOccurrence', viewId, concept: { kind: 'element', id: source.elementId }, bounds: { x: 20, y: 140, width: 160, height: 80 } });
+  const target = run({ type: 'createElementAndOccurrence', viewId, elementType: 'DataObject', name: 'Shared target', bounds: { x: 420, y: 20, width: 160, height: 80 } });
+  const targetOther = run({ type: 'addOccurrence', viewId, concept: { kind: 'element', id: target.elementId }, bounds: { x: 420, y: 140, width: 160, height: 80 } });
+  const first = run({ type: 'createRelationshipAndConnection', viewId, relationshipType: 'Association',
+    source: { kind: 'occurrence', id: source.occurrenceId }, target: { kind: 'occurrence', id: target.occurrenceId }, label: 'Primary definition' });
+  const second = run({ type: 'createRelationshipAndConnection', viewId, relationshipType: 'Association',
+    source: { kind: 'occurrence', id: source.occurrenceId }, target: { kind: 'occurrence', id: target.occurrenceId }, label: 'Secondary definition' });
+  run({ type: 'updateRelationshipMultiplicity', relationshipId: first.relationshipId, sourceMultiplicity: '1', targetMultiplicity: '0..*' });
+  run({ type: 'updateRelationshipMultiplicity', relationshipId: second.relationshipId, sourceMultiplicity: '0..1', targetMultiplicity: '1' });
+  const before = store.exportFiles(), originalRelationships = structuredClone(store.snapshot.relationships);
+  const originalIds = new Set(originalRelationships.map(item => item.id));
+  const h = setup(store), choose = (id, value) => { h.$(id).value = value; h.$(id).event('change'); };
+
+  h.ui.openLink();
+  const candidates = new Map(h.$('existing-link').options.map(item => [item.value, item.textContent]));
+  assert.deepEqual([...candidates.keys()].sort(), [first.relationshipId, second.relationshipId].sort());
+  for (const [id, label] of [[first.relationshipId, 'Primary definition'], [second.relationshipId, 'Secondary definition']]) {
+    assert.ok(candidates.get(id).includes(label));
+    assert.ok(candidates.get(id).includes(id.slice(-6)));
+    assert.ok(candidates.get(id).includes('Shared source → Shared target'));
+  }
+  assert.deepEqual(h.$('link-source').options.map(item => item.value).sort(), [source.occurrenceId, sourceOther.occurrenceId].sort());
+  assert.deepEqual(h.$('link-target').options.map(item => item.value).sort(), [target.occurrenceId, targetOther.occurrenceId].sort());
+  assert.ok(h.$('link-source').options.some(item => item.textContent.includes(sourceOther.occurrenceId.slice(-8))));
+  assert.ok(h.$('link-target').options.some(item => item.textContent.includes(targetOther.occurrenceId.slice(-8))));
+
+  h.$('existing-link').value = second.relationshipId; h.$('existing-link').event('change');
+  choose('link-source', sourceOther.occurrenceId); choose('link-target', targetOther.occurrenceId);
+  assert.deepEqual(store.exportFiles(), before);
+  h.$('link-form').event('submit');
+  assert.equal(h.commands.at(-1).type, 'addConnection');
+  assert.equal(h.commands.at(-1).relationshipId, second.relationshipId);
+  assert.deepEqual(h.commands.at(-1).source, { kind: 'occurrence', id: sourceOther.occurrenceId });
+  assert.deepEqual(h.commands.at(-1).target, { kind: 'occurrence', id: targetOther.occurrenceId });
+  let state = store.snapshot;
+  assert.deepEqual(state.relationships, originalRelationships);
+  assert.ok(state.views.find(item => item.view.id === viewId).connections.some(item =>
+    item.relationshipId === second.relationshipId && item.source.id === sourceOther.occurrenceId && item.target.id === targetOther.occurrenceId));
+  h.model.undo(); assert.deepEqual(store.exportFiles(), before);
+
+  const cancelHistory = structuredClone(store.history), cancelCommands = h.commands.length;
+  h.ui.openLink(null, { relationshipId: first.relationshipId });
+  choose('link-source', sourceOther.occurrenceId); choose('link-target', targetOther.occurrenceId);
+  h.$('link-dialog').close(); h.$('link-form').event('submit');
+  assert.deepEqual(store.exportFiles(), before); assert.deepEqual(store.history, cancelHistory); assert.equal(h.commands.length, cancelCommands);
+
+  h.ui.openLink('Association');
+  choose('link-source', sourceOther.occurrenceId); choose('link-target', targetOther.occurrenceId);
+  h.$('link-label').value = 'Discarded new definition';
+  h.$('link-dialog').close(); h.$('link-form').event('submit');
+  assert.deepEqual(store.exportFiles(), before); assert.deepEqual(store.history, cancelHistory); assert.equal(h.commands.length, cancelCommands);
+
+  h.ui.openLink('Association');
+  choose('link-source', sourceOther.occurrenceId); choose('link-target', targetOther.occurrenceId);
+  h.$('link-label').value = 'Independent new definition';
+  h.$('link-form').event('submit');
+  assert.equal(h.commands.at(-1).type, 'createRelationshipAndConnection');
+  state = store.snapshot;
+  const created = state.relationships.filter(item => !originalIds.has(item.id));
+  assert.equal(created.length, 1); assert.notEqual(created[0].id, first.relationshipId); assert.notEqual(created[0].id, second.relationshipId);
+  assert.equal(created[0].type, 'Association'); assert.equal(created[0].label, 'Independent new definition');
+  assert.deepEqual(created[0].source, originalRelationships[0].source); assert.deepEqual(created[0].target, originalRelationships[0].target);
+  assert.deepEqual(state.relationships.filter(item => originalIds.has(item.id)), originalRelationships);
+  assert.ok(state.views.find(item => item.view.id === viewId).connections.some(item =>
+    item.relationshipId === created[0].id && item.source.id === sourceOther.occurrenceId && item.target.id === targetOther.occurrenceId));
+  h.model.undo(); assert.deepEqual(store.exportFiles(), before);
+});
