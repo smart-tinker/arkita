@@ -43,6 +43,21 @@ function canvasFixture() {
   return { block, sourceConnector, compatibleConnector, bytes: Buffer.from(serializeProjectFile(store.snapshot)) };
 }
 
+async function setStatusBar(page, value) {
+  const trigger = page.locator('#preferences-button');
+  const group = page.locator('.app-menu').filter({ has: trigger });
+  const summary = group.locator(':scope > summary');
+  assert.equal(await summary.textContent(), 'Вид');
+  if (!(await group.evaluate(element => element.open))) await summary.click();
+  await trigger.click();
+  const dialog = page.locator('#preferences-dialog'), checkbox = dialog.locator('#preferences-display-statusBar');
+  await dialog.waitFor({ state: 'visible' });
+  const section = dialog.locator('details').filter({ has: checkbox });
+  if (!(await section.evaluate(element => element.open))) await section.locator(':scope > summary').click();
+  await checkbox.setChecked(value);
+  await dialog.locator('#preferences-apply').click(); await dialog.waitFor({ state: 'hidden' });
+}
+
 async function verifyOfflineContextHints(browser, url) {
   const store = createStore(createProject('Synthetic offline hints'));
   const run = command => store.execute(command, store.revision).created;
@@ -65,20 +80,6 @@ async function verifyOfflineContextHints(browser, url) {
     assert.equal(await summary.textContent(), heading);
     if (!(await group.evaluate(element => element.open))) await summary.click();
     await item.click();
-  };
-  const setStatusBar = async value => {
-    const trigger = page.locator('#preferences-button');
-    const group = page.locator('.app-menu').filter({ has: trigger });
-    const summary = group.locator(':scope > summary');
-    assert.equal(await summary.textContent(), 'Вид');
-    if (!(await group.evaluate(element => element.open))) await summary.click();
-    await trigger.click();
-    const dialog = page.locator('#preferences-dialog'), checkbox = dialog.locator('#preferences-display-statusBar');
-    await dialog.waitFor({ state: 'visible' });
-    const section = dialog.locator('details').filter({ has: checkbox });
-    if (!(await section.evaluate(element => element.open))) await section.locator(':scope > summary').click();
-    await checkbox.setChecked(value);
-    await dialog.locator('#preferences-apply').click(); await dialog.waitFor({ state: 'hidden' });
   };
   const setHints = async value => {
     const trigger = page.locator('#preferences-button');
@@ -1701,7 +1702,7 @@ const canvas = canvasFixture();
     assert.ok((await sample.textContent()).includes(brushSourceId));
     assert.match(await sample.textContent(), /Source label/);
     assert.match(await sample.textContent(), /линия|соединител/i);
-    await setStatusBar(false);
+    await setStatusBar(page, false);
     assert.equal(await page.locator('.statusbar').isVisible(), false, 'the actual status-bar preference hides the footer');
     assert.equal(await sample.isVisible(), true, 'the sample remains visible beside brush controls');
     const compatibleLine = page.locator('#canvas [data-kind="visualConnector"][data-id="' + canvas.compatibleConnector + '"]');
@@ -1722,7 +1723,7 @@ const canvas = canvasFixture();
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
     assert.deepEqual(await saveThroughBrowser(), brushBytes, 'sampling, readiness and clear preserve exact model bytes');
     assert.equal(await page.locator('#history-state').textContent(), brushHistory, 'sampling and target readiness do not change history');
-    await setStatusBar(true);
+    await setStatusBar(page, true);
     assert.equal(await page.locator('.statusbar').isVisible(), true, 'restore the status bar for the rest of the smoke');
 
     const block = page.locator(`[data-kind="visualNode"][data-id="${canvas.block}"]`);
