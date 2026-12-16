@@ -620,7 +620,7 @@ function updateGeometry(view, radiusFor = occurrenceContourFor(), state = null, 
   const drawings = new Map();
   for (const item of svg.querySelectorAll('[data-id]')) if (!drawings.has(item.dataset.id)) drawings.set(item.dataset.id, item);
   let routes = 0, labels = 0, fallbacks = 0, geometryWarnings = 0;
-remove snapshot read  const relationships = state ? new Map(state.relationships.map(item => [item.id, item])) : relationshipsFor();
+  const relationships = state ? new Map(state.relationships.map(item => [item.id, item])) : relationshipsFor();
   for (const occurrence of [...view.occurrences, ...view.visualNodes]) {
     const item = drawings.get(occurrence.id);
     item?.setAttribute('transform', `translate(${occurrence.bounds.x} ${occurrence.bounds.y})`);
