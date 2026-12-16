@@ -40,7 +40,7 @@ function canvasFixture() {
     source: { kind: 'visualNode', id: target }, target: { kind: 'visualNode', id: compatibleNode },
     routePoints: [], style: {}
   }).visualConnectorId;
-  return { block, sourceConnector, compatibleConnector, bytes: Buffer.from(serializeProjectFile(store.snapshot)) };
+  return { block, target, sourceConnector, compatibleConnector, bytes: Buffer.from(serializeProjectFile(store.snapshot)) };
 }
 
 async function setStatusBar(page, value) {
@@ -1709,7 +1709,7 @@ const canvas = canvasFixture();
     await compatibleLine.click();
     assert.equal(await compatibleLine.getAttribute('aria-pressed'), 'true');
     assert.equal(await paste.isEnabled(), true, 'a different line target is compatible with the sampled line');
-    const incompatibleNode = page.locator('#canvas [data-kind="visualNode"][data-id="' + canvas.block + '"]');
+    const incompatibleNode = page.locator('#canvas [data-kind="visualNode"][data-id="' + canvas.target + '"]');
     await incompatibleNode.click();
     assert.equal(await incompatibleNode.getAttribute('aria-pressed'), 'true');
     assert.equal(await paste.isDisabled(), true, 'a node target is incompatible with the sampled line');
