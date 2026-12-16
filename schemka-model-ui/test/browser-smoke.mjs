@@ -1690,7 +1690,7 @@ const canvas = canvasFixture();
 
     const brushBytes = await saveThroughBrowser();
     const brushHistory = await page.locator('#history-state').textContent();
-    const sourceId = await line.getAttribute('data-id');
+    const brushSourceId = await line.getAttribute('data-id');
     await page.locator('#visual-style').click();
     await page.locator('#visual-style-copy').click();
     const sample = page.locator('#visual-style-sample-status'), paste = page.locator('#visual-style-paste');
@@ -1698,7 +1698,7 @@ const canvas = canvasFixture();
     assert.equal(await sample.getAttribute('role'), 'status');
     const describedBy = (await paste.getAttribute('aria-describedby') || '').split(/\s+/);
     assert.ok(describedBy.includes('visual-style-sample-status'));
-    assert.ok((await sample.textContent()).includes(sourceId));
+    assert.ok((await sample.textContent()).includes(brushSourceId));
     assert.match(await sample.textContent(), /Source label/);
     assert.match(await sample.textContent(), /линия|соединител/i);
     await setStatusBar(false);
