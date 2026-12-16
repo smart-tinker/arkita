@@ -1,6 +1,15 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('schemkaDesktop', Object.freeze({
+  extensionsList: () => ipcRenderer.invoke('schemka:extensions-list'),
+  extensionsPreview: () => ipcRenderer.invoke('schemka:extensions-preview'),
+  extensionsInstall: token => ipcRenderer.invoke('schemka:extensions-install', token),
+  extensionsRemove: (id, revision) => ipcRenderer.invoke('schemka:extensions-remove', id, revision),
+  onExtensionsChanged: callback => {
+    if (typeof callback !== 'function') throw new TypeError('Expected callback');
+    const listener = (_event, revision) => callback(revision); ipcRenderer.on('schemka:extensions-changed', listener);
+    return () => ipcRenderer.removeListener('schemka:extensions-changed', listener);
+  },
   catalogOpen: snapshot => ipcRenderer.invoke('schemka:catalog-open', snapshot),
   catalogPublish: snapshot => ipcRenderer.invoke('schemka:catalog-publish', snapshot),
   catalogDock: () => ipcRenderer.invoke('schemka:catalog-dock'),
