@@ -40,9 +40,25 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
   actions.append(button('visual-cancel', 'Отмена', () => cancel()), apply); form.append(heading, reference, fields, error, actions); dialog.append(form); document.body.append(dialog);
   let pending = null, generation = 0, armed = false, gesture = null, brush = null, trigger = null;
   const controls = {};
+  const brushStatus = node('p', 'Образец оформления не выбран.', 'visual-brush-status');
+  brushStatus.id = 'visual-style-sample-status'; brushStatus.setAttribute('role', 'status'); brushStatus.setAttribute('aria-live', 'polite'); brushStatus.tabIndex = -1;
+  const clearBrush = button('visual-style-clear', 'Снять образец', () => { brush = null; refresh(); brushStatus.focus(); });
+  const pasteBrush = button('visual-style-paste', 'Применить оформление…', applyBrush); pasteBrush.setAttribute('aria-describedby', brushStatus.id);
   const capture = mode => ({ mode, store: model.store, revision: model.store.revision, viewId: model.viewId });
   const current = request => request && request.store === model.store && request.revision === model.store.revision && request.viewId === model.viewId;
   const drawing = (state, ref) => state.views.find(entry => entry.view.id === model.viewId)?.[DRAWING_COLLECTIONS[ref?.kind]]?.find(item => item.id === ref.id);
+  const brushTargets = () => model.selections.filter(ref => DRAWING_COLLECTIONS[ref.kind]);
+  const brushCompatible = refs => Boolean(brush && refs.length && refs.every(ref => lineKind(ref.kind) === brush.line));
+  const brushIdentity = (state, ref, item) => {
+    const entry = state.views.find(entry => entry.view.id === model.viewId);
+    const concept = ref.kind === 'occurrence' && item.concept
+      ? (item.concept.kind === 'junction' ? state.junctions : state.elements).find(value => value.id === item.concept.id)
+      : null;
+    const relationship = ref.kind === 'connection' && item.relationshipId
+      ? state.relationships.find(value => value.id === item.relationshipId)
+      : null;
+    return { id: ref.id, name: item.name ?? item.label ?? concept?.name ?? concept?.type ?? relationship?.name ?? relationship?.type ?? names[item.kind] ?? ref.kind, viewName: entry?.view.name || 'Без названия' };
+  };
   const selection = () => model.selection && DRAWING_COLLECTIONS[model.selection.kind] ? model.selection : null;
   function clearGesture() {
     const prior = gesture; gesture = null; armed = false; generation++; connectorButton.setAttribute('aria-pressed', 'false'); canvas.classList.remove('visual-link-armed'); prior?.line.remove();
@@ -186,7 +202,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     field('labelVisible', 'Подпись', style.labelVisible === undefined ? '' : String(style.labelVisible), 'text', [['', 'По умолчанию'], ['true', 'Показывать'], ['false', 'Скрыть']]);
     if (line) { color('labelBackground', 'Фон подписи'); field('label-x', 'Смещение подписи X', style.labelOffset?.x ?? '', 'number'); field('label-y', 'Смещение подписи Y', style.labelOffset?.y ?? '', 'number'); }
     const extra = node('div', undefined, 'visual-inline-actions'); extra.append(button('visual-style-reset', 'Сбросить оформление', () => commit(request, run => run({ type: 'resetDrawingStyle', viewId: request.viewId, drawing: ref }), 'Оформление сброшено · можно отменить.')),
-      button('visual-style-copy', 'Скопировать оформление', () => { if (!usable(request)) return; brush = { line, kind: ref.kind, style: structuredClone(style) }; cancel(); refresh(); status('Оформление скопировано. Выберите другой рисунок и примените его.'); })); fields.append(extra); return true;
+      button('visual-style-copy', 'Скопировать оформление', () => { if (!usable(request)) return; brush = { line, kind: ref.kind, ...brushIdentity(state, ref, item), style: structuredClone(style) }; cancel(); refresh(); status('Оформление скопировано. Выберите другой рисунок и примените его.'); })); fields.append(extra); return true;
   }
   function hierarchySelected() {
     const ref = selection(), item = ref && drawing(model.store.snapshot, ref); if (!item?.bounds) return false;
@@ -237,8 +253,8 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
   }
   function applyBrush() {
     if (!brush || blocked()) return;
-    const refs = model.selections.filter(ref => DRAWING_COLLECTIONS[ref.kind]);
-    if (!refs.length || refs.some(ref => lineKind(ref.kind) !== brush.line)) { status('Выберите рисунки того же вида: узлы или линии.'); return; }
+    const refs = brushTargets();
+    if (!brushCompatible(refs)) { status('Выберите рисунки того же вида: узлы или линии.'); return; }
     const request = show('brush', 'Применить оформление?'); if (!request) return;
     request.refs = refs; fields.append(node('p', `Оформление будет заменено у ${refs.length} рисунков. Одна отмена восстановит их прежний вид.`));
   }
@@ -339,7 +355,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     beforeChange(); clearGesture(); armed = true; generation++; connectorButton.setAttribute('aria-pressed', 'true'); canvas.classList.add('visual-link-armed'); status('Протяните от рисунка к рисунку. Этот соединитель не создаёт отношения ArchiMate.');
   }); connectorButton.setAttribute('aria-pressed', 'false');
   for (const [kind, name] of Object.entries(names)) tools.append(button(`visual-add-${kind}`, name, () => nodeEditor(kind)));
-  tools.append(connectorButton, button('visual-edit', 'Изменить…', editSelected), button('visual-style', 'Оформление…', styleSelected), button('visual-hierarchy', 'Контейнер…', hierarchySelected), button('visual-lock', 'Блокировка…', toggleLock), button('visual-assets-button', 'Изображения…', assets), button('visual-style-paste', 'Применить оформление…', applyBrush));
+  tools.append(connectorButton, button('visual-edit', 'Изменить…', editSelected), button('visual-style', 'Оформление…', styleSelected), button('visual-hierarchy', 'Контейнер…', hierarchySelected), button('visual-lock', 'Блокировка…', toggleLock), button('visual-assets-button', 'Изображения…', assets), pasteBrush, clearBrush, brushStatus);
   function eventRef(event) {
     const target = event.target?.closest?.('[data-kind][data-id]');
     if (!target || !canvas.contains(target) || !DRAWING_COLLECTIONS[target.dataset.kind]) return null;
@@ -415,7 +431,14 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
   function refresh() {
     if (pending && !current(pending)) { cancel(); status('Модель или представление изменились. Черновик отменён.'); }
     if (gesture && !current(gesture)) clearGesture();
-    const ref = selection(); document.getElementById('visual-edit').disabled = !ref || !['visualNode', 'visualConnector'].includes(ref.kind); document.getElementById('visual-style').disabled = !ref; document.getElementById('visual-lock').disabled = !ref; document.getElementById('visual-hierarchy').disabled = !ref || !['occurrence','visualNode'].includes(ref.kind); document.getElementById('visual-style-paste').disabled = !brush || !ref;
+    const ref = selection(), refs = brushTargets(), compatible = brushCompatible(refs);
+    document.getElementById('visual-edit').disabled = !ref || !['visualNode', 'visualConnector'].includes(ref.kind); document.getElementById('visual-style').disabled = !ref; document.getElementById('visual-lock').disabled = !ref; document.getElementById('visual-hierarchy').disabled = !ref || !['occurrence','visualNode'].includes(ref.kind); pasteBrush.disabled = !compatible; clearBrush.disabled = !brush;
+    if (!brush) brushStatus.textContent = 'Образец оформления не выбран.';
+    else {
+      const category = brush.line ? 'линия' : 'узел', target = brush.line ? 'линии' : 'узлы';
+      const readiness = compatible ? 'Готово: выбранный рисунок совместим с образцом.' : refs.length ? `Снимок подходит только для ${target}; выберите ${target} без рисунков другого вида.` : `Выберите ${brush.line ? 'линию' : 'узел'}, чтобы применить снимок.`;
+      brushStatus.textContent = `Снимок оформления: ${category} «${brush.name}» · вид «${brush.viewName}» · ID ${brush.id}. ${readiness}`;
+    }
     for (const button of tools.querySelectorAll('button')) if (button.id.startsWith('visual-add-') || ['visual-connector-tool', 'visual-assets-button'].includes(button.id)) button.disabled = !model.view;
     apply.textContent = 'Применить';
   }
