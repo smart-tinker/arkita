@@ -238,3 +238,126 @@ test('diagram-select-same selects visible matching types in the active view with
   assert.deepEqual({ dirty: h.$('file-state').dataset.dirty, history: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled }, before);
   assert.deepEqual(await h.download(), bytes);
 });
+
+test('mixed forbidden relationship inversion explains the blocker and preserves model bytes', async t => {
+  const store = createStore(createProject('Synthetic inversion refusal'));
+  const run = command => store.execute(command, store.revision).created;
+  const mainViewId = run({ type: 'createView', name: 'Main' }).viewId;
+  const otherViewId = run({ type: 'createView', name: 'Other' }).viewId;
+  const add = (viewId, elementType, name, x, y) => run({
+    type: 'createElementAndOccurrence', viewId, elementType, name,
+    bounds: { x, y, width: 150, height: 80 },
+  });
+  const collaboration = add(mainViewId, 'Collaboration', 'Collaboration source', 40, 40);
+  const event = add(mainViewId, 'Event', 'Event target', 240, 40);
+  const outcome = add(mainViewId, 'Outcome', 'Outcome source', 40, 220);
+  const goal = add(mainViewId, 'Goal', 'Goal target', 240, 220);
+  const product = add(mainViewId, 'Product', 'Product target', 440, 220);
+  const deliverable = add(mainViewId, 'Deliverable', 'Deliverable source', 640, 220);
+  const allowed = run({
+    type: 'createRelationshipAndConnection', viewId: mainViewId, relationshipType: 'Association',
+    source: { kind: 'occurrence', id: collaboration.occurrenceId },
+    target: { kind: 'occurrence', id: event.occurrenceId }, label: 'Allowed inverse',
+  });
+  const forbidden = run({
+    type: 'createRelationshipAndConnection', viewId: mainViewId, relationshipType: 'Realization',
+    source: { kind: 'occurrence', id: outcome.occurrenceId },
+    target: { kind: 'occurrence', id: goal.occurrenceId }, label: 'Forbidden inverse',
+  });
+  const unresolved = run({
+    type: 'createRelationshipAndConnection', viewId: mainViewId, relationshipType: 'Association',
+    source: { kind: 'occurrence', id: deliverable.occurrenceId },
+    target: { kind: 'occurrence', id: product.occurrenceId }, label: 'Unresolved inverse',
+  });
+  const addCopy = (relationship, source, target, y) => {
+    const sourceCopy = run({
+      type: 'addOccurrence', viewId: otherViewId, concept: { kind: 'element', id: source.elementId },
+      bounds: { x: 40, y, width: 150, height: 80 },
+    });
+    const targetCopy = run({
+      type: 'addOccurrence', viewId: otherViewId, concept: { kind: 'element', id: target.elementId },
+      bounds: { x: 240, y, width: 150, height: 80 },
+    });
+    run({
+      type: 'addConnection', viewId: otherViewId, relationshipId: relationship.relationshipId,
+      source: { kind: 'occurrence', id: sourceCopy.occurrenceId },
+      target: { kind: 'occurrence', id: targetCopy.occurrenceId },
+    });
+  };
+  addCopy(allowed, collaboration, event, 40);
+  addCopy(forbidden, outcome, goal, 220);
+
+  // Load a persisted pair that the current endpoint table leaves unresolved after reversal.
+  const imported = structuredClone(store.snapshot);
+  imported.relationships.find(item => item.id === unresolved.relationshipId).type = 'Aggregation';
+  const bytes = Buffer.from(serializeProjectFile(imported));
+  const before = deserializeProjectFile(bytes);
+  const h = await setup(t);
+  await h.load(bytes);
+  const savedBefore = await h.download();
+  assert.deepEqual(savedBefore, bytes);
+  h.document.querySelector('[data-view-id="' + mainViewId + '"]').click();
+  const select = (connectionId, shiftKey = false) => {
+    const item = h.$('canvas').querySelector(
+      'g[data-kind="connection"][data-id="' + connectionId + '"]:not([data-anchor-id])',
+    );
+    assert.ok(item, 'Each relationship is visible in the selected view');
+    item.dispatchEvent(new h.window.KeyboardEvent('keydown', {
+      key: 'Enter', shiftKey, bubbles: true, cancelable: true,
+    }));
+  };
+  select(allowed.connectionId);
+  select(forbidden.connectionId, true);
+  select(unresolved.connectionId, true);
+  assert.match(h.$('selection-summary').textContent, /Выбрано: 3/);
+  const historyBefore = h.$('history-state').textContent;
+  const undoBefore = h.$('undo').disabled, redoBefore = h.$('redo').disabled;
+  const fileBefore = {
+    dirty: h.$('file-state').dataset.dirty,
+    text: h.$('file-state').textContent,
+    button: h.$('file-button').getAttribute('aria-label'),
+  };
+
+  h.$('diagram-tools-button').click();
+  h.$('diagram-reverse').click();
+  const dialog = h.$('diagram-tools-dialog');
+  assert.equal(dialog.open, true);
+  const preview = dialog.textContent;
+  assert.ok(preview.includes('Отношений: 3; представлений: 2.'));
+  assert.ok(preview.includes(allowed.relationshipId + ': ALLOWED'));
+  assert.ok(preview.includes(forbidden.relationshipId + ': FORBIDDEN'));
+  assert.ok(preview.includes(unresolved.relationshipId + ': UNKNOWN'));
+  assert.ok(preview.includes('UNKNOWN: разрешённость перечисленных отношений не подтверждена нормативным профилем.'));
+  const refusal = h.$('diagram-tools-error').textContent;
+  assert.ok(refusal.startsWith('Инверсия не применена. Предлагаемое направление: Goal «Goal target» → Realization → Outcome «Outcome source».'));
+  assert.ok(refusal.includes('По проверенной таблице сочетаний типов концов профиля Arkita для ArchiMate 4 оно не разрешено.'));
+  assert.ok(refusal.includes(`${forbidden.relationshipId}; am4-b5-Goal-Realization-Outcome; verified-table-forbidden`));
+  assert.ok(!refusal.includes(unresolved.relationshipId));
+  assert.ok(!refusal.includes('source-scope-unresolved'));
+  assert.equal(h.$('diagram-tools-apply').disabled, true);
+
+  const previewBytes = await h.download();
+  assert.deepEqual(deserializeProjectFile(previewBytes), before);
+  assert.equal(h.$('history-state').textContent, historyBefore);
+  assert.equal(h.$('undo').disabled, undoBefore);
+  assert.equal(h.$('redo').disabled, redoBefore);
+  assert.deepEqual({
+    dirty: h.$('file-state').dataset.dirty,
+    text: h.$('file-state').textContent,
+    button: h.$('file-button').getAttribute('aria-label'),
+  }, fileBefore);
+
+  h.$('diagram-tools-cancel').click();
+  await nextTask(h.window);
+  assert.equal(h.$('history-state').textContent, historyBefore);
+  assert.equal(h.$('undo').disabled, undoBefore);
+  assert.equal(h.$('redo').disabled, redoBefore);
+  assert.deepEqual({
+    dirty: h.$('file-state').dataset.dirty,
+    text: h.$('file-state').textContent,
+    button: h.$('file-button').getAttribute('aria-label'),
+  }, fileBefore);
+  const afterBytes = await h.download();
+  assert.deepEqual(afterBytes, bytes);
+  assert.deepEqual(deserializeProjectFile(afterBytes), before);
+});
