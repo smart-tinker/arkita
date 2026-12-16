@@ -317,6 +317,7 @@ test('mixed forbidden relationship inversion explains the blocker and preserves 
   assert.ok(preview.includes(forbidden.relationshipId + ': FORBIDDEN'));
   assert.ok(h.$('diagram-tools-error').textContent.includes('Инверсия запрещена правилами:'));
   assert.ok(h.$('diagram-tools-error').textContent.includes(forbidden.relationshipId));
+  assert.ok(h.$('diagram-tools-error').textContent.includes(`${forbidden.relationshipId}:am4-b5-Goal-Realization-Outcome:verified-table-forbidden`));
   assert.equal(h.$('diagram-tools-apply').disabled, true);
 
   h.$('diagram-tools-cancel').click();
