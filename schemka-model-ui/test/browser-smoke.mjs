@@ -25,13 +25,22 @@ function canvasFixture() {
     type: 'createVisualNode', viewId, kind: 'group', name: 'Target',
     bounds: { x: 440, y: 40, width: 220, height: 120 }
   }).visualNodeId;
-  run({
+  const sourceConnector = run({
     type: 'createVisualConnector', viewId, name: 'Source label',
     properties: [{ key: 'owner', value: 'Team A' }],
     source: { kind: 'visualNode', id: block }, target: { kind: 'visualNode', id: target },
     style: { labelTemplate: '${name} · ${property:owner}' }
-  });
-  return { block, bytes: Buffer.from(serializeProjectFile(store.snapshot)) };
+  }).visualConnectorId;
+  const compatibleNode = run({
+    type: 'createVisualNode', viewId, kind: 'group', name: 'Compatible target',
+    bounds: { x: 440, y: 340, width: 220, height: 120 }
+  }).visualNodeId;
+  const compatibleConnector = run({
+    type: 'createVisualConnector', viewId, name: 'Another line',
+    source: { kind: 'visualNode', id: target }, target: { kind: 'visualNode', id: compatibleNode },
+    routePoints: [], style: {}
+  }).visualConnectorId;
+  return { block, sourceConnector, compatibleConnector, bytes: Buffer.from(serializeProjectFile(store.snapshot)) };
 }
 
 async function verifyOfflineContextHints(browser, url) {
@@ -56,6 +65,20 @@ async function verifyOfflineContextHints(browser, url) {
     assert.equal(await summary.textContent(), heading);
     if (!(await group.evaluate(element => element.open))) await summary.click();
     await item.click();
+  };
+  const setStatusBar = async value => {
+    const trigger = page.locator('#preferences-button');
+    const group = page.locator('.app-menu').filter({ has: trigger });
+    const summary = group.locator(':scope > summary');
+    assert.equal(await summary.textContent(), 'Вид');
+    if (!(await group.evaluate(element => element.open))) await summary.click();
+    await trigger.click();
+    const dialog = page.locator('#preferences-dialog'), checkbox = dialog.locator('#preferences-display-statusBar');
+    await dialog.waitFor({ state: 'visible' });
+    const section = dialog.locator('details').filter({ has: checkbox });
+    if (!(await section.evaluate(element => element.open))) await section.locator(':scope > summary').click();
+    await checkbox.setChecked(value);
+    await dialog.locator('#preferences-apply').click(); await dialog.waitFor({ state: 'hidden' });
   };
   const setHints = async value => {
     const trigger = page.locator('#preferences-button');
@@ -1647,7 +1670,7 @@ const canvas = canvasFixture();
     await page.locator('#project-file').setInputFiles({ name: 'canvas-smoke.arkita', mimeType: 'application/json', buffer: canvas.bytes });
     await page.locator('#load-project').click();
     await page.locator('#file-dialog').waitFor({ state: 'hidden' });
-    const line = page.locator('[data-kind="visualConnector"]');
+    const line = page.locator('#canvas [data-kind="visualConnector"][data-id="' + canvas.sourceConnector + '"]');
     await line.waitFor();
     assert.equal(await line.locator('.relationship-label').textContent(), 'Source label · Team A');
     if (!(await visualTools.evaluate(details => details.open))) await visualTools.locator(':scope > summary').click();
@@ -1664,6 +1687,43 @@ const canvas = canvasFixture();
     assert.match(await line.getAttribute('aria-description'), /Неизвестное поле/);
     await page.locator('#undo').click();
     assert.equal(await line.locator('.relationship-label').textContent(), 'Source label · Team A');
+
+    const brushBytes = await saveThroughBrowser();
+    const brushHistory = await page.locator('#history-state').textContent();
+    const sourceId = await line.getAttribute('data-id');
+    await page.locator('#visual-style').click();
+    await page.locator('#visual-style-copy').click();
+    const sample = page.locator('#visual-style-sample-status'), paste = page.locator('#visual-style-paste');
+    await sample.waitFor({ state: 'visible' });
+    assert.equal(await sample.getAttribute('role'), 'status');
+    const describedBy = (await paste.getAttribute('aria-describedby') || '').split(/\s+/);
+    assert.ok(describedBy.includes('visual-style-sample-status'));
+    assert.ok((await sample.textContent()).includes(sourceId));
+    assert.match(await sample.textContent(), /Source label/);
+    assert.match(await sample.textContent(), /линия|соединител/i);
+    await setStatusBar(false);
+    assert.equal(await page.locator('.statusbar').isVisible(), false, 'the actual status-bar preference hides the footer');
+    assert.equal(await sample.isVisible(), true, 'the sample remains visible beside brush controls');
+    const compatibleLine = page.locator('#canvas [data-kind="visualConnector"][data-id="' + canvas.compatibleConnector + '"]');
+    await compatibleLine.click();
+    assert.equal(await compatibleLine.getAttribute('aria-pressed'), 'true');
+    assert.equal(await paste.isEnabled(), true, 'a different line target is compatible with the sampled line');
+    const incompatibleNode = page.locator('#canvas [data-kind="visualNode"][data-id="' + canvas.block + '"]');
+    await incompatibleNode.click();
+    assert.equal(await incompatibleNode.getAttribute('aria-pressed'), 'true');
+    assert.equal(await paste.isDisabled(), true, 'a node target is incompatible with the sampled line');
+    assert.match(await sample.textContent(), /выберите.*лини|только.*лини/i, 'the disabled Paste control has a human-readable explanation');
+    await compatibleLine.click();
+    assert.equal(await paste.isEnabled(), true);
+    await page.locator('#visual-style-clear').click();
+    assert.equal(await paste.isDisabled(), true);
+    assert.equal(await page.locator('#visual-style-clear').isDisabled(), true);
+    assert.equal(await sample.evaluate(element => element === document.activeElement), true, 'clearing the sample keeps keyboard focus in the live status');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+    assert.deepEqual(await saveThroughBrowser(), brushBytes, 'sampling, readiness and clear preserve exact model bytes');
+    assert.equal(await page.locator('#history-state').textContent(), brushHistory, 'sampling and target readiness do not change history');
+    await setStatusBar(true);
+    assert.equal(await page.locator('.statusbar').isVisible(), true, 'restore the status bar for the rest of the smoke');
 
     const block = page.locator(`[data-kind="visualNode"][data-id="${canvas.block}"]`);
     await page.evaluate(() => document.activeElement?.blur());
