@@ -118,3 +118,88 @@ test('delete a saved view from the catalogue previews external references and re
   assert.equal(h.$('undo').disabled, true);
   assert.deepEqual(await h.download(), bytes);
 });
+
+
+test('relationship-endpoint deletion previews its transitive cascade across views; drawing removal retains semantic records', async t => {
+  const h = await setup(t), store = createStore(createProject('Synthetic relationship endpoint deletion'));
+  const firstView = run(store, { type: 'createView', name: 'Origin view' }).viewId;
+  const secondView = run(store, { type: 'createView', name: 'Mirror view' }).viewId;
+  const bounds = (x, y) => ({ x, y, width: 100, height: 60 });
+  const target = run(store, { type: 'createElementAndOccurrence', viewId: firstView, elementType: 'Role', name: 'Cascade target', bounds: bounds(0, 0) });
+  const peer = run(store, { type: 'createElementAndOccurrence', viewId: firstView, elementType: 'Role', name: 'Peer', bounds: bounds(180, 0) });
+  const dependentEnd = run(store, { type: 'createElementAndOccurrence', viewId: firstView, elementType: 'Role', name: 'Dependent end', bounds: bounds(360, 0) });
+  const root = run(store, { type: 'createRelationshipAndConnection', viewId: firstView, relationshipType: 'Association',
+    source: { kind: 'occurrence', id: target.occurrenceId }, target: { kind: 'occurrence', id: peer.occurrenceId }, label: 'Base relation' });
+  const anchorId = run(store, { type: 'insertConnectionAnchor', viewId: firstView, connectionId: root.connectionId, index: 0, point: { x: 120, y: 30 } }).anchorId;
+  const dependent = run(store, { type: 'createRelationshipAndConnection', viewId: firstView, relationshipType: 'Association',
+    source: { kind: 'occurrence', id: dependentEnd.occurrenceId },
+    target: { kind: 'connection', id: root.connectionId, anchorId }, label: 'Dependent relation' });
+  assert.deepEqual(store.snapshot.relationships.map(item => item.id), [root.relationshipId, dependent.relationshipId]);
+  assert.deepEqual(store.snapshot.relationships.find(item => item.id === dependent.relationshipId).target, { kind: 'relationship', id: root.relationshipId });
+  assert.deepEqual(store.snapshot.views.find(item => item.view.id === firstView).connections.find(item => item.id === dependent.connectionId).target,
+    { kind: 'connection', id: root.connectionId, anchorId });
+  const targetInSecond = run(store, { type: 'addOccurrence', viewId: secondView, concept: { kind: 'element', id: target.elementId }, bounds: bounds(0, 120) });
+  const peerInSecond = run(store, { type: 'addOccurrence', viewId: secondView, concept: { kind: 'element', id: peer.elementId }, bounds: bounds(180, 120) });
+  const mirror = run(store, { type: 'addConnection', viewId: secondView, relationshipId: root.relationshipId,
+    source: { kind: 'occurrence', id: targetInSecond.occurrenceId }, target: { kind: 'occurrence', id: peerInSecond.occurrenceId } });
+  const bytes = Buffer.from(serializeProjectFile(store.snapshot)), before = deserializeProjectFile(bytes);
+  await h.load(bytes); openTree(h);
+  const firstViewRow = h.document.querySelector('.catalog [data-view-scope="tree"][data-view-id="' + firstView + '"]');
+  assert.ok(firstViewRow); firstViewRow.click();
+  const elementRow = () => h.document.querySelector('.catalog button[data-element-id="' + target.elementId + '"]');
+  const openModelDelete = () => {
+    const row = elementRow(); assert.ok(row);
+    context(h, row).querySelector('[data-context-action="delete-element"]').click();
+    assert.equal(h.$('delete-dialog').open, true);
+  };
+  openModelDelete();
+  const rows = () => [...h.$('delete-impact').querySelectorAll('li')].map(item => item.textContent);
+  const preview = rows();
+  assert.ok(preview.includes('Элементов: 1'));
+  assert.ok(preview.includes('Отношений: 2'));
+  assert.ok(preview.includes('Зависимое отношение: «Base relation»'));
+  assert.ok(preview.includes('Зависимое отношение: «Dependent relation»'));
+  assert.ok(preview.includes('Затронутое представление: «Origin view»'));
+  assert.ok(preview.includes('Затронутое представление: «Mirror view»'));
+  assert.ok(preview.includes('Изображение: «Cascade target» · «Origin view»'));
+  assert.ok(preview.includes('Изображение: «Cascade target» · «Mirror view»'));
+  assert.ok(preview.includes('Соединение: «Base relation» · «Origin view»'));
+  assert.ok(preview.includes('Соединение: «Dependent relation» · «Origin view»'));
+  assert.ok(preview.includes('Соединение: «Base relation» · «Mirror view»'));
+  h.$('delete-dialog').querySelector('[data-close]').click();
+  assert.equal(Buffer.compare(await h.download(), bytes), 0);
+  assert.equal(h.$('undo').disabled, true);
+
+  openModelDelete(); h.$('delete-confirm').click();
+  assert.match(h.$('history-state').textContent, /1 действий/);
+  const deleted = deserializeProjectFile(await h.download());
+  assert.deepEqual(deleted.relationships, []);
+  assert.deepEqual(deleted.elements, before.elements.filter(item => item.id !== target.elementId));
+  assert.deepEqual(deleted.views.map(entry => entry.view.id), before.views.map(entry => entry.view.id));
+  for (const entry of before.views) {
+    const current = deleted.views.find(item => item.view.id === entry.view.id);
+    assert.deepEqual(current.occurrences, entry.occurrences.filter(item => !(item.concept.kind === 'element' && item.concept.id === target.elementId)));
+    assert.deepEqual(current.connections, []);
+  }
+  h.$('undo').click();
+  assert.equal(Buffer.compare(await h.download(), bytes), 0);
+
+  const targetDrawing = h.document.querySelector('#canvas [data-kind="occurrence"][data-id="' + target.occurrenceId + '"]');
+  assert.ok(targetDrawing);
+  context(h, targetDrawing).querySelector('[data-context-action="remove-occurrence"]').click();
+  assert.equal(h.$('delete-dialog').open, true);
+  assert.ok([...h.$('delete-impact').querySelectorAll('li')].some(item => item.textContent === 'Экземпляров: 1'));
+  assert.ok([...h.$('delete-impact').querySelectorAll('li')].some(item => item.textContent === 'Соединений: 2'));
+  h.$('delete-confirm').click();
+  assert.match(h.$('history-state').textContent, /1 действий/);
+  const drawingRemoved = deserializeProjectFile(await h.download());
+  assert.deepEqual(drawingRemoved.relationships, before.relationships);
+  assert.deepEqual(drawingRemoved.elements, before.elements);
+  assert.deepEqual(drawingRemoved.views.find(item => item.view.id === firstView).occurrences,
+    before.views.find(item => item.view.id === firstView).occurrences.filter(item => item.id !== target.occurrenceId));
+  assert.deepEqual(drawingRemoved.views.find(item => item.view.id === firstView).connections, []);
+  assert.deepEqual(drawingRemoved.views.find(item => item.view.id === secondView), before.views.find(item => item.view.id === secondView));
+  assert.ok(drawingRemoved.views.find(item => item.view.id === secondView).connections.some(item => item.id === mirror.connectionId));
+  h.$('undo').click();
+  assert.equal(Buffer.compare(await h.download(), bytes), 0);
+});
