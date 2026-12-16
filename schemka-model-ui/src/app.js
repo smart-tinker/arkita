@@ -154,14 +154,15 @@ let graphCache = null;
 const short = (value, max = 26) => { const chars = Array.from(value); return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : value; };
 const displayName = item => item?.name || item?.label || '(без названия)';
 const linkName = item => item?.label || '(без подписи)';
-function connectionEndpointDetails(state, conceptRef, drawingRef) {
-  const concept = conceptRecord(state, conceptRef);
+function connectionEndpointDetails(concepts, conceptRef, drawingRef) {
+  const concept = concepts.get(`${conceptRef?.kind}:${conceptRef?.id}`);
+  const name = conceptRef?.kind === 'relationship' ? concept?.label || '(без подписи)' : concept?.name || '(без названия)';
   const drawing = drawingRef?.kind === 'occurrence' ? `рисунок ${drawingRef.id}`
     : drawingRef?.kind === 'connection' ? `соединение ${drawingRef.id}${drawingRef.anchorId ? ` · опора ${drawingRef.anchorId}` : ''}`
       : `${drawingRef?.kind ?? 'рисунок'} ${drawingRef?.id ?? 'не указан'}`;
-  return `${concept?.type ?? conceptRef?.kind ?? 'тип неизвестен'} «${conceptName(state, conceptRef)}» · ${conceptRef?.kind ?? 'концепт'} ${conceptRef?.id ?? 'без ID'} · ${drawing}`;
+  return `${concept?.type ?? conceptRef?.kind ?? 'тип неизвестен'} «${name}» · ${conceptRef?.kind ?? 'концепт'} ${conceptRef?.id ?? 'без ID'} · ${drawing}`;
 }
-function connectionDetails(state, connection, relationship, appearance) {
+function connectionDetails(state, concepts, connection, relationship, appearance) {
   const version = `${state.project.metamodel?.id ?? 'неизвестная'}@${state.project.metamodel?.version ?? 'неизвестная'}`;
   const line = ({ solid: 'сплошная', dashed: 'штриховая', dotted: 'точечная' })[appearance.line] || 'неизвестная';
   const marker = kind => kind === null ? 'нет' : ({ open: 'открытый наконечник', hollow: 'пустой наконечник', closed: 'закрытый наконечник', half: 'частичный наконечник', 'filled-diamond': 'закрашенный ромб', 'hollow-diamond': 'пустой ромб', dot: 'точка' })[kind] || `неизвестный маркер ${kind}`;
@@ -169,8 +170,8 @@ function connectionDetails(state, connection, relationship, appearance) {
   return [
     `Связь: ${relationship?.type ?? 'тип неизвестен'} «${linkName(relationship)}»`,
     'Направление: источник → цель',
-    `Источник: ${connectionEndpointDetails(state, relationship?.source, connection.source)}`,
-    `Цель: ${connectionEndpointDetails(state, relationship?.target, connection.target)}`,
+    `Источник: ${connectionEndpointDetails(concepts, relationship?.source, connection.source)}`,
+    `Цель: ${connectionEndpointDetails(concepts, relationship?.target, connection.target)}`,
     `Обозначение: ${notation}; ${line} линия; маркер у источника — ${marker(appearance.startMarkerKind)}, у цели — ${marker(appearance.markerKind)}.`,
     `ID связи: ${relationship?.id ?? connection.relationshipId}; ID рисунка: ${connection.id}.`,
     'Это описание сохранённого направления и локальной графики; нормативная допустимость не оценивалась.'
@@ -619,8 +620,7 @@ function updateGeometry(view, radiusFor = occurrenceContourFor(), state = null, 
   const drawings = new Map();
   for (const item of svg.querySelectorAll('[data-id]')) if (!drawings.has(item.dataset.id)) drawings.set(item.dataset.id, item);
   let routes = 0, labels = 0, fallbacks = 0, geometryWarnings = 0;
-  const detailState = state ?? model.store.snapshot;
-  const relationships = state ? new Map(state.relationships.map(item => [item.id, item])) : relationshipsFor();
+remove snapshot read  const relationships = state ? new Map(state.relationships.map(item => [item.id, item])) : relationshipsFor();
   for (const occurrence of [...view.occurrences, ...view.visualNodes]) {
     const item = drawings.get(occurrence.id);
     item?.setAttribute('transform', `translate(${occurrence.bounds.x} ${occurrence.bounds.y})`);
@@ -634,12 +634,8 @@ function updateGeometry(view, radiusFor = occurrenceContourFor(), state = null, 
     if (geometry.routeMode === 'stored-polyline' || geometry.routeMode === 'pinned-polyline') routes++;
     group.dataset.geometryDiagnostics = (geometry.diagnostics || []).map(item => item.ruleId).join(' ');
     geometryWarnings += geometry.diagnostics?.length || 0;
-    const relationship = relationships.get(connection.relationshipId);
-    const details = connectionDetails(detailState, connection, relationship, notationRelationship(detailState.project.metamodel, relationship?.type));
     const stereotype = group.querySelector('.stereotype-label');
-    const fullDetails = `${details}${stereotype ? ' · ' + stereotype.getAttribute('aria-label') : ''}`;
-    group.setAttribute('aria-label', fullDetails);
-    group.querySelector('title').textContent = `${fullDetails}${geometry.diagnostics?.length ? ' · Геометрия: ' + geometry.diagnostics.map(item => item.ruleId).join(', ') : ''}`;
+    group.querySelector('title').textContent = `${linkName(relationships.get(connection.relationshipId))}${stereotype ? ' · ' + stereotype.getAttribute('aria-label') : ''}${geometry.diagnostics?.length ? ' · Геометрия: ' + geometry.diagnostics.map(item => item.ruleId).join(', ') : ''}`;
     if (geometry.routeMode === 'automatic-fallback') fallbacks++;
     if (connection.labelPosition !== null) labels++;
     for (const path of group?.querySelectorAll('path') || []) path.setAttribute('d', geometry.d);
@@ -726,17 +722,23 @@ function renderCanvas(snapshot = null, entry = null, isolated = false) {
     svg.setAttribute('viewBox', '0 0 900 640'); svg.classList.remove('fitted'); viewport?.restore(); minimap?.refresh(); return;
   }
   const { labelFor } = createCustomizationResolver(state);
+  const concepts = new Map([
+    ...state.elements.map(item => [`element:${item.id}`, item]),
+    ...state.junctions.map(item => [`junction:${item.id}`, item]),
+    ...state.relationships.map(item => [`relationship:${item.id}`, item])
+  ]);
+  const relationships = relationshipsFor(state);
   // Match native ID order before the first save, including keyboard/anchor order.
   const connections = [...view.connections].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const children = [notationDefs(document)];
   if (!isolated && view.view.viewpointId && !view.occurrences.length && !view.connections.length) children.push(vector('text', { x: 450, y: 280, 'text-anchor': 'middle', class: 'empty-canvas-title' }, `Пустая проекция · скрыто рисунков: ${model.projection.excludedDrawings.length}`));
   for (const connection of connections) {
-    const relationship = state.relationships.find(item => item.id === connection.relationshipId);
+    const relationship = relationships.get(connection.relationshipId);
     const appearance = notationRelationship(state.project.metamodel, relationship.type);
     const typeLabel = appearance.notation === UNKNOWN_NOTATION ? appearance.badge : relationship.type;
-    const details = connectionDetails(state, connection, relationship, appearance);
+    const details = connectionDetails(state, concepts, connection, relationship, appearance);
     const group = vector('g', { class: appearance.className, tabindex: 0, role: 'button', 'aria-label': details, 'data-id': connection.id, 'data-notation': appearance.notation, 'data-kind': 'connection', 'data-rename-kind': 'relationship', 'data-rename-id': relationship.id });
-    group.append(vector('title', {}, details), vector('path', { class: 'hit' }), notationLine(document, appearance), vector('text', { class: 'relationship-label', 'text-anchor': 'middle' }, short(`${typeLabel} · ${relationship.label || 'UNKNOWN'}`, 36)));
+    group.append(vector('title', {}, linkName(relationship)), vector('path', { class: 'hit' }), notationLine(document, appearance), vector('text', { class: 'relationship-label', 'text-anchor': 'middle' }, short(`${typeLabel} · ${relationship.label || 'UNKNOWN'}`, 36)));
     appendStereotype(group, labelFor(relationship.id), 0, -20, 36);
     children.push(group);
   }
@@ -786,7 +788,7 @@ function renderCanvas(snapshot = null, entry = null, isolated = false) {
   svg.replaceChildren(children[0], ...orderedLayers.filter(container),
     ...children.slice(1).filter(item => !nodeIds.has(item)), ...orderedLayers.filter(item => !container(item)));
   fitPendingCaptions();
-  const radiusFor = occurrenceContourFor(state); relationshipsFor(state);
+  const radiusFor = occurrenceContourFor(state);
   updateGeometry(view, radiusFor, isolated ? state : null, isolated);
   applyDrawingStyles(svg, state, view);
   if (!isolated) { const warning = $('connection-decoration-warning'); warning.textContent = [svg.dataset.connectionDecorationWarning, svg.dataset.semanticStyleWarning].filter(Boolean).join(' · '); warning.hidden = !warning.textContent; }
