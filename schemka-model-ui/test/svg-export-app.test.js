@@ -126,6 +126,14 @@ test('group z-order matches the renderer and exported SVG through duplicate, Und
   select(a.occurrenceId); select(b.occurrenceId, true);
   h.$('diagram-tools-button').click(); h.$('diagram-order-front').click();
   assert.deepEqual(canvasOrder(), reorderedOrder); assert.deepEqual(await svgOrder(), reorderedOrder);
+  const boundaryBytes = await h.download(), boundaryHistory = h.$('history-state').textContent;
+  h.$('diagram-tools-button').click();
+  const frontAtBoundary = h.$('diagram-order-front');
+  assert.ok(frontAtBoundary); assert.equal(frontAtBoundary.disabled, false);
+  frontAtBoundary.click();
+  assert.deepEqual(await h.download(), boundaryBytes);
+  assert.equal(h.$('history-state').textContent, boundaryHistory);
+  assert.deepEqual(canvasOrder(), reorderedOrder); assert.deepEqual(await svgOrder(), reorderedOrder);
   const reordered = await h.download(), reorderedState = deserializeProjectFile(reordered), current = reorderedState.views.find(entry => entry.view.id === viewId);
   const childOrder = (entry, id) => entry.occurrences.filter(item => item.parent?.kind === 'visualNode' && item.parent.id === id).sort((left, right) => left.zIndex - right.zIndex).map(item => nameById.get(item.concept.id));
   assert.deepEqual(childOrder(current, parentId), reorderedOrder.slice(0, 3));
