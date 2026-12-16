@@ -38,6 +38,7 @@ import { installViewport } from './viewport.js';
 import { installMinimap } from './minimap.js';
 import { installWorkbench, shortcutKey } from './workbench.js';
 import { installWorkspace } from './workspace-ui.js';
+import { installExtensionsUI } from './extensions-ui.js';
 import { installCustomizationUI } from './customization-ui.js';
 import { nextElementBounds, nextJunctionBounds } from './junction-placement.js';
 import { conceptRecord, conceptName } from './concepts.js';
@@ -1418,6 +1419,8 @@ modelAnalysis = installModelAnalysis({ document: canvasPane.document, window: ca
 installWorkbench({ document, window, canvasPane, preferences, onDefaultPaste: () => fragmentClipboard?.run('paste'), onHelp: target => workspace?.openContextHelp(target), onHistory: action => { if (workspace?.active || inline.active || files.transient || git?.transient || canvasPane.document.querySelector('dialog[open]')) { status('Завершите или отмените текущую правку перед историей.', 'blocking'); return; } history(action); }, files, blocked: workbenchBlocked, status });
 workspace = installWorkspace({ document, window, preferences, blocked: workbenchBlocked, status, openDialog, panel, beforeHelp: cancelGesture,
   canHelp: () => !inline.active && !files.transient && !git?.transient && !gesture && !model.drag && !internalDrag?.active && !viewport?.active });
+installExtensionsUI({ document, window, desktop: window.schemkaDesktop, openDialog, blocked: workbenchBlocked, status,
+  onCatalog: entries => workspace.setExtensionCards(entries) });
 detachedCatalog = installDetachedCatalog({ document, window, model, session: projectSession, preferences, blocked: workbenchBlocked, status, panel,
   readCatalogPrimary: () => catalogSelection?.primary,
   activate(ref, action) { if (action === 'add') menuActions.addOccurrence(ref); else if (ref.kind === 'view') activateView(ref.id); else selectFromCatalog(ref); } });

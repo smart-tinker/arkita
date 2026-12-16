@@ -16,6 +16,7 @@ import { createPrintService } from './print-service.mjs';
 import { createClipboardService } from './clipboard-service.mjs';
 import { createDocumentPreferences } from './document-preferences.mjs';
 import { createDocumentRegistry, launchFiles } from './document-registry.mjs';
+import { createExtensionRegistry, extensionStorage } from './extensions.mjs';
 import { installWindowGuards, claimSingleInstance } from './window-guards.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -53,6 +54,21 @@ const printDocument = createPrintService({ BrowserWindow, session: local });
 const hostActions = createHostActions({ dialog, shell });
 const clip = createClipboardService({ clipboard, nativeImage, ClipboardItem });
 const preferences = createDocumentPreferences(path.join(app.getPath('userData'), 'documents'));
+const extensions = createExtensionRegistry({
+  storage: extensionStorage(path.join(app.getPath('userData'), 'extensions')), editorVersion: app.getVersion(),
+  isAlive: record => !record.window.isDestroyed() && !record.window.webContents.isDestroyed(),
+  async chooseFile(record) {
+    const result = await dialog.showOpenDialog(record.window, { properties: ['openFile'],
+      filters: [{ name: 'Расширения Arkita (JSON)', extensions: ['json'] }] });
+    return result.canceled ? null : result.filePaths[0] || null;
+  },
+  notify(revision) {
+    for (const record of documents.records) {
+      try { if (!record.window.isDestroyed() && !record.window.webContents.isDestroyed())
+        record.window.webContents.send('schemka:extensions-changed', revision); } catch { /* Window closed during broadcast. */ }
+    }
+  },
+});
 const palettes = createPaletteService({ BrowserWindow, screen, session: local, root, loadBounds: preferences.windowBounds, saveBounds: preferences.setWindowBounds });
 const catalogs = createCatalogService({ BrowserWindow, screen, session: local, root, loadBounds: preferences.windowBounds, saveBounds: preferences.setWindowBounds });
 async function createDocument(initial = { kind: 'new' }) {
@@ -121,6 +137,18 @@ function handle(name, action) {
     return action(record, event, ...args);
   });
 }
+async function extensionAction(action) {
+  try { return { status: 'ok', ...await action() }; }
+  catch (error) {
+    const known = /^(EXTENSION_|STALE$|BUSY$|SCHEMA$|JSON_)/.test(error.code || '');
+    return { status: 'error', code: known ? error.code : 'EXTENSION_IO',
+      message: known ? error.message : 'Не удалось прочитать или сохранить каталог расширений.' };
+  }
+}
+handle('extensions-list', () => extensionAction(() => extensions.list()));
+handle('extensions-preview', record => extensionAction(() => extensions.preview(record)));
+handle('extensions-install', (record, _event, token) => extensionAction(() => extensions.install(record, token)));
+handle('extensions-remove', (record, _event, id, revision) => extensionAction(() => extensions.remove(record, id, revision)));
 async function clipboardAction(action) { try { return await action(); } catch (error) { return { status: 'error', code: error.code || 'CLIPBOARD_IO', message: error.message }; } }
 async function paletteAction(action) { try { return await action(); } catch (error) { return { status: 'error', code: error.code || 'PALETTE_IO', message: error.message }; } }
 async function catalogAction(action) { try { return await action(); } catch (error) { return { status: 'error', code: error.code || 'CATALOG_IO', message: error.message }; } }
