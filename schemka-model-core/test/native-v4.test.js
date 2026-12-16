@@ -132,11 +132,22 @@ test('typed geometric parent cycles/cross-view refs and semantic endpoint substi
 
 test('moving a container moves descendants and only fully internal routes; deletion retains children', () => {
   const { store, run, viewId, group, note, connector } = rich();
-  const before = store.exportFiles();
+  const before = store.exportFiles(), history = store.history, source = structuredClone(store.snapshot.views[0]);
+  const sourceGroup = source.visualNodes.find(item => item.id === group), sourceNote = source.visualNodes.find(item => item.id === note);
+  assert.deepEqual(sourceNote.parent, { kind: 'visualNode', id: group });
   run({ type: 'moveDrawings', viewId, drawings: [{ kind: 'visualNode', id: group }, { kind: 'visualNode', id: note }], dx: 30.1, dy: -20.2 });
-  const entry = store.snapshot.views[0]; assert.equal(entry.visualNodes.find(item => item.id === group).bounds.x, 130.1); assert.equal(entry.visualNodes.find(item => item.id === note).bounds.x, 140.1);
+  const entry = store.snapshot.views[0];
+  assert.deepEqual(entry.visualNodes.find(item => item.id === group).bounds, { ...sourceGroup.bounds, x: 130.1, y: 79.8 });
+  assert.deepEqual(entry.visualNodes.find(item => item.id === note).bounds, { ...sourceNote.bounds, x: 140.1, y: 89.8 });
+  assert.deepEqual(entry.visualNodes.find(item => item.id === note).parent, sourceNote.parent);
+  assert.deepEqual(entry.visualNodes.find(item => item.id === group).parent, sourceGroup.parent);
   assert.deepEqual(entry.visualConnectors.find(item => item.id === connector).routePoints[0].point, { x: 50.1, y: 9.8 });
-  store.undo(store.revision); assert.deepEqual(store.exportFiles(), before); store.redo(store.revision);
+  assert.deepEqual(entry.visualConnectors.find(item => item.id === connector).labelPosition, { x: 70.1, y: 29.8 });
+  assert.deepEqual(store.history, { undo: history.undo + 1, redo: history.redo });
+  store.undo(store.revision);
+  assert.deepEqual(store.history, { undo: history.undo, redo: history.redo + 1 });
+  assert.deepEqual(store.exportFiles(), before); store.redo(store.revision);
+  assert.deepEqual(store.history, { undo: history.undo + 1, redo: history.redo });
   run({ type: 'removeVisualNode', viewId, nodeId: group });
   const after = store.snapshot.views[0]; assert.equal(after.visualNodes.find(item => item.id === note).parent, null); assert.ok(!after.visualConnectors.some(item => item.id === connector));
   assert.equal(after.visualNodes.find(item => item.id === note).bounds.x, 140.1);
