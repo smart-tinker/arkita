@@ -32,3 +32,41 @@ test('invalid, duplicate, stale, empty or foreign selections preserve bytes, rev
 test('locked selected, dependent or retained-reparented child each prevents the entire batch atomically',()=>{
  for(const which of ['selected','dependent','child']){const f=fixture(),drawing=which==='selected'?f.drawings[0]:which==='dependent'?{kind:'visualConnector',id:f.dependent}:{kind:'visualNode',id:f.note};run(f.store,{type:'setDrawingLocked',viewId:f.viewId,drawing,locked:true});const before=capture(f.store);assert.throws(()=>run(f.store,{type:'removeDrawings',viewId:f.viewId,drawings:f.drawings}),{code:'DRAWING_LOCKED'});assert.deepEqual(capture(f.store),before);}
 });
+
+test('same-name concept reuse keeps drawing geometry and style independent; deletion has exact Undo', () => {
+  const store=createStore(conceptProject()),viewId=store.snapshot.views[0].view.id;
+  const original=store.snapshot.elements.find(item=>item.name==='Grouping 1');
+  const initial=store.snapshot.views.find(item=>item.view.id===viewId);
+  const originalOccurrence=initial.occurrences.find(item=>item.concept.kind==='element'&&item.concept.id===original.id);
+  const namesake=run(store,{type:'createElementAndOccurrence',viewId,elementType:original.type,name:original.name,bounds:{x:500,y:500,width:120,height:60}}).created;
+  const reusedId=run(store,{type:'addOccurrence',viewId,concept:originalOccurrence.concept,bounds:{x:700,y:700,width:120,height:60},style:{fill:'#112233'}}).created.occurrenceId;
+  const beforeEdit=store.snapshot,beforeView=beforeEdit.views.find(item=>item.view.id===viewId);
+  const reusedBefore=beforeView.occurrences.find(item=>item.id===reusedId),sameName=beforeEdit.elements.filter(item=>item.name===original.name);
+  assert.notEqual(reusedId,originalOccurrence.id);
+  assert.deepEqual(reusedBefore.concept,originalOccurrence.concept);
+  assert.equal(sameName.length,2); assert.notEqual(namesake.elementId,original.id);
+  assert.equal(sameName.find(item=>item.id===namesake.elementId).type,original.type);
+  run(store,{type:'moveOccurrence',viewId,occurrenceId:reusedId,x:730,y:740});
+  run(store,{type:'updateDrawingStyle',viewId,drawing:{kind:'occurrence',id:reusedId},style:{fill:'#123456'}});
+  const afterEdit=store.snapshot,editedView=afterEdit.views.find(item=>item.view.id===viewId);
+  const edited=editedView.occurrences.find(item=>item.id===reusedId);
+  assert.deepEqual(edited.bounds,{...reusedBefore.bounds,x:730,y:740});
+  assert.deepEqual(edited.style,{fill:'#123456'});
+  for(const collection of ['occurrences','connections','visualNodes','visualConnectors']){
+    const others=items=>items.filter(item=>collection!=='occurrences'||item.id!==reusedId);
+    assert.deepEqual(others(editedView[collection]),others(beforeView[collection]),collection);
+  }
+  assert.deepEqual(afterEdit.elements,beforeEdit.elements);
+  assert.deepEqual(afterEdit.relationships,beforeEdit.relationships);
+
+  const beforeDelete=store.exportFiles(),deleteState=store.snapshot,deleteView=deleteState.views.find(item=>item.view.id===viewId);
+  run(store,{type:'removeOccurrence',viewId,occurrenceId:reusedId});
+  const afterDelete=store.snapshot,remaining=afterDelete.views.find(item=>item.view.id===viewId);
+  assert.deepEqual(afterDelete.elements,deleteState.elements);
+  assert.deepEqual(afterDelete.relationships,deleteState.relationships);
+  assert.deepEqual(remaining.occurrences,deleteView.occurrences.filter(item=>item.id!==reusedId));
+  for(const collection of ['connections','visualNodes','visualConnectors']) assert.deepEqual(remaining[collection],deleteView[collection],collection);
+  assert.deepEqual(afterDelete.views.filter(item=>item.view.id!==viewId),deleteState.views.filter(item=>item.view.id!==viewId));
+  store.undo(store.revision);
+  assert.deepEqual(store.exportFiles(),beforeDelete);
+});
