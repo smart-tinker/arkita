@@ -43,6 +43,85 @@ function canvasFixture() {
   return { block, target, sourceConnector, compatibleConnector, bytes: Buffer.from(serializeProjectFile(store.snapshot)) };
 }
 
+function connectionDetailsFixture() {
+  const store = createStore(createProject('Synthetic connection details'));
+  const execute = command => store.execute(command, store.revision).created;
+  const { viewId } = execute({ type: 'createView', name: 'Same-name endpoints' });
+  const endpointName = 'Одинаковый компонент с длинным названием для различения концов '.repeat(2).trim();
+  const relationshipLabel = 'Передача длинного описания данных между равными по имени компонентами '.repeat(2).trim();
+  const source = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: endpointName, bounds: { x: 40, y: 120, width: 210, height: 90 } });
+  const target = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: endpointName, bounds: { x: 560, y: 120, width: 210, height: 90 } });
+  const relation = execute({ type: 'createRelationshipAndConnection', viewId, relationshipType: 'Flow', label: relationshipLabel, source: { kind: 'occurrence', id: source.occurrenceId }, target: { kind: 'occurrence', id: target.occurrenceId } });
+  const connection = store.snapshot.views.find(entry => entry.view.id === viewId).connections.find(item => item.relationshipId === relation.relationshipId);
+  assert.ok(connection, 'synthetic Flow connection is present');
+  return {
+    bytes: Buffer.from(serializeProjectFile(store.snapshot)), viewId, connectionId: connection.id, relationshipId: relation.relationshipId,
+    endpointName, relationshipLabel, sourceElementId: source.elementId, sourceOccurrenceId: source.occurrenceId,
+    targetElementId: target.elementId, targetOccurrenceId: target.occurrenceId
+  };
+}
+
+async function verifyConnectionDetails(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(10_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  try {
+    const fixture = connectionDetailsFixture();
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({ name: 'connection-details.arkita', mimeType: 'application/json', buffer: fixture.bytes });
+    await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    const connection = page.locator(`#canvas [data-kind="connection"][data-id="${fixture.connectionId}"]`);
+    await connection.waitFor({ state: 'visible' });
+    const details = await connection.getAttribute('aria-label');
+    assert.ok(details, 'connection exposes its complete accessible label');
+    assert.ok(details.includes('Flow') && details.includes(fixture.relationshipLabel), 'full relationship type and long label are accessible');
+    assert.ok(details.includes(fixture.endpointName), 'the same endpoint name is shown in full');
+    for (const id of [fixture.sourceElementId, fixture.sourceOccurrenceId, fixture.targetElementId, fixture.targetOccurrenceId, fixture.relationshipId, fixture.connectionId]) {
+      assert.ok(details.includes(id), `details distinguish endpoint/connection identity ${id}`);
+    }
+    assert.match(details, /Направление: источник → цель/);
+    assert.match(details, /штриховая линия; маркер у источника — нет, у цели — закрытый наконечник/);
+    assert.match(details, /нормативная допустимость не оценивалась/);
+    assert.ok(!details.includes('…'), 'accessible details are not shortened');
+    const tooltip = page.locator('#connection-details-tooltip');
+    const readState = () => page.evaluate(() => ({
+      dirty: document.querySelector('#file-state').dataset.dirty,
+      history: document.querySelector('#history-state').textContent,
+      undoDisabled: document.querySelector('#undo').disabled,
+      redoDisabled: document.querySelector('#redo').disabled,
+      selected: [...document.querySelectorAll('#canvas [aria-pressed="true"]')].map(item => `${item.dataset.kind}:${item.dataset.id}`).sort()
+    }));
+    const baseline = await readState();
+    assert.equal(baseline.dirty, 'false');
+    assert.equal(baseline.undoDisabled, true); assert.equal(baseline.redoDisabled, true);
+    await connection.hover();
+    await tooltip.waitFor({ state: 'visible' });
+    assert.equal(await tooltip.textContent(), details, 'pointer hover shows the complete, same-name endpoint explanation');
+    assert.equal(await connection.getAttribute('aria-pressed'), 'false', 'hover does not select or edit the connection');
+    await page.mouse.move(1, 1);
+    await tooltip.waitFor({ state: 'hidden' });
+    await page.locator('#canvas').focus();
+    await page.keyboard.press('Tab');
+    await page.waitForFunction(id => document.activeElement?.getAttribute('data-id') === id, fixture.connectionId);
+    assert.equal(await connection.evaluate(item => item.matches(':focus-visible')), true, 'keyboard Tab focuses the actual connection');
+    await tooltip.waitFor({ state: 'visible' });
+    assert.equal(await tooltip.textContent(), details, 'keyboard focus shows the complete endpoint explanation');
+    assert.deepEqual(await readState(), baseline, 'hover and keyboard focus preserve dirty, history, selection and model state');
+    await openFileDialog(page);
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-project').click();
+    const download = await pending;
+    assert.deepEqual(Buffer.from(await readFile(await download.path())), fixture.bytes, 'ordinary Save returns the exact original model bytes');
+    await page.locator('#file-dialog [data-close]').click();
+    assert.deepEqual(await readState(), baseline, 'Save after inspecting details leaves dirty, history and selection unchanged');
+    assert.deepEqual(errors, [], 'connection details produce no renderer errors');
+  } finally { await page.close(); }
+}
 async function setStatusBar(page, value) {
   const trigger = page.locator('#preferences-button');
   const group = page.locator('.app-menu').filter({ has: trigger });
@@ -2076,12 +2155,13 @@ const canvas = canvasFixture();
     assert.equal(await page.locator('#undo').isDisabled(), true, 'theme, focus and SVG export leave history empty');
     assert.deepEqual(await saveThroughBrowser(), ellipseBytes, 'ellipse appearance checks preserve model bytes');
 
+    await verifyConnectionDetails(browser, url);
     await verifyOfflineContextHints(browser, url);
     await verifyTutorialHandoffs(browser, url);
     await verifyCanvasPaneDetach(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
-    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
+    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
   } finally {
     await browser?.close();
     if (server.exitCode === null) {
