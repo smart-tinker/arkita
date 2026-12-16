@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, production, richLifecycleFixture } from './app-test-fixture.js';
+import { fixtureId } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { serializeProjectFile } from '../../schemka-model-io/src/index.js';
 import { readFileSync } from 'node:fs';
 
@@ -117,4 +118,57 @@ test(`${production ? 'production' : 'source'} blocked search navigation announce
   assert.equal(h.$('status').textContent, 'Все элементы вписаны в полотно');
   assert.equal(external.hidden, true);
   assert.deepEqual(snapshot(), before, 'normal informational feedback is in the visible footer without model changes');
+});
+
+test(`${production ? 'production' : 'source'} search reset preserves the current object and explicit navigation`, async t => {
+  const h = await setup(t), fixture = richLifecycleFixture(), { state, a, b } = fixture;
+  const folderA = fixtureId('fld', 326), folderB = fixtureId('fld', 327);
+  state.folders = [[folderA, a], [folderB, b]].map(([id, item]) => ({
+    id, name: 'Folder ' + id, parentFolderId: null,
+    members: [{ kind: 'element', id: item.elementId }], documentation: '', properties: [],
+  }));
+  const original = Buffer.from(serializeProjectFile(state));
+  await h.load(original);
+  h.document.querySelector(`[data-view-scope="tree"][data-view-id="${fixture.viewId}"]`).click();
+  const folder = id => h.document.querySelector(`.catalog details[data-folder-id="${id}"]`);
+  assert.ok(folder(folderA)); assert.ok(folder(folderB));
+  if (!folder(folderA).open) folder(folderA).querySelector('summary > button').click();
+  if (folder(folderB).open) folder(folderB).querySelector('summary > button').click();
+  const drawing = h.$('canvas').querySelector(`[data-id="${a.occurrenceId}"]`);
+  assert.ok(drawing); h.pointer(drawing, 'pointerdown'); h.pointer(drawing, 'pointerup');
+  const selected = () => [...h.$('canvas').querySelectorAll('[aria-pressed="true"]')].map(item => item.dataset.id);
+  const branches = () => [folder(folderA).open, folder(folderB).open];
+  assert.deepEqual(selected(), [a.occurrenceId]);
+  assert.deepEqual(branches(), [true, false]);
+  const history = h.$('history-state').textContent, dirty = h.$('file-state').dataset.dirty;
+
+  const command = h.document.querySelector('[data-command="model-search-advanced"]');
+  command.closest('.app-menu').open = true; command.click();
+  h.$('advanced-query').value = 'Shared role';
+  h.$('advanced-query').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  h.$('advanced-search-run').click();
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  await tick(); await tick();
+  const rows = () => [...h.$('advanced-search-results').querySelectorAll('.advanced-search-result')];
+  const id = row => row.querySelector('p').textContent.split(' · ').at(-1);
+  assert.deepEqual(rows().map(id), [b.elementId]);
+  rows()[0].querySelector('input[type=checkbox]').click();
+  assert.deepEqual(rows().filter(row => row.querySelector('input').checked).map(id), [b.elementId]);
+  assert.deepEqual(selected(), [a.occurrenceId], 'checking B does not navigate');
+  h.$('advanced-search-reset').click(); await tick(); await tick();
+  assert.deepEqual(selected(), [a.occurrenceId], 'reset retains A');
+  h.$('advanced-search-close').click();
+  assert.deepEqual(branches(), [true, false]);
+
+  h.$('model-search').value = b.elementId;
+  h.$('model-search').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  const result = h.$('model-search-results').querySelector(`button[data-search-id="${b.elementId}"]`);
+  assert.ok(result); result.click();
+  assert.deepEqual(selected(), [b.occurrenceId], 'explicit navigation selects B');
+  h.$('model-search-clear').click();
+  assert.deepEqual(selected(), [b.occurrenceId], 'clearing search does not undo navigation');
+  assert.deepEqual(branches(), [true, true], 'navigation reveals B without collapsing A');
+  assert.equal(h.$('history-state').textContent, history);
+  assert.equal(h.$('file-state').dataset.dirty, dirty);
+  assert.deepEqual(await h.download(), original);
 });
