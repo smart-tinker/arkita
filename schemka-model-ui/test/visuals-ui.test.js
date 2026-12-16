@@ -301,3 +301,52 @@ test('line label editor diagnoses unknown fields and malformed syntax with a sou
 test('semantic notation controls are limited, imported unsupported paint values stay lossless with an explicit warning',t=>{
  const h=fixture(t),viewId=h.model.viewId,source=h.model.execute({type:'createElementAndOccurrence',viewId,elementType:'Service',name:'Source',bounds:{x:0,y:0,width:100,height:80}}).created.occurrenceId,target=h.model.execute({type:'createElementAndOccurrence',viewId,elementType:'Process',name:'Target',bounds:{x:300,y:0,width:100,height:80}}).created.occurrenceId,connection=h.model.execute({type:'createRelationshipAndConnection',viewId,relationshipType:'Serving',source:{kind:'occurrence',id:source},target:{kind:'occurrence',id:target},label:'',style:{strokeDash:'dot',sourceEnding:'circle',targetEnding:'diamond'}}).created.connectionId;h.model.select({kind:'connection',id:connection});h.ui.refresh();const before=h.store.exportFiles();h.$('visual-style').click();assert.equal(h.$('visual-strokeDash'),null);assert.equal(h.$('visual-sourceEnding'),null);assert.match(h.$('visual-fields').textContent,/сохраняются, но не применяются/);h.$('visual-stroke').value='#123456';h.submit();assert.equal(h.$('visual-dialog').open,false,h.$('visual-error').textContent);const style=h.store.snapshot.views.find(entry=>entry.view.id===viewId).connections.find(item=>item.id===connection).style;assert.deepEqual(style,{strokeDash:'dot',sourceEnding:'circle',targetEnding:'diamond',stroke:'#123456'});h.model.undo();assert.deepEqual(h.store.exportFiles(),before);
 });
+
+test('format brush identifies its sample and reports target readiness without changing model history', t => {
+  const h = fixture(t), sourceView = h.model.viewId;
+  const targetView = h.store.snapshot.views.find(entry => entry.view.id !== sourceView).view.id;
+  const source = h.add('note', { name: 'Одинаковое имя', text: 'Источник' });
+  const peer = h.add('note', { name: 'Одинаковое имя', text: 'Другой рисунок' });
+  const drawings = h.store.snapshot.views.find(entry => entry.view.id === sourceView).visualNodes;
+  assert.equal(drawings.find(item => item.id === source.id).name, drawings.find(item => item.id === peer.id).name);
+  assert.notEqual(source.id, peer.id);
+  const targetGroup = h.model.execute({ type: 'createVisualNode', viewId: targetView, kind: 'group', name: 'Совместимая цель', bounds: { x: 20, y: 20, width: 180, height: 100 } }).created.visualNodeId;
+  const targetNote = h.model.execute({ type: 'createVisualNode', viewId: targetView, kind: 'note', name: 'Вторая цель', bounds: { x: 280, y: 20, width: 180, height: 100 } }).created.visualNodeId;
+  const targetLine = h.model.execute({ type: 'createVisualConnector', viewId: targetView, source: { kind: 'visualNode', id: targetGroup }, target: { kind: 'visualNode', id: targetNote }, routePoints: [], style: {} }).created.visualConnectorId;
+  const before = h.store.exportFiles(), beforeModel = structuredClone(h.store.snapshot), undo = h.store.history.undo;
+  h.model.select(source); h.ui.refresh(); h.$('visual-style').click(); h.$('visual-style-copy').click();
+  const sample = h.$('visual-style-sample-status'), paste = h.$('visual-style-paste'), clear = h.$('visual-style-clear');
+  assert.ok(sample, 'the palette identifies the copied sample without relying on the footer');
+  assert.equal(sample.getAttribute('role'), 'status');
+  assert.equal(sample.getAttribute('aria-live'), 'polite');
+  assert.equal(sample.tabIndex, -1);
+  assert.ok(h.$('visual-tools').contains(sample));
+  assert.equal(paste.getAttribute('aria-describedby'), sample.id);
+  assert.match(sample.textContent, /Main/);
+  assert.match(sample.textContent, /узел/i);
+  assert.match(sample.textContent, /Одинаковое имя/);
+  assert.ok(sample.textContent.includes(source.id), 'the full drawing ID distinguishes same-name samples');
+  assert.equal(sample.textContent.includes(peer.id), false);
+  assert.match(sample.textContent, /снимок/i);
+
+  h.model.switchView(targetView); h.model.select({ kind: 'visualConnector', id: targetLine }); h.ui.refresh();
+  assert.equal(paste.disabled, true, 'an incompatible line target cannot be pasted onto from a node sample');
+  assert.match(sample.textContent, /выберите.*уз|только.*уз/i, 'the disabled action exposes its reason through the linked status text');
+  assert.ok(sample.textContent.includes(source.id), 'view and selection changes do not replace the sample');
+  h.model.select({ kind: 'visualNode', id: targetGroup }); h.ui.refresh();
+  assert.equal(paste.disabled, false, 'a compatible node target enables Paste');
+  assert.match(sample.textContent, /готов/i);
+
+  assert.deepEqual(h.store.exportFiles(), before);
+  assert.deepEqual(h.store.snapshot, beforeModel);
+  assert.equal(h.store.history.undo, undo);
+  clear.click();
+  assert.equal(clear.disabled, true);
+  assert.equal(paste.disabled, true);
+  assert.match(sample.textContent, /образец.*не выбран/i);
+  assert.equal(sample.textContent.includes(source.id), false);
+  assert.equal(h.document.activeElement, sample, 'clearing moves focus to the live status');
+  assert.deepEqual(h.store.exportFiles(), before);
+  assert.deepEqual(h.store.snapshot, beforeModel);
+  assert.equal(h.store.history.undo, undo);
+});
