@@ -265,7 +265,7 @@ test('mixed forbidden relationship inversion explains the blocker and preserves 
     target: { kind: 'occurrence', id: goal.occurrenceId }, label: 'Forbidden inverse',
   });
   const unresolved = run({
-    type: 'createRelationshipAndConnection', viewId: mainViewId, relationshipType: 'Aggregation',
+    type: 'createRelationshipAndConnection', viewId: mainViewId, relationshipType: 'Association',
     source: { kind: 'occurrence', id: deliverable.occurrenceId },
     target: { kind: 'occurrence', id: product.occurrenceId }, label: 'Unresolved inverse',
   });
@@ -287,7 +287,10 @@ test('mixed forbidden relationship inversion explains the blocker and preserves 
   addCopy(allowed, collaboration, event, 40);
   addCopy(forbidden, outcome, goal, 220);
 
-  const bytes = Buffer.from(serializeProjectFile(store.snapshot));
+  // Load a persisted pair that the current endpoint table leaves unresolved after reversal.
+  const imported = structuredClone(store.snapshot);
+  imported.relationships.find(item => item.id === unresolved.relationshipId).type = 'Aggregation';
+  const bytes = Buffer.from(serializeProjectFile(imported));
   const before = deserializeProjectFile(bytes);
   const h = await setup(t);
   await h.load(bytes);
