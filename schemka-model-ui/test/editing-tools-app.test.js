@@ -252,6 +252,8 @@ test('mixed forbidden relationship inversion explains the blocker and preserves 
   const event = add(mainViewId, 'Event', 'Event target', 240, 40);
   const outcome = add(mainViewId, 'Outcome', 'Outcome source', 40, 220);
   const goal = add(mainViewId, 'Goal', 'Goal target', 240, 220);
+  const product = add(mainViewId, 'Product', 'Product target', 440, 220);
+  const deliverable = add(mainViewId, 'Deliverable', 'Deliverable source', 640, 220);
   const allowed = run({
     type: 'createRelationshipAndConnection', viewId: mainViewId, relationshipType: 'Association',
     source: { kind: 'occurrence', id: collaboration.occurrenceId },
@@ -261,6 +263,11 @@ test('mixed forbidden relationship inversion explains the blocker and preserves 
     type: 'createRelationshipAndConnection', viewId: mainViewId, relationshipType: 'Realization',
     source: { kind: 'occurrence', id: outcome.occurrenceId },
     target: { kind: 'occurrence', id: goal.occurrenceId }, label: 'Forbidden inverse',
+  });
+  const unresolved = run({
+    type: 'createRelationshipAndConnection', viewId: mainViewId, relationshipType: 'Aggregation',
+    source: { kind: 'occurrence', id: deliverable.occurrenceId },
+    target: { kind: 'occurrence', id: product.occurrenceId }, label: 'Unresolved inverse',
   });
   const addCopy = (relationship, source, target, y) => {
     const sourceCopy = run({
@@ -298,7 +305,8 @@ test('mixed forbidden relationship inversion explains the blocker and preserves 
   };
   select(allowed.connectionId);
   select(forbidden.connectionId, true);
-  assert.match(h.$('selection-summary').textContent, /Выбрано: 2/);
+  select(unresolved.connectionId, true);
+  assert.match(h.$('selection-summary').textContent, /Выбрано: 3/);
   const historyBefore = h.$('history-state').textContent;
   const undoBefore = h.$('undo').disabled, redoBefore = h.$('redo').disabled;
   const fileBefore = {
@@ -312,13 +320,29 @@ test('mixed forbidden relationship inversion explains the blocker and preserves 
   const dialog = h.$('diagram-tools-dialog');
   assert.equal(dialog.open, true);
   const preview = dialog.textContent;
-  assert.ok(preview.includes('Отношений: 2; представлений: 2.'));
+  assert.ok(preview.includes('Отношений: 3; представлений: 2.'));
   assert.ok(preview.includes(allowed.relationshipId + ': ALLOWED'));
   assert.ok(preview.includes(forbidden.relationshipId + ': FORBIDDEN'));
-  assert.ok(h.$('diagram-tools-error').textContent.includes('Инверсия запрещена правилами:'));
-  assert.ok(h.$('diagram-tools-error').textContent.includes(forbidden.relationshipId));
-  assert.ok(h.$('diagram-tools-error').textContent.includes(`${forbidden.relationshipId}:am4-b5-Goal-Realization-Outcome:verified-table-forbidden`));
+  assert.ok(preview.includes(unresolved.relationshipId + ': UNKNOWN'));
+  assert.ok(preview.includes('UNKNOWN: разрешённость перечисленных отношений не подтверждена нормативным профилем.'));
+  const refusal = h.$('diagram-tools-error').textContent;
+  assert.ok(refusal.startsWith('Инверсия не применена. Предлагаемое направление: Goal «Goal target» → Realization → Outcome «Outcome source».'));
+  assert.ok(refusal.includes('По проверенной таблице сочетаний типов концов профиля Arkita для ArchiMate 4 оно не разрешено.'));
+  assert.ok(refusal.includes(`${forbidden.relationshipId}; am4-b5-Goal-Realization-Outcome; verified-table-forbidden`));
+  assert.ok(!refusal.includes(unresolved.relationshipId));
+  assert.ok(!refusal.includes('source-scope-unresolved'));
   assert.equal(h.$('diagram-tools-apply').disabled, true);
+
+  const previewBytes = await h.download();
+  assert.deepEqual(deserializeProjectFile(previewBytes), before);
+  assert.equal(h.$('history-state').textContent, historyBefore);
+  assert.equal(h.$('undo').disabled, undoBefore);
+  assert.equal(h.$('redo').disabled, redoBefore);
+  assert.deepEqual({
+    dirty: h.$('file-state').dataset.dirty,
+    text: h.$('file-state').textContent,
+    button: h.$('file-button').getAttribute('aria-label'),
+  }, fileBefore);
 
   h.$('diagram-tools-cancel').click();
   await nextTask(h.window);

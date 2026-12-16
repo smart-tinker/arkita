@@ -1,5 +1,6 @@
 import { evaluateConceptRelationship,getVerifiedRelationshipDecision,getVerifiedConceptDecision } from '../../schemka-model-profiles/src/index.js';
 import { modelProfiles,assessmentMessage,renderAssessmentEvidence } from './profile-ui.js';
+import { conceptRecord, conceptName } from './concepts.js';
 import {prepareDrawingBounds,standardDrawingBounds} from './resize-preferences.js';
 import { prepareCreationCommand } from './preferences.js';
 import { CURRENT_CATALOG, createStore, exportFiles } from '../../schemka-model-core/src/index.js';
@@ -103,7 +104,22 @@ export function installEditingTools({ document, window, model, canvas, openDialo
     try {
       value.out = reverseRelationships(state, ids); fields.append(node('p', `Отношений: ${ids.length}; представлений: ${value.out.affectedViewIds.length}. Источник и цель, концы кратности и маршруты поменяются вместе.`));
       for (const item of value.out.decisions) fields.append(node('p', `${item.relationshipId}: ${item.status} · ${item.reason ?? ''}`));
-      if (value.out.newBlockers.length) { apply.disabled = true; error.textContent = `Инверсия запрещена правилами: ${value.out.newBlockers.join('; ')}`; }
+      if (value.out.newBlockers.length) {
+        apply.disabled = true;
+        const blockers = value.out.decisions.filter(item => item.status === 'FORBIDDEN' && item.reason === 'verified-table-forbidden');
+        const explained = new Set(blockers.map(item => `${item.relationshipId}:${item.ruleId}:${item.reason}`));
+        const messages = blockers.map(item => {
+          const relationship = value.out.snapshot.relationships.find(entry => entry.id === item.relationshipId);
+          const endpoint = reference => {
+            const concept = conceptRecord(state, reference);
+            return `${concept.type} «${conceptName(state, reference)}»`;
+          };
+          return `Инверсия не применена. Предлагаемое направление: ${endpoint(relationship.source)} → ${relationship.type} → ${endpoint(relationship.target)}. По проверенной таблице сочетаний типов концов профиля Arkita для ArchiMate 4 оно не разрешено. Выберите другое отношение или отмените действие. Идентификаторы: ${item.relationshipId}; ${item.ruleId}; ${item.reason}.`;
+        });
+        const otherBlockers = value.out.newBlockers.filter(item => !explained.has(item));
+        if (otherBlockers.length) messages.push(`Инверсия запрещена правилами: ${otherBlockers.join('; ')}`);
+        error.textContent = messages.join(' ');
+      }
       if (value.out.unknownRelationshipIds.length) fields.append(node('p', 'UNKNOWN: разрешённость перечисленных отношений не подтверждена нормативным профилем.'));
     } catch (failure) { apply.disabled = true; error.textContent = failure.message; }
     return true;
