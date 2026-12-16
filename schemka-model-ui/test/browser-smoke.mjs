@@ -99,7 +99,14 @@ async function verifyConnectionDetails(browser, url) {
     const baseline = await readState();
     assert.equal(baseline.dirty, 'false');
     assert.equal(baseline.undoDisabled, true); assert.equal(baseline.redoDisabled, true);
-    await connection.locator('.hit').hover();
+    const pointerTarget = await connection.locator('.hit').evaluate(path => {
+      const middle = path.getPointAtLength(path.getTotalLength() / 2);
+      const point = new DOMPoint(middle.x, middle.y).matrixTransform(path.getScreenCTM());
+      const group = path.closest('.connection[data-kind="connection"]');
+      return { x: point.x, y: point.y, hitsConnection: document.elementFromPoint(point.x, point.y)?.closest('.connection[data-kind="connection"]') === group };
+    });
+    assert.equal(pointerTarget.hitsConnection, true, 'pointer coordinates hit the actual connection stroke');
+    await page.mouse.move(pointerTarget.x, pointerTarget.y);
     await tooltip.waitFor({ state: 'visible' });
     assert.equal(await tooltip.textContent(), details, 'pointer hover shows the complete, same-name endpoint explanation');
     assert.equal(await connection.getAttribute('aria-pressed'), 'false', 'hover does not select or edit the connection');
