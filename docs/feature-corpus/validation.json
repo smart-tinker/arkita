@@ -38,7 +38,7 @@
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "391ce7d52cf01d2d3582dedef8eb35f16d7a3350e9b25ebb9c9c0911dce7998c",
+    "docs/feature-corpus/program.json": "40d702af17ccd8261160b181e2618f73e8f7b5caf57d452451b6940829fde52c",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
     "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "7288810313863ea66941ce16d939ba31a7cbe7781025033998c1ba572d8b252a"
   },
@@ -191,13 +191,24 @@
     }
   },
   "issue14_criterion_review_update": {
-    "updated_at": "2026-11-28",
+    "updated_at": "2026-12-16",
     "issue": 14,
-    "review_base": "1663354c4e0bedeec0db4718922597179bd1cf7b",
+    "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
     "ledger": "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md",
-    "criteria": 40,
-    "result": "All 40 mapped criteria remain acceptance-pending; closed_criteria is empty and Windows acceptance is UNRUN.",
-    "scope": "GitHub-only documentation sync from prior map base 789f29f797bb13585e8e1227245617d3c704efb6 to current main 1663354c4e0bedeec0db4718922597179bd1cf7b. Updates current-main evidence for A-EDITOR-051/056 from merged PR #104 and A-EDITOR-057 from merged PR #129; the other mapped criteria are carried forward without a fresh source review. All 339 registry IDs/order/statuses, 9 exclusions and alias A-EDITOR-126 of A-ADV-020 are preserved. Issue #14 remains open; no criterion is closed. No application tests, runtime, package, browser or native Windows/userVM acceptance were run. Historical checked_at/result and baseline checks remain unchanged; only program.json and the issue-14 map SHA-256 entries were refreshed."
+    "ledger_status": "Historical inventory snapshot as of 2026-11-28; it is not the current per-record status counter.",
+    "record_filter": "program.records where issue == 48",
+    "program_record_count": 339,
+    "issue_record_count": 40,
+    "accepted_records": 10,
+    "acceptance_pending_records": 30,
+    "accepted_clauses": 18,
+    "windows_acceptance_unrun_records": 40,
+    "global_windows_acceptance": {
+      "pass_records": 26,
+      "unrun_records": 313
+    },
+    "result": "10 of 40 issue-14 records are accepted, covering 18 clauses; 30 records remain acceptance-pending. Windows acceptance is UNRUN for all 40 issue-14 records. Globally, Windows acceptance is PASS for 26 records and UNRUN for 313.",
+    "scope": "GitHub-only issue #14 evidence update at exact main 26afafab4d4875abd28dddda89a8ba0e550482a4. Status counts use the 40 program records where issue==48: 10 accepted and 30 acceptance-pending; those ten accepted records cover 18 clauses. The linked 2026-11-28 criterion inventory is historical, not the current status counter. Preserve the other 329 program records and all 339 IDs/order, 9 exclusions and alias A-EDITOR-126 of A-ADV-020. Windows acceptance remains UNRUN for all 40 issue-14 records; globally 26 pass and 313 remain unrun. Keep all Windows fields unchanged. Main CI and CodeQL passed on this exact SHA. No native Windows/userVM acceptance is claimed."
   },
   "issue9_a_editor_008_update": {
     "updated_at": "2026-12-14",

@@ -1,9 +1,9 @@
 {
   "program_issue": 39,
   "scope": "All applicable recorded Archi → Arkita requirements before final local Windows acceptance; no new exclusions by implementation difficulty.",
-  "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
+  "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
   "historical_baseline": "d075e67c7ca6e7720f537102e245a59f53808b32",
-  "updated_at": "2026-12-15",
+  "updated_at": "2026-12-16",
   "record_count": 339,
   "method": "Current release preparation separates source implementation from acceptance. previous_inventory preserves the prior eb643c46-era current_status/evidence/remaining/verification without rewriting coverage.json/cards. acceptance-pending does not mean implemented or accepted; follow implementation_ledger for current routes, tests and limits. closed_criteria still requires criterion-level exact-source checks and reviewed/merged PR evidence.",
   "issues": {
@@ -1567,15 +1567,23 @@
       "title": "Выбор объектов тех же типов",
       "family": "diagram",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-ui/src/editing-tools.js",
+        "schemka-model-ui/test/editing-tools-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/233",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "При нескольких исходных типах выбирается их явно определённое объединение; учитывается тип, а не похожее имя или цвет.",
+        "Выбор не захватывает другие представления или невидимые объекты без объяснения и не меняет модель."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1632,15 +1640,24 @@
       "title": "Одиночное и повторяемое создание инструментом",
       "family": "diagram",
       "historical_status": "unverified",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-ui/src/editing-tools.js",
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/test/editing-tools-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/129",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The app test directly covers visible repeat mode, one Undo per completed object and blur cancellation. Escape and context-change cancellation are confirmed in source review but are not individually exercised by that test. Installed Windows/native acceptance remains UNRUN.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Режим повторения заметен и доступен без скрытого обязательного модификатора; единичный режим возвращает выделение.",
+        "Escape и смена контекста безопасно выходят из режима; каждый завершённый объект имеет отдельную ожидаемую команду."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded. Source review confirms Escape and stale-context cancellation; test assertions directly cover repeat visibility, separate Undo steps, blur cancellation and late-click refusal.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1687,15 +1704,27 @@
       "title": "Создание концепта и его изображения на canvas",
       "family": "diagram",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-ui/src/typed-actions.js",
+        "schemka-model-ui/src/drag-drop.js",
+        "schemka-model-ui/test/element-placement-app.test.js",
+        "schemka-model-ui/test/drag-drop.test.js",
+        "schemka-model-ui/test/semantic-editing-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/33",
+        "https://github.com/smart-tinker/arkita/pull/129",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Щелчок и drag-and-drop создают согласованную пару concept/occurrence в ожидаемой точке и корректной категории.",
+        "Проверки типа, viewpoint и контейнера проходят до фиксации; отмена не оставляет концепт без намеренного изображения."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1715,15 +1744,26 @@
       "title": "Редактирование подписи непосредственно на диаграмме",
       "family": "diagram",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-ui/src/inline-editor.js",
+        "schemka-model-ui/src/rename.js",
+        "schemka-model-ui/test/inline-editor-dom.test.js",
+        "schemka-model-ui/test/element-captions-app.test.js",
+        "schemka-model-ui/test/visual-inline-app.test.js",
+        "schemka-model-ui/test/rename.test.js",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Текстовый режим не запускает drag и горячие клавиши диаграммы; Enter/Escape и переключение объекта имеют определённую семантику.",
+        "Для концепта имя обновляется во всех views, для аннотации только её текст; expression-label не изменяется как буквальное имя без явного перехода."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1905,15 +1945,26 @@
       "title": "Одновременное создание элемента и отношения",
       "family": "diagram",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-ui/src/smart-relationship.js",
+        "schemka-model-ui/src/typed-actions.js",
+        "schemka-model-ui/test/notation-smart-relationships-app.test.js",
+        "schemka-model-ui/test/typed-actions.test.js",
+        "https://github.com/smart-tinker/arkita/pull/129",
+        "https://github.com/smart-tinker/arkita/pull/168",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Можно искать сначала элемент или отношение; в обоих порядках доступны одинаковые допустимые комбинации.",
+        "Новый концепт, его изображение и отношение фиксируются атомарно в выбранной точке/контейнере; отмена не оставляет ни одной части."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1933,15 +1984,25 @@
       "title": "Повторное использование концепта в диаграммах",
       "family": "diagram",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-core/src/store.js",
+        "schemka-model-ui/test/drag-drop.test.js",
+        "schemka-model-core/test/drawing-selection-delete.test.js",
+        "https://github.com/smart-tinker/arkita/pull/33",
+        "https://github.com/smart-tinker/arkita/pull/336",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Каждое размещение создаёт новый occurrence ID и сохраняет concept ID; оформление и геометрия изображений независимы.",
+        "Добавление или удаление изображения не дублирует/удаляет концепт; одинаковые имена не влияют на разрешение ссылок."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2462,15 +2523,25 @@
       "title": "Удаление только из представления",
       "family": "diagram",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-core/src/store.js",
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/test/group-selection-app.test.js",
+        "schemka-model-core/test/drawing-selection-delete.test.js",
+        "https://github.com/smart-tinker/arkita/pull/225",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Concept/relation IDs и изображения других views остаются; последствия для вложенных изображений показаны и отличимы от команды keep children.",
+        "Внутри текущего view не остаются висячие концы; Undo возвращает изображения, родителей, геометрию и порядок."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2547,15 +2618,24 @@
       "title": "Выравнивание по опорному изображению",
       "family": "diagram",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-ui/src/alignment-ui.js",
+        "schemka-model-ui/src/controller.js",
+        "schemka-model-ui/test/alignment-app.test.js",
+        "schemka-model-ui/test/alignment.test.js",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Каждая из шести команд использует явно выбранную опору и корректные координаты родителя.",
+        "Набор с вложенными элементами и линиями не смещается дважды; одно выравнивание имеет один Undo и не меняет опорную фигуру."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
       "implementation_prs": [
         29,
         30,
@@ -9994,15 +10074,26 @@
       "title": "Полное удаление связанных отношений",
       "family": "diagram",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-core/src/store.js",
+        "schemka-model-core/src/format.js",
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/test/delete-impact-app.test.js",
+        "schemka-model-core/test/drawing-selection-delete.test.js",
+        "https://github.com/smart-tinker/arkita/pull/69",
+        "https://github.com/smart-tinker/arkita/pull/343",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Удаление из модели предварительно показывает затрагиваемые виды и связи. После операции нет ссылок на удалённый концепт, вхождение или разрешённую метамоделью связь к связи; простое удаление рисунка из вида не удаляет общий концепт. Undo возвращает исходные ID, порядок и геометрию."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10146,15 +10237,25 @@
       "title": "Согласованное выделение между панелями",
       "family": "diagram",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-core/src/catalog-selection.js",
+        "schemka-model-ui/src/catalog-selection.js",
+        "schemka-model-ui/test/catalog-selection.test.js",
+        "schemka-model-ui/test/catalog-selection-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/192",
+        "https://github.com/smart-tinker/arkita/pull/205",
+        "https://github.com/smart-tinker/arkita/commit/26afafab4d4875abd28dddda89a8ba0e550482a4",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
+        "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Множественный выбор в дереве и на сцене имеет явно заданную область. Select All не захватывает скрытые фильтром данные неожиданно; инспектор показывает общие и смешанные значения корректно. Смена панели сохраняет понятный основной объект и не создаёт команду Undo."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -11216,14 +11317,17 @@
     "publication": "not recorded"
   },
   "issue14_criterion_review": {
-    "updated_at": "2026-11-28",
+    "updated_at": "2026-12-16",
     "issue": 14,
-    "review_base": "1663354c4e0bedeec0db4718922597179bd1cf7b",
+    "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
     "ledger": "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md",
-    "criteria": 40,
-    "acceptance_pending": 40,
-    "closed_criteria": 0,
-    "windows_acceptance_unrun": 40,
+    "ledger_status": "Historical inventory snapshot as of 2026-11-28; it is not the current per-record status counter.",
+    "record_filter": "program.records where issue == 48",
+    "issue_record_count": 40,
+    "accepted_records": 10,
+    "acceptance_pending_records": 30,
+    "accepted_clauses": 18,
+    "windows_acceptance_unrun_records": 40,
     "record_count": 339
   },
   "issue13_group47_update": {
