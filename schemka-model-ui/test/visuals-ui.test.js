@@ -57,6 +57,74 @@ test('style modal applies human fields once, reset and brush are atomic and neve
   assert.equal(h.document.querySelector('[aria-label*=JSON],textarea[name*=json]'), null);
 });
 
+test("format brush skips a visual actor shape on a semantic occurrence and keeps the sampled style across views", t => {
+  const h = fixture(t), sourceView = h.model.viewId, targetView = h.store.snapshot.views.find(entry => entry.view.id !== sourceView).view.id;
+  const source = h.add("note");
+  h.model.execute({ type: "updateDrawingStyle", viewId: sourceView, drawing: source, style: { fill: "#123456", shape: "actor" } });
+  h.model.select(source); h.ui.refresh(); h.$("visual-style").click(); h.$("visual-style-copy").click();
+  h.model.execute({ type: "updateDrawingStyle", viewId: sourceView, drawing: source, style: { fill: "#654321", shape: "actor" } });
+  const elementId = h.model.execute({ type: "createElementInModel", elementType: "Service", name: "Target", documentation: "Target documentation" }).created.elementId;
+  const occurrenceId = h.model.execute({ type: "addOccurrence", viewId: targetView, concept: { kind: "element", id: elementId }, bounds: { x: 10, y: 20, width: 120, height: 80 } }).created.occurrenceId;
+  const targetRef = { kind: "occurrence", id: occurrenceId };
+  h.model.execute({ type: "updateDrawingStyle", viewId: targetView, drawing: targetRef, style: { fill: "#abcdef", shape: "ellipse" } });
+  const before = h.store.exportFiles(), beforeModel = structuredClone(h.store.snapshot), undo = h.store.history.undo;
+  h.model.switchView(targetView); h.model.select(targetRef); h.ui.refresh();
+  assert.equal(h.$("visual-style-paste").disabled, false, "a sampled brush remains ready after source changes and a view switch");
+  h.$("visual-style-paste").click(); h.submit();
+  assert.equal(h.$("visual-dialog").open, false, h.$("visual-error").textContent);
+  const entry = h.store.snapshot.views.find(item => item.view.id === targetView);
+  assert.deepEqual(entry.occurrences.find(item => item.id === occurrenceId).style, { fill: "#123456", shape: "ellipse" });
+  const after = structuredClone(h.store.snapshot);
+  after.views.find(item => item.view.id === targetView).occurrences.find(item => item.id === occurrenceId).style =
+    structuredClone(beforeModel.views.find(item => item.view.id === targetView).occurrences.find(item => item.id === occurrenceId).style);
+  assert.deepEqual(after, beforeModel, "only compatible style changes; identity, bounds, concept documentation and all model data remain intact");
+  assert.equal(h.store.history.undo, undo + 1);
+  h.model.undo(); assert.deepEqual(h.store.exportFiles(), before);
+});
+
+test("format brush crosses semantic and visual connectors both ways while preserving incompatible line details", t => {
+  const h = fixture(t), semanticView = h.model.viewId, visualView = h.store.snapshot.views.find(entry => entry.view.id !== semanticView).view.id;
+  const source = h.model.execute({ type: "createElementAndOccurrence", viewId: semanticView, elementType: "Service", name: "Source", bounds: { x: 0, y: 0, width: 120, height: 80 } }).created;
+  const target = h.model.execute({ type: "createElementAndOccurrence", viewId: semanticView, elementType: "Process", name: "Target", bounds: { x: 250, y: 0, width: 120, height: 80 } }).created;
+  const connectionId = h.model.execute({ type: "createRelationshipAndConnection", viewId: semanticView, relationshipType: "Flow", label: "Flow label", source: { kind: "occurrence", id: source.occurrenceId }, target: { kind: "occurrence", id: target.occurrenceId } }).created.connectionId;
+  const semanticStyle = { stroke: "#123456", hideWhenNested: true, strokeDash: "dash", sourceEnding: "arrow", targetEnding: "circle" };
+  h.model.execute({ type: "updateDrawingStyle", viewId: semanticView, drawing: { kind: "connection", id: connectionId }, style: semanticStyle });
+  h.model.switchView(visualView); const a = h.add("note"), b = h.add("group");
+  const connectorId = h.model.execute({ type: "createVisualConnector", viewId: visualView, source: a, target: b, routePoints: [], style: { stroke: "#abcdef", strokeDash: "solid", sourceEnding: "none", targetEnding: "none" } }).created.visualConnectorId;
+
+  h.model.switchView(semanticView); h.model.select({ kind: "connection", id: connectionId }); h.ui.refresh(); h.$("visual-style").click(); h.$("visual-style-copy").click();
+  h.model.execute({ type: "updateDrawingStyle", viewId: semanticView, drawing: { kind: "connection", id: connectionId }, style: { stroke: "#654321", hideWhenNested: false, strokeDash: "dot", sourceEnding: "circle", targetEnding: "arrow" } });
+  const beforeForward = h.store.exportFiles(), modelBeforeForward = structuredClone(h.store.snapshot), undoForward = h.store.history.undo;
+  h.model.switchView(visualView); h.model.select({ kind: "visualConnector", id: connectorId }); h.ui.refresh();
+  assert.equal(h.$("visual-style-paste").disabled, false);
+  h.$("visual-style-paste").click(); h.submit();
+  assert.equal(h.$("visual-dialog").open, false, h.$("visual-error").textContent);
+  const connector = h.store.snapshot.views.find(entry => entry.view.id === visualView).visualConnectors.find(item => item.id === connectorId);
+  assert.deepEqual(connector.style, { stroke: "#123456", strokeDash: "solid", sourceEnding: "none", targetEnding: "none" });
+  const afterForward = structuredClone(h.store.snapshot);
+  afterForward.views.find(entry => entry.view.id === visualView).visualConnectors.find(item => item.id === connectorId).style =
+    structuredClone(modelBeforeForward.views.find(entry => entry.view.id === visualView).visualConnectors.find(item => item.id === connectorId).style);
+  assert.deepEqual(afterForward, modelBeforeForward, "semantic settings do not leak into the visual connector");
+  assert.equal(h.store.history.undo, undoForward + 1);
+  h.model.undo(); assert.deepEqual(h.store.exportFiles(), beforeForward);
+
+  h.model.select({ kind: "visualConnector", id: connectorId }); h.ui.refresh(); h.$("visual-style").click(); h.$("visual-style-copy").click();
+  h.model.execute({ type: "updateDrawingStyle", viewId: visualView, drawing: { kind: "visualConnector", id: connectorId }, style: { stroke: "#fedcba", strokeDash: "dot", sourceEnding: "arrow", targetEnding: "diamond" } });
+  const beforeReverse = h.store.exportFiles(), modelBeforeReverse = structuredClone(h.store.snapshot), undoReverse = h.store.history.undo;
+  h.model.switchView(semanticView); h.model.select({ kind: "connection", id: connectionId }); h.ui.refresh();
+  assert.equal(h.$("visual-style-paste").disabled, false);
+  h.$("visual-style-paste").click(); h.submit();
+  assert.equal(h.$("visual-dialog").open, false, h.$("visual-error").textContent);
+  const connection = h.store.snapshot.views.find(entry => entry.view.id === semanticView).connections.find(item => item.id === connectionId);
+  assert.deepEqual(connection.style, { stroke: "#abcdef", hideWhenNested: false, strokeDash: "dot", sourceEnding: "circle", targetEnding: "arrow" });
+  const afterReverse = structuredClone(h.store.snapshot);
+  afterReverse.views.find(entry => entry.view.id === semanticView).connections.find(item => item.id === connectionId).style =
+    structuredClone(modelBeforeReverse.views.find(entry => entry.view.id === semanticView).connections.find(item => item.id === connectionId).style);
+  assert.deepEqual(afterReverse, modelBeforeReverse, "the semantic relationship, route, IDs and metadata remain intact");
+  assert.equal(h.store.history.undo, undoReverse + 1);
+  h.model.undo(); assert.deepEqual(h.store.exportFiles(), beforeReverse);
+});
+
 test('dragged visual connector is one undo action, cancellation/stale release cannot write and no semantic relation is created', t => {
   const h = fixture(t), a = h.add('note'), b = h.add('group'), source = h.marker(a), target = h.marker(b), before = h.store.exportFiles(), undo = h.store.history.undo;
   h.$('visual-connector-tool').click(); h.pointer(source, 'pointerdown', 100, 100); h.pointer(h.canvas, 'pointermove', 300, 120); h.document.elementFromPoint = () => target; h.pointer(h.canvas, 'pointerup', 300, 120);

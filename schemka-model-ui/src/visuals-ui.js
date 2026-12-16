@@ -10,6 +10,19 @@ import { captionTemplateResult } from './visual-drawings.js';
 
 const names = { note: 'Заметка', group: 'Группа', legend: 'Легенда', viewReference: 'Ссылка на представление', image: 'Изображение' };
 const lineKind = kind => ['connection', 'visualConnector'].includes(kind);
+function brushStyle(sourceKind, target, currentStyle, copiedStyle) {
+  const style = { ...copiedStyle }, current = currentStyle ?? {};
+  if (lineKind(target.kind)) for (const key of ['strokeDash', 'sourceEnding', 'targetEnding']) {
+    delete style[key]; if (Object.hasOwn(current, key)) style[key] = current[key];
+  }
+  if (target.kind === 'connection' && sourceKind !== 'connection') {
+    delete style.hideWhenNested; if (Object.hasOwn(current, 'hideWhenNested')) style.hideWhenNested = current.hideWhenNested;
+  } else if (target.kind !== 'connection') delete style.hideWhenNested;
+  if (target.kind === 'occurrence' && style.shape === 'actor') {
+    delete style.shape; if (Object.hasOwn(current, 'shape')) style.shape = current.shape;
+  }
+  return style;
+}
 const gridPoint = point => point && ({ x: Math.round(point.x * 10) / 10 || 0, y: Math.round(point.y * 10) / 10 || 0 });
 const refKey = ref => `${ref.kind}:${ref.id}`;
 const imageTypes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
@@ -173,7 +186,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     field('labelVisible', 'Подпись', style.labelVisible === undefined ? '' : String(style.labelVisible), 'text', [['', 'По умолчанию'], ['true', 'Показывать'], ['false', 'Скрыть']]);
     if (line) { color('labelBackground', 'Фон подписи'); field('label-x', 'Смещение подписи X', style.labelOffset?.x ?? '', 'number'); field('label-y', 'Смещение подписи Y', style.labelOffset?.y ?? '', 'number'); }
     const extra = node('div', undefined, 'visual-inline-actions'); extra.append(button('visual-style-reset', 'Сбросить оформление', () => commit(request, run => run({ type: 'resetDrawingStyle', viewId: request.viewId, drawing: ref }), 'Оформление сброшено · можно отменить.')),
-      button('visual-style-copy', 'Скопировать оформление', () => { if (!usable(request)) return; brush = { line, style: structuredClone(style) }; cancel(); refresh(); status('Оформление скопировано. Выберите другой рисунок и примените его.'); })); fields.append(extra); return true;
+      button('visual-style-copy', 'Скопировать оформление', () => { if (!usable(request)) return; brush = { line, kind: ref.kind, style: structuredClone(style) }; cancel(); refresh(); status('Оформление скопировано. Выберите другой рисунок и примените его.'); })); fields.append(extra); return true;
   }
   function hierarchySelected() {
     const ref = selection(), item = ref && drawing(model.store.snapshot, ref); if (!item?.bounds) return false;
@@ -318,7 +331,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
       }
       else if (request.mode === 'style') { const style = readStyle(); if (controls.labelTemplate.value === request.initialTemplate && Object.hasOwn(request.original.style, 'labelTemplate')) style.labelTemplate = request.original.style.labelTemplate; commit(request, run => run({ type: 'updateDrawingStyle', viewId: request.viewId, drawing: request.ref, style }), 'Оформление сохранено · можно отменить.', request.ref); }
 
-      else if (request.mode === 'brush') commit(request, run => { for (const ref of request.refs) { const item = drawing(model.store.snapshot, ref); const style={...brush.style};if(ref.kind==='connection')for(const key of ['strokeDash','sourceEnding','targetEnding']){delete style[key];if(Object.hasOwn(item.style,key))style[key]=item.style[key];}if (JSON.stringify(item.style) !== JSON.stringify(style)) run({ type: 'updateDrawingStyle', viewId: request.viewId, drawing: ref, style }); } }, 'Оформление применено · можно отменить.');
+      else if (request.mode === 'brush') commit(request, run => { for (const ref of request.refs) { const item = drawing(model.store.snapshot, ref); const style = brushStyle(brush.kind, ref, item.style, brush.style); if (JSON.stringify(item.style) !== JSON.stringify(style)) run({ type: 'updateDrawingStyle', viewId: request.viewId, drawing: ref, style }); } }, 'Оформление применено · можно отменить.');
     } catch (failure) { error.textContent = `Не сохранено: ${failure.message}`; }
   }
   const connectorButton = button('visual-connector-tool', 'Визуальный соединитель', () => {
