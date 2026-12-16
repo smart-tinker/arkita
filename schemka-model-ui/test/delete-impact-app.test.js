@@ -144,8 +144,8 @@ test('relationship-endpoint deletion previews its transitive cascade across view
     source: { kind: 'occurrence', id: targetInSecond.occurrenceId }, target: { kind: 'occurrence', id: peerInSecond.occurrenceId } });
   const bytes = Buffer.from(serializeProjectFile(store.snapshot)), before = deserializeProjectFile(bytes);
   await h.load(bytes); openTree(h);
-  const firstTab = h.$('view-tabs').querySelector('[data-view-id="' + firstView + '"]');
-  assert.ok(firstTab); firstTab.click();
+  const firstViewRow = h.document.querySelector('.catalog [data-view-scope="tree"][data-view-id="' + firstView + '"]');
+  assert.ok(firstViewRow); firstViewRow.click();
   const elementRow = () => h.document.querySelector('.catalog button[data-element-id="' + target.elementId + '"]');
   const openModelDelete = () => {
     const row = elementRow(); assert.ok(row);
