@@ -35,8 +35,15 @@ The IO module exports `EXTENSION_FILE_LIMIT`, `readExtension(text)` and `extensi
 
 Compatibility validates the manifest and editor version and returns `{ compatible, reason }`. The reason is null, `EDITOR_TOO_OLD` or `EDITOR_TOO_NEW`. A valid but incompatible manifest can still be inspected.
 
-## Host boundary
+## Desktop manager
 
-The planned host owns the extension registry independently of model files and automation settings. It must revalidate the original text and compare against its own application version before installation. Duplicate package IDs are rejected without replacing the existing pack. Validate the complete next registry before atomic persistence; publish the new snapshot only after success. Failed writes leave the previous registry active.
+The copyable one-card JSON above is compatible with Arkita 0.8.0-alpha.2. Save it as a UTF-8 `.json` file and choose **Справка → Локальные расширения… → Выбрать файл…**. The manager previews the package name, version, ID, description, editor-version range, required capabilities and card text before installation. An incompatible version, duplicate package ID, or full catalog cannot be installed. Canceling file selection or the preview leaves the catalog unchanged.
 
-The planned Help view groups cards by package and renders all strings as text. It must not interpret markup, links, paths or commands. The host and UI integration are a separate step; this module only parses and checks data.
+After installation, compatible cards appear immediately in Help, grouped by package. Their titles are keyboard-accessible Help topics and their text is displayed as plain text; markup, links, paths and commands are not interpreted. F1 opens contextual Help, where installed cards can be read; F1 does not open the manager. To manage packages, use **Справка → Локальные расширения…**.
+
+To remove a package, choose **Удалить…** in the manager and confirm. Cancel leaves it installed. Install and removal do not change model data, V4 files, model history, Git or automation settings, and do not require a restart. Other open document windows receive the updated catalog.
+
+In browser-only mode, built-in Help remains available. The manager explains that extension management requires the desktop app; local files are not installed from the browser.
+
+Invalid, oversized, non-UTF-8 or incompatible packages, duplicate IDs and a full catalog are rejected with a visible error. The desktop host validates the original file and application version before saving the complete catalog. If persistence fails, the prior catalog remains active and no partial installation is published. A successful catalog change is published only after persistence succeeds.
+

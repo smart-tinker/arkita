@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { visibleWindowBounds, watchWindowBounds } from '../../window-bounds.mjs';
 import { projectBytes, readProjectSnapshot } from '../../project-files.mjs';
 import { createDocumentRegistry, launchFiles } from '../../document-registry.mjs';
+import { createExtensionRegistry, extensionStorage } from '../../extensions.mjs';
 import { createProject } from '../../../schemka-model-core/src/index.js';
 import { serializeProjectFile } from '../../../schemka-model-io/src/project-file.js';
 
@@ -90,7 +91,7 @@ Object.assign(local, {
     assert.equal(scheme, 'schemka'); assert.equal(handler, assetHandler); events.push('protocol');
   } },
 });
-const channels = ['palette-open', 'palette-publish', 'palette-dock', 'palette-resolve-drop', 'palette-ready', 'palette-activate', 'palette-child-dock', 'catalog-open', 'catalog-publish', 'catalog-dock', 'catalog-ready', 'catalog-activate', 'catalog-child-dock', 'clipboard-write-fragment', 'clipboard-read-fragment', 'clipboard-acknowledge-cut', 'clipboard-claim-cut', 'clipboard-complete-cut', 'clipboard-write-image', 'print-view', 'save-pdf', 'open-external-link', 'open-credential-manager', 'outline-text', 'validate-exchange-xml', 'read-external-files', 'save-external-files', 'read-team-profile', 'document-location', 'app-info', 'open-project', 'save-current-project', 'save-project', 'open-directory', 'save-directory', 'save-mermaid', 'save-svg',
+const channels = ['extensions-list', 'extensions-preview', 'extensions-install', 'extensions-remove', 'palette-open', 'palette-publish', 'palette-dock', 'palette-resolve-drop', 'palette-ready', 'palette-activate', 'palette-child-dock', 'catalog-open', 'catalog-publish', 'catalog-dock', 'catalog-ready', 'catalog-activate', 'catalog-child-dock', 'clipboard-write-fragment', 'clipboard-read-fragment', 'clipboard-acknowledge-cut', 'clipboard-claim-cut', 'clipboard-complete-cut', 'clipboard-write-image', 'print-view', 'save-pdf', 'open-external-link', 'open-credential-manager', 'outline-text', 'validate-exchange-xml', 'read-external-files', 'save-external-files', 'read-team-profile', 'document-location', 'app-info', 'open-project', 'save-current-project', 'save-project', 'open-directory', 'save-directory', 'save-mermaid', 'save-svg',
   'document-changed', 'save-bound-directory', 'recover-directory', 'git-network-policy', 'git-set-network-policy', 'git-status', 'git-connect', 'git-open',
   'git-adopt', 'git-commit', 'git-push', 'git-receive', 'git-apply', 'git-inspect', 'git-restore', 'git-create-branch', 'git-prepare-branch', 'git-switch-branch', 'git-create-milestone', 'git-publish-milestone', 'git-delete-milestone', 'git-disconnect', 'document-preferences', 'set-document-preferences', 'open-recent', 'recover-backup', 'new-document', 'document-ready', 'open-dropped', 'close-document', 'finish-save-close', 'document-title'].map(name => `schemka:${name}`);
 function assertGuards(window) {
@@ -205,6 +206,7 @@ const modules = {
       savedCanvasPaneBounds = bounds;
     } }) }),
   './document-registry.mjs': synthetic({ createDocumentRegistry, launchFiles }),
+  './extensions.mjs': synthetic({ createExtensionRegistry, extensionStorage }),
   'node:path': synthetic({ default: path }),
   'node:process': synthetic({ default: { platform: 'win32', argv, resourcesPath: path.join(root, 'test-resources') } }),
   'node:url': synthetic({ fileURLToPath }),
