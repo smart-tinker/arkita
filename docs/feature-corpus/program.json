@@ -11321,10 +11321,13 @@
     "issue": 14,
     "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
     "ledger": "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md",
-    "criteria": 40,
-    "acceptance_pending": 22,
-    "closed_criteria": 18,
-    "windows_acceptance_unrun": 40,
+    "ledger_status": "Historical inventory snapshot as of 2026-11-28; it is not the current per-record status counter.",
+    "record_filter": "program.records where issue == 48",
+    "issue_record_count": 40,
+    "accepted_records": 10,
+    "acceptance_pending_records": 30,
+    "accepted_clauses": 18,
+    "windows_acceptance_unrun_records": 40,
     "record_count": 339
   },
   "issue13_group47_update": {
