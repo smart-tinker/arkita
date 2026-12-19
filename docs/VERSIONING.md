@@ -104,7 +104,9 @@ SHA-256, происхождение пакета, известные огран�
 Для patch RC использовать текущие required checks из [CI workflow](../.github/workflows/ci.yml),
 отдельные [CodeQL](../.github/workflows/codeql.yml) и [Dependency Review](../.github/workflows/dependency-review.yml),
 а полный профиль — из [Extended CI](../.github/workflows/extended.yml). Exact
-Windows package и пользовательский сценарий сверять по [Windows guide](WINDOWS.md);
+release asset provenance сверять по [Windows guide: preflight точного GitHub
+Release asset](WINDOWS.md#предпроверка-точного-github-release-asset), а
+пользовательский сценарий — по [Windows acceptance](WINDOWS.md#запуск-и-приёмка-в-windows);
 runner smoke их не заменяет. Stable требует отдельной приёмки владельцем для
 точного финального пакета; для 1.0 дополнительно действует
 [readiness checklist](RELEASE-1.0-READINESS.md). Эти ссылки описывают текущие
