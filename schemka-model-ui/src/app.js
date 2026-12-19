@@ -90,6 +90,8 @@ const model = createController(createDemo(), { interceptPlacement: (command, rev
 const projectSession = createProjectSession(model.store);
 const svg = $('canvas');
 canvasPane = installCanvasPaneWindow({ document, window, pane: $('view-panel'), onStatus: status });
+const connectionDetailsTooltip = $('connection-details-tooltip');
+let hoveredConnection = null, focusedConnection = null;
 const NS = 'http://www.w3.org/2000/svg';
 installTheme(document, window, preferences, () => { if (model.view) refreshDrawingTextColors(svg, model.view); });
 applyPreferencePresentation(document, window, preferenceState);
@@ -152,6 +154,29 @@ let graphCache = null;
 const short = (value, max = 26) => { const chars = Array.from(value); return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : value; };
 const displayName = item => item?.name || item?.label || '(без названия)';
 const linkName = item => item?.label || '(без подписи)';
+function connectionEndpointDetails(concepts, conceptRef, drawingRef) {
+  const concept = concepts.get(`${conceptRef?.kind}:${conceptRef?.id}`);
+  const name = conceptRef?.kind === 'relationship' ? concept?.label || '(без подписи)' : concept?.name || '(без названия)';
+  const drawing = drawingRef?.kind === 'occurrence' ? `рисунок ${drawingRef.id}`
+    : drawingRef?.kind === 'connection' ? `соединение ${drawingRef.id}${drawingRef.anchorId ? ` · опора ${drawingRef.anchorId}` : ''}`
+      : `${drawingRef?.kind ?? 'рисунок'} ${drawingRef?.id ?? 'не указан'}`;
+  return `${concept?.type ?? conceptRef?.kind ?? 'тип неизвестен'} «${name}» · ${conceptRef?.kind ?? 'концепт'} ${conceptRef?.id ?? 'без ID'} · ${drawing}`;
+}
+function connectionDetails(state, concepts, connection, relationship, appearance) {
+  const version = `${state.project.metamodel?.id ?? 'неизвестная'}@${state.project.metamodel?.version ?? 'неизвестная'}`;
+  const line = ({ solid: 'сплошная', dashed: 'штриховая', dotted: 'точечная' })[appearance.line] || 'неизвестная';
+  const marker = kind => kind === null ? 'нет' : ({ open: 'открытый наконечник', hollow: 'пустой наконечник', closed: 'закрытый наконечник', half: 'частичный наконечник', 'filled-diamond': 'закрашенный ромб', 'hollow-diamond': 'пустой ромб', dot: 'точка' })[kind] || `неизвестный маркер ${kind}`;
+  const notation = appearance.notation === UNKNOWN_NOTATION ? `неизвестное обозначение ${appearance.notation}` : `локальная графика ${appearance.notation} для метамодели ${version}`;
+  return [
+    `Связь: ${relationship?.type ?? 'тип неизвестен'} «${linkName(relationship)}»`,
+    'Направление: источник → цель',
+    `Источник: ${connectionEndpointDetails(concepts, relationship?.source, connection.source)}`,
+    `Цель: ${connectionEndpointDetails(concepts, relationship?.target, connection.target)}`,
+    `Обозначение: ${notation}; ${line} линия; маркер у источника — ${marker(appearance.startMarkerKind)}, у цели — ${marker(appearance.markerKind)}.`,
+    `ID связи: ${relationship?.id ?? connection.relationshipId}; ID рисунка: ${connection.id}.`,
+    'Это описание сохранённого направления и локальной графики; нормативная допустимость не оценивалась.'
+  ].join('\n');
+}
 function node(tag, text, className) {
   const item = document.createElement(tag);
   if (text !== undefined) item.textContent = text;
@@ -584,9 +609,10 @@ function occurrenceContourFor(state) {
   return contourCache.read;
 }
 function relationshipsFor(state) {
+  if (state) return new Map(state.relationships.map(item => [item.id, item]));
   const store = model.store, revision = store.revision;
   if (relationshipCache?.store === store && relationshipCache.revision === revision) return relationshipCache.values;
-  state ??= store.snapshot;
+  state = store.snapshot;
   relationshipCache = { store, revision, values: new Map(state.relationships.map(item => [item.id, item])) };
   return relationshipCache.values;
 }
@@ -662,7 +688,27 @@ function appendStereotype(group, label, x, y, limit) {
   group.setAttribute('aria-label', `${group.getAttribute('aria-label')} · ${label}`);
   group.querySelector('title').textContent += ` · ${label}`;
 }
+function connectionGroup(target) { return target?.closest?.('.connection[data-kind="connection"]') ?? null; }
+function updateConnectionDetailsTooltip() {
+  const group = (hoveredConnection?.isConnected && hoveredConnection) || (focusedConnection?.isConnected && focusedConnection) || null;
+  if (!group) { connectionDetailsTooltip.hidden = true; connectionDetailsTooltip.textContent = ''; return; }
+  connectionDetailsTooltip.textContent = group.getAttribute('aria-label') || group.querySelector('title')?.textContent || '';
+  connectionDetailsTooltip.hidden = false;
+  const stage = connectionDetailsTooltip.closest('.canvas-stage'), stageRect = stage.getBoundingClientRect();
+  const groupRect = group.getBoundingClientRect(), tooltipRect = connectionDetailsTooltip.getBoundingClientRect();
+  const left = Math.min(Math.max(8, groupRect.left - stageRect.left), Math.max(8, stageRect.width - tooltipRect.width - 8));
+  const above = groupRect.top - stageRect.top - tooltipRect.height - 8;
+  const below = groupRect.bottom - stageRect.top + 8;
+  const top = above >= 8 ? above : Math.min(below, Math.max(8, stageRect.height - tooltipRect.height - 8));
+  connectionDetailsTooltip.style.left = `${left}px`;
+  connectionDetailsTooltip.style.top = `${Math.max(8, top)}px`;
+}
+function clearConnectionDetailsTooltip() {
+  hoveredConnection = null; focusedConnection = null;
+  connectionDetailsTooltip.hidden = true; connectionDetailsTooltip.textContent = '';
+}
 function renderCanvas(snapshot = null, entry = null, isolated = false) {
+  clearConnectionDetailsTooltip();
   clearPendingCaptions();
   smartRelationship?.cancel();
   // Only called with no pointer capture. Gesture previews update existing nodes in place.
@@ -677,15 +723,22 @@ function renderCanvas(snapshot = null, entry = null, isolated = false) {
     svg.setAttribute('viewBox', '0 0 900 640'); svg.classList.remove('fitted'); viewport?.restore(); minimap?.refresh(); return;
   }
   const { labelFor } = createCustomizationResolver(state);
+  const concepts = new Map([
+    ...state.elements.map(item => [`element:${item.id}`, item]),
+    ...state.junctions.map(item => [`junction:${item.id}`, item]),
+    ...state.relationships.map(item => [`relationship:${item.id}`, item])
+  ]);
+  const relationships = relationshipsFor(isolated ? state : null);
   // Match native ID order before the first save, including keyboard/anchor order.
   const connections = [...view.connections].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const children = [notationDefs(document)];
   if (!isolated && view.view.viewpointId && !view.occurrences.length && !view.connections.length) children.push(vector('text', { x: 450, y: 280, 'text-anchor': 'middle', class: 'empty-canvas-title' }, `Пустая проекция · скрыто рисунков: ${model.projection.excludedDrawings.length}`));
   for (const connection of connections) {
-    const relationship = state.relationships.find(item => item.id === connection.relationshipId);
+    const relationship = relationships.get(connection.relationshipId);
     const appearance = notationRelationship(state.project.metamodel, relationship.type);
     const typeLabel = appearance.notation === UNKNOWN_NOTATION ? appearance.badge : relationship.type;
-    const group = vector('g', { class: appearance.className, tabindex: 0, role: 'button', 'aria-label': `${typeLabel}: ${linkName(relationship)}. Соединение ${connection.id.slice(-8)}`, 'data-id': connection.id, 'data-notation': appearance.notation, 'data-kind': 'connection', 'data-rename-kind': 'relationship', 'data-rename-id': relationship.id });
+    const details = connectionDetails(state, concepts, connection, relationship, appearance);
+    const group = vector('g', { class: appearance.className, tabindex: 0, role: 'button', 'aria-label': details, 'data-id': connection.id, 'data-notation': appearance.notation, 'data-kind': 'connection', 'data-rename-kind': 'relationship', 'data-rename-id': relationship.id });
     group.append(vector('title', {}, linkName(relationship)), vector('path', { class: 'hit' }), notationLine(document, appearance), vector('text', { class: 'relationship-label', 'text-anchor': 'middle' }, short(`${typeLabel} · ${relationship.label || 'UNKNOWN'}`, 36)));
     appendStereotype(group, labelFor(relationship.id), 0, -20, 36);
     children.push(group);
@@ -736,7 +789,7 @@ function renderCanvas(snapshot = null, entry = null, isolated = false) {
   svg.replaceChildren(children[0], ...orderedLayers.filter(container),
     ...children.slice(1).filter(item => !nodeIds.has(item)), ...orderedLayers.filter(item => !container(item)));
   fitPendingCaptions();
-  const radiusFor = occurrenceContourFor(state); relationshipsFor(state);
+  const radiusFor = occurrenceContourFor(state);
   updateGeometry(view, radiusFor, isolated ? state : null, isolated);
   applyDrawingStyles(svg, state, view);
   if (!isolated) { const warning = $('connection-decoration-warning'); warning.textContent = [svg.dataset.connectionDecorationWarning, svg.dataset.semanticStyleWarning].filter(Boolean).join(' · '); warning.hidden = !warning.textContent; }
@@ -1142,6 +1195,28 @@ svg.addEventListener('keydown', event => {
     catalogSelection?.scopeFromCanvas();
     event.preventDefault(); select({ kind: target.dataset.kind, id: target.dataset.id }, true, event.shiftKey ? 'toggle' : 'replace');
   }
+});
+svg.addEventListener('pointerover', event => {
+  const group = connectionGroup(event.target);
+  if (!group || connectionGroup(event.relatedTarget) === group) return;
+  hoveredConnection = group; updateConnectionDetailsTooltip();
+});
+svg.addEventListener('pointerout', event => {
+  const group = connectionGroup(event.target);
+  if (!group || connectionGroup(event.relatedTarget) === group) return;
+  if (hoveredConnection === group) hoveredConnection = null;
+  updateConnectionDetailsTooltip();
+});
+svg.addEventListener('focusin', event => {
+  const group = connectionGroup(event.target);
+  if (!group) return;
+  focusedConnection = group; updateConnectionDetailsTooltip();
+});
+svg.addEventListener('focusout', event => {
+  const group = connectionGroup(event.target);
+  if (!group || connectionGroup(event.relatedTarget) === group) return;
+  if (focusedConnection === group) focusedConnection = null;
+  updateConnectionDetailsTooltip();
 });
 canvasPane.listenDocumentBoth('keydown', event => {
   const editing = event.target.closest('input,select,textarea,[contenteditable=true],[data-catalog-section] > summary,[data-folder-id] > summary,[data-palette-group] > summary');
