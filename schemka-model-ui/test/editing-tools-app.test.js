@@ -147,7 +147,7 @@ test('quick type searches work in both orders, keep source-issued UNKNOWN and om
 });
 
 test('Quick Add filters by viewpoint, agrees with the palette, and preserves hidden drawings on cancel', async t => {
-  const h = await setup(t), fixture = viewpointGraph(), entry = fixture.state.views[0];
+  const h = await setup(t), fixture = viewpointGraph(), entry = fixture.state.views[0], viewpointId = fixture.state.viewpoints[0].id;
   delete entry.view.viewpointId;
   const initial = Buffer.from(serializeProjectFile(fixture.state)); await h.load(initial);
   h.document.querySelector(`[data-view-scope="tree"][data-view-id="${entry.view.id}"]`).click();
@@ -163,9 +163,9 @@ test('Quick Add filters by viewpoint, agrees with the palette, and preserves hid
   assert.equal(h.$('diagram-source').value, '', 'This Quick Add uses no relationship endpoint');
   cancel(); assert.deepEqual(await h.download(), unboundBytes); assert.deepEqual(history(), unboundHistory);
 
-  h.change('viewpoint-binding', fixture.viewpointId);
+  h.change('viewpoint-binding', viewpointId);
   const boundBytes = await h.download(), bound = deserializeProjectFile(boundBytes), expected = deserializeProjectFile(unboundBytes);
-  expected.views.find(item => item.view.id === entry.view.id).view.viewpointId = fixture.viewpointId;
+  expected.views.find(item => item.view.id === entry.view.id).view.viewpointId = viewpointId;
   assert.deepEqual(bound, expected, 'Applying the viewpoint changes only the intentional view binding');
   const boundHistory = history(); assert.notDeepEqual(boundHistory, unboundHistory);
   assert.equal(h.$('undo').disabled, false);
