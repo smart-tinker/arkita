@@ -546,6 +546,8 @@
 
 **Класс:** Adapt. **Покрытие:** absent.
 
+Это исторический срез реестра покрытия на 2026-10-18; он не описывает текущее состояние кода и не задаёт статус приёмки критерия.
+
 **Источник:** Guide5.10 §The Validator, печатные стр.102.
 
 **Поведение Arkita:** Сопоставлять вложенные рисунки с принятым контрактом отношений и контейнеров Arkita4.
@@ -557,9 +559,13 @@
 
 **Зависимости:** A-ADV-025.
 
-**Факт по коду:** Нативная схема прямо требует parentOccurrenceId=null и отклоняет вложенность. Проверок семантики вложенных рисунков/декоративных контейнеров нет; нельзя подключать правила Archi 3.2 к отсутствующему контракту Arkita 4.
+**Текущее состояние по коду (main `d0d10196e8a1cfb441cb140a6cd21c327add6ae7`):** implemented-in-code для информационного source/renderer review; запись критерия в `program.json` остаётся `acceptance-pending`.
 
-**Доказательства:** [schemka-model-ui/index.html](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/index.html), [schemka-model-ui/src/profile-ui.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/profile-ui.js), [schemka-model-ui/src/relationship-diagnostics.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/relationship-diagnostics.js), [schemka-model-profiles/src/index.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-profiles/src/index.js), [schemka-model-profiles/src/junction-graph.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-profiles/src/junction-graph.js), [schemka-model-core/src/format.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-core/src/format.js).
+**Факт по коду:** Правило `nesting-review` показывает view ID и точные ID родительского и вложенного рисунков, находит существующие отношения по паре концептов и раскрывает отдельную ограниченную оценку найденных отношений. Отсутствие явного отношения обозначается как кандидат для ручного рассмотрения, а не доказанная ошибка. Декоративная группа не создаёт такую пару. Диагностика не изменяет модель; общая нормативная оценка остаётся `UNKNOWN`. Это не проверка направления вложения или формального соответствия ArchiMate 4.
+
+**Регрессия:** Тест #732 различает одноимённые виды по ID, проверяет повтор пары без локального рисунка отношения, пару без отношения и декоративную группу; проверяет неизменность состояния/байтов.
+
+**Доказательства:** [model-graph.js (стр.200–221)](https://github.com/smart-tinker/arkita/blob/d0d10196e8a1cfb441cb140a6cd21c327add6ae7/schemka-model-core/src/model-graph.js#L200-L221), [model-analysis-ui.js (стр.337–351)](https://github.com/smart-tinker/arkita/blob/d0d10196e8a1cfb441cb140a6cd21c327add6ae7/schemka-model-ui/src/model-analysis-ui.js#L337-L351), [model-analysis-app.test.js (стр.165–231)](https://github.com/smart-tinker/arkita/blob/d0d10196e8a1cfb441cb140a6cd21c327add6ae7/schemka-model-ui/test/model-analysis-app.test.js#L165-L231), [PR #394](https://github.com/smart-tinker/arkita/pull/394), [main CI](https://github.com/smart-tinker/arkita/actions/runs/50537856138), [CodeQL](https://github.com/smart-tinker/arkita/actions/runs/50537856083).
 
 #### A-ADV-029 — Поиск концептов и отношений без использований
 

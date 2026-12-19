@@ -5066,13 +5066,19 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#nesting"
+        "schemka-model-core/src/model-graph.js",
+        "schemka-model-ui/src/model-analysis-ui.js",
+        "schemka-model-ui/test/model-analysis-app.test.js",
+        "https://github.com/smart-tinker/arkita/issues/367",
+        "https://github.com/smart-tinker/arkita/pull/394",
+        "https://github.com/smart-tinker/arkita/actions/runs/50537856138",
+        "https://github.com/smart-tinker/arkita/actions/runs/50537856083"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Критерий остаётся acceptance-pending: эта запись уточняет только текущее информационное source/renderer-поведение. Оно не подтверждает направление или нормативное соответствие вложения; общая нормативная оценка UNKNOWN. Установленная/native Windows-приёмка UNRUN.",
       "issue": 50,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Исторические поля historical_status=absent и previous_inventory сохранены. Текущий main d0d10196e8a1cfb441cb140a6cd21c327add6ae7: informational nesting-review показывает точный viewId/parentDrawingId/childDrawingId, найденные relationship IDs для пары концептов и ограниченную оценку отношений; отсутствие отношения — только ручное рассмотрение, декоративная группа исключена, модель не меняется. PR #394 test #732 PASS на Ubuntu и Windows; независимый scoped UI review PASS на exact PR head b68196dedc66a94bdef4da7e6eecfed63687abfa. Main CI 50537856138 и CodeQL 50537856083 прошли на этом SHA. Evidence JSDOM/source-only; current_status остаётся acceptance-pending, closed_criteria пуст, windows_acceptance unrun; native/installed Windows/userVM UNRUN. Нет утверждения ArchiMate 4 conformance.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
