@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { setup, richLifecycleFixture, production } from './app-test-fixture.js';
 import { createStore } from '../../schemka-model-core/src/index.js';
 import { deserializeProjectFile, serializeProjectFile } from '../../schemka-model-io/src/project-file.js';
 import { createTemplate, createTemplateLibrary } from '../../schemka-model-io/src/templates.js';
 
 const nextTask = window => new Promise(resolve => window.setTimeout(resolve, 0));
+
+function loadStyle(h) {
+  const style = h.document.createElement('style'); style.textContent = readFileSync(new URL('../style.css', import.meta.url), 'utf8'); h.document.head.append(style);
+}
 
 function allIds(state) {
   return [state.project.id, ...state.elements.map(item => item.id), ...state.junctions.map(item => item.id), ...state.relationships.map(item => item.id)]
@@ -16,6 +21,7 @@ function allIds(state) {
 
 test(`${production ? 'production' : 'source'} foreign template preview uses its own relationships`, async t => {
   const h = await setup(t);
+  loadStyle(h);
   const baselineBytes = await h.download();
   const baselineState = deserializeProjectFile(baselineBytes);
   const history = { summary: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled };
