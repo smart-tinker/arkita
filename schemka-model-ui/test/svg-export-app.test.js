@@ -101,16 +101,16 @@ test('actual export preview shares one canvas marker set across two complete rel
 });
 
 
-test('group z-order matches the renderer and exported SVG through duplicate, Undo and reopen', async t => {
+test('group z-order controls match the renderer and exported SVG through duplicate, Undo and reopen', async t => {
   const store = createStore(createProject('Synthetic z-order')), run = command => store.execute(command, store.revision).created;
   const viewId = run({ type: 'createView', name: 'Overlapping' }).viewId;
   const parentId = run({ type: 'createVisualNode', viewId, kind: 'group', name: 'Parent', bounds: { x: 20, y: 20, width: 260, height: 150 } }).visualNodeId;
   const parent = { kind: 'visualNode', id: parentId }, bounds = { x: 40, y: 40, width: 180, height: 80 };
   const add = (name, zIndex, parentRef = parent) => run({ type: 'createElementAndOccurrence', viewId, elementType: 'Role', name, parent: parentRef, zIndex, bounds });
-  const a = add('Layer A', 0), b = add('Layer B', 1), c = add('Layer C', 2), outside = add('Outside sibling', 40, null);
+  const a = add('Layer A', 0), b = add('Layer B', 1), c = add('Layer C', 2), d = add('Layer D', 3), outside = add('Outside sibling', 40, null);
   const baseline = Buffer.from(serializeProjectFile(store.snapshot)), original = deserializeProjectFile(baseline);
   const nameById = new Map(original.elements.map(item => [item.id, item.name]));
-  const originalOrder = ['Layer A', 'Layer B', 'Layer C', 'Outside sibling'], reorderedOrder = ['Layer C', 'Layer A', 'Layer B', 'Outside sibling'];
+  const originalOrder = ['Layer A', 'Layer B', 'Layer C', 'Layer D', 'Outside sibling'], reorderedOrder = ['Layer C', 'Layer D', 'Layer A', 'Layer B', 'Outside sibling'];
   const h = await setup(t); loadStyle(h); await h.load(baseline);
   const canvasOrder = () => [...h.$('canvas').querySelectorAll('[data-kind="occurrence"]')].map(item => nameById.get(item.dataset.renameId));
   const svgOrder = async () => {
@@ -122,6 +122,8 @@ test('group z-order matches the renderer and exported SVG through duplicate, Und
     const item = h.$('canvas').querySelector('[data-kind="occurrence"][data-id="' + id + '"]');
     assert.ok(item); item.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true, cancelable: true }));
   };
+  const namesByOccurrenceId = new Map([[a.occurrenceId, 'Layer A'], [b.occurrenceId, 'Layer B'], [c.occurrenceId, 'Layer C'], [d.occurrenceId, 'Layer D'], [outside.occurrenceId, 'Outside sibling']]);
+  const selectedOrder = () => [...h.$('canvas').querySelectorAll('.selected[data-kind="occurrence"]')].map(item => namesByOccurrenceId.get(item.dataset.id));
   assert.deepEqual(canvasOrder(), originalOrder); assert.deepEqual(await svgOrder(), originalOrder);
   select(a.occurrenceId); select(b.occurrenceId, true);
   h.$('diagram-tools-button').click(); h.$('diagram-order-front').click();
@@ -136,7 +138,7 @@ test('group z-order matches the renderer and exported SVG through duplicate, Und
   assert.deepEqual(canvasOrder(), reorderedOrder); assert.deepEqual(await svgOrder(), reorderedOrder);
   const reordered = await h.download(), reorderedState = deserializeProjectFile(reordered), current = reorderedState.views.find(entry => entry.view.id === viewId);
   const childOrder = (entry, id) => entry.occurrences.filter(item => item.parent?.kind === 'visualNode' && item.parent.id === id).sort((left, right) => left.zIndex - right.zIndex).map(item => nameById.get(item.concept.id));
-  assert.deepEqual(childOrder(current, parentId), reorderedOrder.slice(0, 3));
+  assert.deepEqual(childOrder(current, parentId), reorderedOrder.slice(0, 4));
   assert.equal(current.visualNodes.find(item => item.id === parentId).zIndex, 0);
   assert.equal(current.occurrences.find(item => item.id === outside.occurrenceId).parent, null);
   assert.equal(current.occurrences.find(item => item.id === outside.occurrenceId).zIndex, 40);
@@ -144,7 +146,7 @@ test('group z-order matches the renderer and exported SVG through duplicate, Und
   h.$('view-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
   const copied = await h.download(), copiedState = deserializeProjectFile(copied), duplicate = copiedState.views.find(entry => entry.view.name === 'Ordered copy');
   assert.ok(duplicate); const copiedParentId = duplicate.visualNodes.find(item => item.kind === 'group').id;
-  assert.notEqual(copiedParentId, parentId); assert.deepEqual(childOrder(duplicate, copiedParentId), reorderedOrder.slice(0, 3));
+  assert.notEqual(copiedParentId, parentId); assert.deepEqual(childOrder(duplicate, copiedParentId), reorderedOrder.slice(0, 4));
   assert.equal(duplicate.occurrences.find(item => nameById.get(item.concept.id) === 'Outside sibling').parent, null);
   assert.deepEqual(canvasOrder(), reorderedOrder); assert.deepEqual(await svgOrder(), reorderedOrder);
   h.$('undo').click(); assert.deepEqual(await h.download(), reordered);
@@ -154,4 +156,27 @@ test('group z-order matches the renderer and exported SVG through duplicate, Und
   await h.load(copied); h.document.querySelector('[data-view-scope="tree"][data-view-id="' + duplicate.view.id + '"]').click();
   assert.deepEqual(canvasOrder(), reorderedOrder); assert.deepEqual(await svgOrder(), reorderedOrder);
   assert.deepEqual(await h.download(), copied);
+
+  const stepOrders = [
+    ['forward', ['Layer A', 'Layer C', 'Layer B', 'Layer D', 'Outside sibling']],
+    ['backward', ['Layer B', 'Layer A', 'Layer D', 'Layer C', 'Outside sibling']],
+    ['back', ['Layer B', 'Layer D', 'Layer A', 'Layer C', 'Outside sibling']]
+  ];
+  for (const [direction, expected] of stepOrders) {
+    await h.load(baseline);
+    h.document.querySelector('[data-view-scope="tree"][data-view-id="' + viewId + '"]').click();
+    select(b.occurrenceId); select(d.occurrenceId, true);
+    assert.deepEqual(selectedOrder(), ['Layer B', 'Layer D']);
+    h.$('diagram-tools-button').click();
+    const button = h.$('diagram-order-' + direction);
+    assert.ok(button); assert.equal(button.disabled, false);
+    button.click();
+    assert.deepEqual(canvasOrder(), expected);
+    assert.deepEqual(await svgOrder(), expected);
+    assert.deepEqual(selectedOrder(), ['Layer B', 'Layer D']);
+    h.$('undo').click();
+    assert.deepEqual(await h.download(), baseline);
+    assert.deepEqual(canvasOrder(), originalOrder);
+    assert.deepEqual(await svgOrder(), originalOrder);
+  }
 });
