@@ -363,7 +363,8 @@ test('smart chooser keeps direct and reverse groups distinct when both endpoint 
   assert.ok(labels.includes('ALLOWED · Прямое: Same endpoint → Same endpoint'));
   assert.ok(labels.includes('ALLOWED · Обратное: Same endpoint → Same endpoint'));
 });
-\ntest('parallel relationships stay explicit across chooser reuse, new and cancel paths', () => {
+
+test('parallel relationships stay explicit across chooser reuse, new and cancel paths', () => {
   const store = createStore(createProject('Parallel relationship chooser'));
   const run = command => store.execute(command, store.revision).created;
   const { viewId } = run({ type: 'createView', name: 'Repeated endpoints' });
