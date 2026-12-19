@@ -278,3 +278,59 @@ test(mode + ' analysis shows incoming and outgoing links for an undrawn concept 
   assert.deepEqual(await h.download(), bytes);
   assert.deepEqual(stateOf(h), before);
 });
+
+
+test(mode + ' deleting a pinned analysis root in the same model clears stale actions and one Undo restores exact bytes', async t => {
+  const h = await setup(t), state = conceptProject(), bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  const rootId = id('el', 1), otherId = id('el', 2), clean = stateOf(h);
+  select(h, 'element', 1); h.$('model-analysis-button').click(); h.$('analysis-pin').click();
+  assert.equal(h.$('analysis-pin').getAttribute('aria-pressed'), 'true');
+  const staleRoot = result(h, 'element', 1);
+  select(h, 'element', 2);
+  assert.ok(h.$('inspector-content').textContent.includes(otherId));
+  assert.ok(h.$('analysis-root').textContent.includes(rootId));
+  assert.equal(h.$('analysis-pin').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(stateOf(h), clean);
+  assert.deepEqual(await h.download(), bytes);
+  h.$('analysis-select').click();
+  assert.ok(h.$('inspector-content').textContent.includes(rootId));
+  assert.deepEqual(stateOf(h), clean);
+  assert.deepEqual(await h.download(), bytes);
+
+  const deleteButton = h.$('inspector-content').querySelector('.inspector-actions button.danger');
+  assert.ok(deleteButton);
+  assert.ok(deleteButton.textContent.includes('Удалить элемент из модели'));
+  deleteButton.click();
+  assert.equal(h.$('delete-dialog').open, true);
+  assert.match(h.$('delete-title').textContent, /Удалить элемент из всей модели/);
+  h.$('delete-confirm').click();
+
+  const afterDelete = await h.download(), deleted = deserializeProjectFile(afterDelete.toString());
+  assert.notDeepEqual(afterDelete, bytes);
+  assert.equal(deleted.elements.some(item => item.id === rootId), false);
+  assert.equal(stateOf(h).undo, false);
+  assert.equal(h.$('analysis-pin').getAttribute('aria-pressed'), 'true');
+  assert.match(h.$('analysis-root').textContent, /Объект удалён или недоступен/);
+  assert.ok(h.$('analysis-root').textContent.includes(rootId));
+  assert.equal(h.$('analysis-results').children.length, 0);
+  assert.equal(h.$('analysis-graph').children.length, 0);
+  assert.equal(h.$('analysis-summary').textContent, '');
+  for (const control of ['analysis-select', 'analysis-add', 'analysis-generate', 'analysis-export', 'analysis-copy', 'analysis-layout']) {
+    assert.equal(h.$(control).disabled, true, control);
+  }
+  assert.equal(h.$('inspector-content').textContent.includes(rootId), false);
+  const deletedState = stateOf(h);
+  staleRoot.click();
+  assert.match(h.$('analysis-root').textContent, /Объект удалён или недоступен/);
+  assert.deepEqual(stateOf(h), deletedState);
+  assert.deepEqual(await h.download(), afterDelete);
+
+  h.$('undo').click();
+  assert.deepEqual(await h.download(), bytes);
+  assert.equal(stateOf(h).undo, true);
+  assert.equal(stateOf(h).redo, false);
+  assert.ok(h.$('analysis-root').textContent.includes(rootId));
+  assert.equal(h.$('analysis-pin').getAttribute('aria-pressed'), 'true');
+  assert.ok(h.$('analysis-results').children.length > 0);
+});
