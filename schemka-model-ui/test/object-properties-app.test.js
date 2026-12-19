@@ -141,11 +141,13 @@ test(mode + ' app: deleting a duplicate empty-value property is row-local, cance
     [{ key: 'scope-key', value: 'first visual value' }, { key: 'scope-key', value: 'last visual value' }];
   assert.equal(h.$('file-state').dataset.dirty, 'true');
   assert.deepEqual(await h.download(), Buffer.from(serializeProjectFile(expected)));
+  assert.equal(h.$('file-state').dataset.dirty, 'false');
   assert.deepEqual(expected.elements.find(item => item.id === fixture.a.elementId).properties.filter(item => item.key === 'scope-key'),
     [{ key: 'scope-key', value: 'semantic owner value' }]);
   assert.equal(h.$('undo').disabled, false);
 
   command(h, 'undo');
+  assert.equal(h.$('file-state').dataset.dirty, 'true');
   assert.deepEqual(await h.download(), initial);
   assert.equal(h.$('file-state').dataset.dirty, 'false');
   assert.equal(h.$('undo').disabled, true);
