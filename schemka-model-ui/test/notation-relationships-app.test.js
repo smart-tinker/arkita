@@ -3,7 +3,7 @@ import { production, setup, richLifecycleFixture, setStoredGeometry } from './ap
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createStore } from '../../schemka-model-core/src/index.js';
+import { createProject, createStore } from '../../schemka-model-core/src/index.js';
 import { serializeProjectFile, deserializeProjectFile, exportMermaid } from '../../schemka-model-io/src/index.js';
 import { DRAFT_NOTATION, NOTATION_ELEMENTS, NOTATION_RELATIONSHIPS, notationElement, notationRelationship } from '../src/notation.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
@@ -446,3 +446,44 @@ test(`${production ? 'production' : 'source'} app: connection context offers pro
   h.document.activeElement.dispatchEvent(new h.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
   assert.deepEqual(await h.download(), bytes);
 });
+
+test(`${production ? 'production' : 'source'} app: visible Cancel discards both reused and new relationship drafts`, async t => {
+  const store = createStore(createProject('Parallel relationship chooser'));
+  const run = command => store.execute(command, store.revision).created;
+  const { viewId } = run({ type: 'createView', name: 'Repeated endpoints' });
+  const source = run({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: 'Shared source', bounds: { x: 20, y: 20, width: 160, height: 80 } });
+  const sourceOther = run({ type: 'addOccurrence', viewId, concept: { kind: 'element', id: source.elementId }, bounds: { x: 20, y: 140, width: 160, height: 80 } });
+  const target = run({ type: 'createElementAndOccurrence', viewId, elementType: 'DataObject', name: 'Shared target', bounds: { x: 420, y: 20, width: 160, height: 80 } });
+  const targetOther = run({ type: 'addOccurrence', viewId, concept: { kind: 'element', id: target.elementId }, bounds: { x: 420, y: 140, width: 160, height: 80 } });
+  const first = run({ type: 'createRelationshipAndConnection', viewId, relationshipType: 'Association', source: { kind: 'occurrence', id: source.occurrenceId }, target: { kind: 'occurrence', id: target.occurrenceId }, label: 'Primary definition' });
+  run({ type: 'createRelationshipAndConnection', viewId, relationshipType: 'Association', source: { kind: 'occurrence', id: source.occurrenceId }, target: { kind: 'occurrence', id: target.occurrenceId }, label: 'Secondary definition' });
+  const bytes = Buffer.from(serializeProjectFile(store.snapshot));
+  const h = await setup(t); await h.load(bytes);
+  h.document.querySelector(`[data-view-scope="tree"][data-view-id="${viewId}"]`).click();
+  const history = h.$('history-state').textContent;
+  const cancel = () => {
+    const button = h.$('link-dialog').querySelector('.dialog-actions [data-close]');
+    assert.equal(button.textContent, 'Отмена'); assert.equal(button.type, 'button');
+    assert.equal(button.getClientRects().length, 1, 'the production Cancel button is visible');
+    button.click(); assert.equal(h.$('link-dialog').open, false);
+  };
+
+  reuseRelationship(h, first.relationshipId);
+  h.change('link-source', sourceOther.occurrenceId); h.change('link-target', targetOther.occurrenceId);
+  cancel();
+  assert.equal(h.$('history-state').textContent, history);
+  assert.deepEqual(await h.download(), bytes);
+  assert.equal(h.$('undo').disabled, true); assert.equal(h.$('redo').disabled, true);
+
+  h.$('smart-link-dialog').click(); assert.equal(h.$('link-dialog').open, true);
+  assert.equal(h.$('smart-link-field').hidden, false);
+  h.change('link-source', sourceOther.occurrenceId); h.change('link-target', targetOther.occurrenceId);
+  const candidate = [...h.$('smart-link-type').options].find(item => item.value && !item.disabled);
+  assert.ok(candidate, 'a real relationship type can be selected before Cancel');
+  h.change('smart-link-type', candidate.value); h.$('link-label').value = 'Discarded new definition';
+  cancel();
+  assert.equal(h.$('history-state').textContent, history);
+  assert.deepEqual(await h.download(), bytes);
+  assert.equal(h.$('undo').disabled, true); assert.equal(h.$('redo').disabled, true);
+});
+
