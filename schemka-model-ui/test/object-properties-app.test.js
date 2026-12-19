@@ -139,10 +139,10 @@ test(mode + ' app: deleting a duplicate empty-value property is row-local, cance
   const expected = structuredClone(fixture.state);
   expected.views.find(item => item.view.id === fixture.viewId).visualNodes.find(item => item.id === fixture.visualNodeId).properties =
     [{ key: 'scope-key', value: 'first visual value' }, { key: 'scope-key', value: 'last visual value' }];
+  assert.equal(h.$('file-state').dataset.dirty, 'true');
   assert.deepEqual(await h.download(), Buffer.from(serializeProjectFile(expected)));
   assert.deepEqual(expected.elements.find(item => item.id === fixture.a.elementId).properties.filter(item => item.key === 'scope-key'),
     [{ key: 'scope-key', value: 'semantic owner value' }]);
-  assert.equal(h.$('file-state').dataset.dirty, 'true');
   assert.equal(h.$('undo').disabled, false);
 
   command(h, 'undo');
