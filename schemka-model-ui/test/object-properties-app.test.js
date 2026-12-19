@@ -65,12 +65,13 @@ function openPropertiesForOwner(h, owner) {
     assert.equal(h.$('metadata-dialog').open, true);
     h.$('metadata-properties').click();
   } else if (owner.kind === 'visualNode' || owner.kind === 'visualConnector') {
+    const view = h.document.querySelector(`.catalog [data-view-scope="tree"][data-view-id="${owner.viewId}"]`);
+    assert.ok(view, 'The exact drawing view is present in the catalogue');
+    view.click();
     selectDrawing(h, owner.id);
-    if (!h.$('inspector-panel').open) h.$('inspector-button').click();
-    const action = [...h.$('inspector-content').querySelectorAll('button')]
-      .find(button => button.textContent.trim() === 'Документация и свойства…');
-    assert.ok(action, 'The selected drawing exposes its metadata action');
-    action.click();
+    command(h, 'inspector-button');
+    assert.equal(h.$('visual-dialog').open, true, 'The selected drawing opens its visual editor');
+    h.$('visual-metadata').click();
     assert.equal(h.$('metadata-dialog').open, true);
     h.$('metadata-properties').click();
   } else {
@@ -104,8 +105,8 @@ test(mode + ' app: property scope follows the exact project, view, folder, seman
     { kind: 'element', id: fixture.a.elementId, drawingId: fixture.a.occurrenceId, name: state.elements.find(item => item.id === fixture.a.elementId).name, scope: 'Свойства общие для всех представлений объекта.' },
     { kind: 'junction', id: fixture.junctionId, drawingId: fixture.junctionOccurrenceId, name: 'Scoped junction', scope: 'Свойства общие для всех представлений объекта.' },
     { kind: 'relationship', id: fixture.relation.relationshipId, drawingId: fixture.relation.connectionId, name: 'Shared flow', scope: 'Свойства общие для всех представлений объекта.' },
-    { kind: 'visualNode', id: fixture.visualNodeId, name: 'Scoped note', scope: 'Свойства этого рисунка только в этом представлении.' },
-    { kind: 'visualConnector', id: fixture.visualConnectorId, name: 'Scoped connector', scope: 'Свойства этого рисунка только в этом представлении.' }
+    { kind: 'visualNode', id: fixture.visualNodeId, viewId: fixture.viewId, name: 'Scoped note', scope: 'Свойства этого рисунка только в этом представлении.' },
+    { kind: 'visualConnector', id: fixture.visualConnectorId, viewId: fixture.viewId, name: 'Scoped connector', scope: 'Свойства этого рисунка только в этом представлении.' }
   ];
   const history = h.$('history-state').textContent, undoDisabled = h.$('undo').disabled, redoDisabled = h.$('redo').disabled;
   for (const owner of owners) {
@@ -124,7 +125,7 @@ test(mode + ' app: property scope follows the exact project, view, folder, seman
 test(mode + ' app: deleting a duplicate empty-value property is row-local, cancellable and one exact Undo', async t => {
   const h = await setup(t), fixture = propertyScopeFixture(), initial = Buffer.from(serializeProjectFile(fixture.state));
   await h.load(initial);
-  const owner = { kind: 'visualNode', id: fixture.visualNodeId };
+  const owner = { kind: 'visualNode', id: fixture.visualNodeId, viewId: fixture.viewId };
   const history = h.$('history-state').textContent, undoDisabled = h.$('undo').disabled, redoDisabled = h.$('redo').disabled;
   openPropertiesForOwner(h, owner); removeEmptyScopeRow(h); h.$('object-properties-cancel').click();
   assert.deepEqual(await h.download(), initial);
