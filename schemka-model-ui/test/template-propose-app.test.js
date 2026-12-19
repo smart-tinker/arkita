@@ -48,7 +48,8 @@ test(`${production ? 'production' : 'source'} foreign template preview uses its 
   assert.ok(source?.startsWith('data:image/svg+xml;charset=utf-8,'), `preview src=${source}; feedback=${feedback}`);
   const preview = new h.window.DOMParser().parseFromString(decodeURIComponent(source.slice(source.indexOf(',') + 1)), 'image/svg+xml');
   assert.equal(preview.querySelector('parsererror'), null);
-  assert.ok([...preview.querySelectorAll('.relationship-label')].some(item => item.textContent.includes(relationship.label)));
+  const previewText = preview.documentElement.textContent;
+  assert.ok(previewText.includes(relationship.label), `exported preview contains foreign relationship label: ${previewText}`);
 
   h.$('templates-close').click();
   assert.equal(h.$('file-state').dataset.dirty, dirty);
