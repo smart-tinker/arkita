@@ -2,9 +2,11 @@
 
 План локальной приёмки поиска и «Где используется» #20 (historical issue #20) / #21 (historical issue #21) вместе со всей текущей очередью [#23–27](ROADMAP.md): выбор и перенос группы, выравнивание, reuse/clone фрагмента, контракт метаданных и самостоятельный SVG. **Локальный Codex подключается после слияния всех изменений проверяемого набора в `main` и автоматических проверок итогового `main`.** Здесь описан план, результаты Windows ещё не выставлены. Нужны настоящая Windows x64, проверяемый дистрибутив и наблюдение его native GUI. Node/DOM-тесты дополняют эту проверку.
 
-Исходные N1–N6, K1–K5, S1–S2 и V1–V2 остаются обязательными. Новые группы G/A/C/M/E перечислены ниже. #26 принят как контракт совместимости: текущий native v2 сохраняется, будущий v3 и новый metadata UI не реализованы. Поэтому проверяются старые данные и отказ несовместимых входов, а не несуществующий экран миграции.
+Исходные N1–N6, K1–K5, S1–S2 и V1–V2 остаются обязательными. Новые группы G/A/C/M/E перечислены ниже. Решение #26 описывает исторический native v2 baseline. Его заменяет текущий [контракт Native V4](../NATIVE-V4.md): валидные V2 и V3 проверяются раздельными frozen validators, затем открываются как detached V4 candidate; миграция оставляет документ dirty и требует отдельный Save As. Исходный файл не перезаписывается. M1 и M3 проверяют эту миграцию; M2 сохраняет отказ невалидного frozen input.
 
-## 1. Зафиксировать исходники и сборку
+## 1. Историческая сборка из локального checkout (не приёмка релиза)
+
+Этот раздел сохраняет прежний worktree/build-путь для диагностики и воспроизводимости; локально собранный файл не является целевым release asset. Для новой приёмки сначала выполните [предпроверку точного GitHub Release asset](../WINDOWS.md#предпроверка-точного-github-release-asset) по [правилам выпуска](../VERSIONING.md#релизный-процесс), затем используйте именно выбранный asset. Результат другого исходника или формата дистрибутива не переносится на него.
 
 Взять **полный 40-символьный SHA итогового `main` из отчёта о завершённом слиянии**. В нём должны находиться корпус, поиск, «Где используется», все изменения #23–27, их app-интеграция и исправления ревью. Сверить с итоговой таблицей [ROADMAP](ROADMAP.md) и успешным общим прогоном для этого SHA. SHA незамёрженной ветки не является точкой передачи локальному Codex. `FINAL_COMMIT_SHA` ниже — заменяемое значение, а не уже проверенный коммит. Проверять зафиксированный SHA, даже если `main` позднее сдвинулся.
 
@@ -95,7 +97,7 @@ Get-FileHash -Algorithm SHA256 "$ArkitaAcceptanceDir\navigation.arkita"
 
 ### 2.1. Модели для выбора, копирования, метаданных и SVG
 
-После создания `$ArkitaAcceptanceDir` выполнить следующий скрипт из того же checkout. Он использует [SVG fixture](../../schemka-model-ui/fixtures/svg-export-project.js), добавляет второй рисунок концепта A для групповых операций и сохраняет [замороженный metadata v2](../../schemka-model-core/fixtures/metadata-v2.arkita) вместе с [преднамеренно несовместимыми вариантами](../../schemka-model-core/fixtures/metadata-compatibility.js). Все файлы синтетические; `wx` предотвращает перезапись предыдущих результатов.
+После создания `$ArkitaAcceptanceDir` выполнить следующий скрипт из того же checkout. Он использует [SVG fixture](../../schemka-model-ui/fixtures/svg-export-project.js), добавляет второй рисунок концепта A для групповых операций и сохраняет valid [metadata V2](../../schemka-model-core/fixtures/metadata-v2.arkita) и [metadata V3](../../schemka-model-core/fixtures/metadata-v3.arkita) fixtures вместе с [преднамеренно несовместимыми вариантами](../../schemka-model-core/fixtures/metadata-compatibility.js). Все файлы синтетические; `wx` предотвращает перезапись предыдущих результатов.
 
 ```powershell
 @'
@@ -104,7 +106,7 @@ import { join } from "node:path";
 import { createStore } from "./schemka-model-core/src/index.js";
 import { serializeProjectFile } from "./schemka-model-io/src/index.js";
 import { svgExportProject } from "./schemka-model-ui/fixtures/svg-export-project.js";
-import { metadataFixture, metadataEnvelope, incompatibleMetadata } from "./schemka-model-core/fixtures/metadata-compatibility.js";
+import { metadataFixture, metadataV3Fixture, metadataEnvelope, incompatibleMetadata } from "./schemka-model-core/fixtures/metadata-compatibility.js";
 const dir = process.argv[2];
 const write = (name, bytes) => writeFileSync(join(dir, name), bytes, { flag: "wx" });
 const source = svgExportProject(), primaryViewId = source.state.views[0].view.id;
@@ -124,6 +126,7 @@ Object.assign(view.occurrences.find(item => item.id === source.draws.A).bounds, 
 view.occurrences.find(item => item.id === source.draws.B).bounds.width = .1;
 write("alignment-overflow.arkita", serializeProjectFile(overflow));
 write("metadata-v2.arkita", metadataFixture().bytes);
+write("metadata-v3.arkita", metadataV3Fixture().bytes);
 const invalid = incompatibleMetadata().map(({ name, files, code }, index) => {
   const file = `metadata-invalid-${index + 1}.arkita`;
   write(file, metadataEnvelope(files)); return { file, name, expectedCode: code };
@@ -131,7 +134,7 @@ const invalid = incompatibleMetadata().map(({ name, files, code }, index) => {
 write("metadata-invalid.json", JSON.stringify(invalid, null, 2));
 '@ | node --input-type=module - "$ArkitaAcceptanceDir"
 if ($LASTEXITCODE -ne 0) { throw "Не удалось подготовить fixtures очереди" }
-Get-FileHash -Algorithm SHA256 "$ArkitaAcceptanceDir\editing.arkita", "$ArkitaAcceptanceDir\svg-source.arkita", "$ArkitaAcceptanceDir\metadata-v2.arkita"
+Get-FileHash -Algorithm SHA256 "$ArkitaAcceptanceDir\editing.arkita", "$ArkitaAcceptanceDir\svg-source.arkita", "$ArkitaAcceptanceDir\metadata-v2.arkita", "$ArkitaAcceptanceDir\metadata-v3.arkita"
 ```
 
 `editing-ids.json` задаёт точные концепты, рисунки и anchor. A/A2 — два рисунка одного ApplicationComponent, B — Service, D — Device, J/K — And/Or junctions. Главный вид содержит шесть видимых экземпляров и пять соединений. Flow R связывает A с B и содержит именованный anchor; T соединяет R с J; U — самосвязь B. Goal H и его связь Q скрыты viewpoint. Второй вид содержит отдельный рисунок H. Для SVG использовать исходный `svg-source.arkita` с пятью видимыми экземплярами, чтобы не смешивать его ожидаемый состав с результатами копирования.
@@ -222,15 +225,17 @@ Get-FileHash -Algorithm SHA256 "$ArkitaAcceptanceDir\navigation.arkita", "$Arkit
 | C5 | Проверить Ctrl+C, Ctrl+V и Ctrl+Shift+V на полотне в русской/английской раскладках; повторить в поиске, input/textarea и при незавершённом inline-черновике. Пройти меню настоящим pointerdown → click. | Полотно использует внутренний буфер фрагментов. Поля сохраняют обычное копирование/вставку текста, выделение текста и композицию ввода. Активный черновик, жест, диалог либо файловая/Git-операция блокируют команды без потери ввода. Системный clipboard не получает модельный фрагмент. |
 | C6 | Выбрать все видимые экземпляры исходного вида, включая D, скопировать и во втором виде выполнить reuse. Отменить вставку; попробовать clone того же буфера. | Reuse сохраняет существующий диагностируемый ReadWriteAccess S. Clone отклоняется целиком как создание запрещённого отношения; новые концепты/рисунки/anchors не остаются, Undo/Redo не теряются. UNKNOWN не объявляется нормативным разрешением. Переполнение координат и смена viewpoint до вставки дополнительно проверяются core/DOM-регрессиями. |
 
-## 9. Совместимость метаданных текущего v2
+## 9. Миграция Native V2/V3 в V4
 
-[ADR #26](../METADATA-CONTRACT.md) принят, но reader/converter v3 и metadata UI не поставляются. Не добавлять их как ожидаемые возможности этого выпуска.
+[Контракт Native V4](../NATIVE-V4.md) заменяет исторический V2 baseline. Оба входных формата проверяются своими frozen validators; преобразованный detached candidate открывается как V4, помечается dirty и сохраняется только в отдельный файл через Save As. Не сравнивать байты V2/V3 с новым V4 файлом.
 
 | ID | Действия | Ожидаемое поведение |
 |---|---|---|
-| M1 | Открыть `metadata-v2.arkita`. Без редактирования свойств проверить доступные имена/документацию; сохранить отдельную копию, перезапустить и открыть её. Сравнить bytes/SHA-256 с исходником. | Сохраняются Unicode, пустые строки/значения, точные raw property keys и все виды/IDs. Совпадение регистра или Unicode-нормализации ключей не навязывается. Native остаётся v2; новые поля v3 не добавляются. Fixture содержит разрешённый форматом пустой ключ; текущий диалог Apply требует непустой ключ, поэтому M1 не заявляет реализацию нового metadata UI. |
-| M2 | На рабочей модели с dirty, Undo и Redo открыть варианты из `metadata-invalid.json`: как минимум `reserved metadata v3`, `duplicate decoded property key` и `duplicate empty property key`. Для каждого отменить ошибочный выбор и продолжить работу. | Читаемая ошибка сообщает неподдерживаемую версию либо дубликат/некорректные данные; текущая модель, история, document session и исходный файл не заменяются. Нет частичного импорта и предложения молча отбросить новые поля. Все 13 несовместимых вариантов дополнительно проходят общий исполняемый контракт. |
-| M3 | На старом допустимом fixture проверить обычный bound Save, Save As, новый native-каталог и его повторное открытие. Сохранить отдельный лог четырёх metadata-contract suites на Windows. | Все пути сохраняют одинаковые raw metadata текущего v2. Общие fixture-тесты проверяют также import/export, project-session, Git merge и обе истории; это доказательство runtime-контракта, а не реальная Windows/Git-сетевая приёмка. Будущая миграция не исполняется и оригинальный v2 не перезаписывается миграцией. |
+| M1 | Для valid V2 fixture `metadata-v2.arkita` записать SHA-256 исходника. Через UI открыть его, проверить fixture IDs и raw metadata, затем выполнить Save As в отдельный `metadata-v2-migrated-v4.arkita`. Проверить внутренний `formatVersion: 4`, закрыть и снова открыть результат; проверить IDs и metadata повторно. Сверить SHA-256 исходника до/после. | Открывается V4 candidate, но V2 исходник остаётся побайтно неизменным. V4 destination открывается повторно и сохраняет все fixture IDs и точный текст документации, ключей и значений свойств, включая пустые и whitespace values. Case/Unicode normalization не выполняется; порядок свойств, которого не было в исходной map-схеме, не обещается. |
+| M2 | Сделать два различимых изменения и выполнить Undo для второго; зафиксировать текущие значения/IDs, dirty state и SHA-256 bound source. По одному открыть невалидные записи из `metadata-invalid.json` (например, unsupported core v1/future v5, missing required documentation и duplicate property keys). После каждого отказа сверить исходное состояние, затем проверить пары Redo→Undo и Undo→Redo по ожидаемым состояниям, возвращаясь к исходному состоянию. | Каждый невалидный frozen input получает отказ с понятной причиной; текущая модель/document session и история не меняются, а bound source остаётся побайтно прежним. Следующие Undo/Redo переходы дают те же ожидаемые значения/IDs и dirty state. Валидный V3 не использовать как отрицательный случай. |
+| M3 | Для valid V3 fixture `metadata-v3.arkita` записать исходный SHA-256. Открыть через UI, проверить IDs и raw metadata, выполнить Save As в отдельный `metadata-v3-migrated-v4.arkita`. Проверить внутренний `formatVersion: 4`, закрыть и повторно открыть V4 destination, затем снова проверить IDs/metadata и SHA-256 оригинала. Сохранить отдельный лог четырёх metadata-contract suites на Windows. | V3 исходник остаётся побайтно неизменным; новый V4 файл после повторного открытия сохраняет все fixture IDs и точный текст документации, ключей и значений свойств. Не сравнивать сериализованные bytes V3 и V4: это разные native версии. Общие fixture-тесты покрывают runtime-контракт, но не заменяют Windows acceptance. |
+
+Для каждого M1–M3 результата отдельно указать release asset ID/name, его тип (NSIS installer или portable), source SHA, workflow run/attempt и package SHA-256. Статус каждого сценария — `PASS`, `FAIL` или `UNRUN`; причину блокировки записывать вместе с `UNRUN`. Если проверялись оба формата, у каждого отдельный результат; PASS одного не переносится на другой.
 
 ## 10. Самостоятельный SVG и native-сохранение
 
