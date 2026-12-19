@@ -609,9 +609,10 @@ function occurrenceContourFor(state) {
   return contourCache.read;
 }
 function relationshipsFor(state) {
+  if (state) return new Map(state.relationships.map(item => [item.id, item]));
   const store = model.store, revision = store.revision;
   if (relationshipCache?.store === store && relationshipCache.revision === revision) return relationshipCache.values;
-  state ??= store.snapshot;
+  state = store.snapshot;
   relationshipCache = { store, revision, values: new Map(state.relationships.map(item => [item.id, item])) };
   return relationshipCache.values;
 }
@@ -727,7 +728,7 @@ function renderCanvas(snapshot = null, entry = null, isolated = false) {
     ...state.junctions.map(item => [`junction:${item.id}`, item]),
     ...state.relationships.map(item => [`relationship:${item.id}`, item])
   ]);
-  const relationships = relationshipsFor(state);
+  const relationships = relationshipsFor(isolated ? state : null);
   // Match native ID order before the first save, including keyboard/anchor order.
   const connections = [...view.connections].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const children = [notationDefs(document)];

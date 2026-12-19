@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { setup, richLifecycleFixture, production } from './app-test-fixture.js';
 import { createStore } from '../../schemka-model-core/src/index.js';
 import { deserializeProjectFile, serializeProjectFile } from '../../schemka-model-io/src/project-file.js';
+import { createTemplate, createTemplateLibrary } from '../../schemka-model-io/src/templates.js';
 
 const nextTask = window => new Promise(resolve => window.setTimeout(resolve, 0));
 
@@ -12,6 +13,45 @@ function allIds(state) {
     .concat(state.views.flatMap(entry => entry.connections.flatMap(line => line.routePoints.filter(point => point.kind === 'anchor').map(point => point.id))))
     .filter(id => typeof id === 'string');
 }
+
+test(`${production ? 'production' : 'source'} foreign template preview uses its own relationships`, async t => {
+  const h = await setup(t);
+  const baselineBytes = await h.download();
+  const baselineState = deserializeProjectFile(baselineBytes);
+  const history = { summary: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled };
+  const dirty = h.$('file-state').dataset.dirty;
+  const fixture = richLifecycleFixture();
+  const relationship = fixture.state.relationships.find(item => item.id === fixture.relation.relationshipId);
+  const view = fixture.state.views.find(entry => entry.connections.some(item => item.relationshipId === relationship.id));
+  assert.ok(relationship && view);
+  relationship.label = 'Foreign template link';
+  assert.equal(baselineState.relationships.some(item => item.id === relationship.id), false, 'The preview relationship belongs only to the foreign template');
+  const name = 'QA foreign relationship template';
+  const template = createTemplate(fixture.state, { name, kind: 'model', keyViewId: view.view.id });
+  createTemplateLibrary(h.window.localStorage).put(template);
+
+  h.$('templates-button').click();
+  const option = [...h.$('template-choice').options].find(item => item.textContent.includes(name));
+  assert.ok(option, 'the foreign model template is available for preview');
+  h.change('template-choice', option.value);
+  const image = h.$('template-preview');
+  assert.equal(image.hidden, false);
+  const source = image.getAttribute('src');
+  assert.ok(source?.startsWith('data:image/svg+xml;charset=utf-8,'));
+  const preview = new h.window.DOMParser().parseFromString(decodeURIComponent(source.slice(source.indexOf(',') + 1)), 'image/svg+xml');
+  assert.equal(preview.querySelector('parsererror'), null);
+  assert.ok([...preview.querySelectorAll('.relationship-label')].some(item => item.textContent.includes(relationship.label)));
+  assert.equal(h.$('templates-feedback').textContent, '');
+
+  h.$('templates-close').click();
+  assert.equal(h.$('file-state').dataset.dirty, dirty);
+  assert.deepEqual({ summary: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled }, history);
+  assert.deepEqual(await h.download(), baselineBytes);
+  assert.equal(h.$('file-state').dataset.dirty, dirty);
+  assert.deepEqual({ summary: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled }, history);
+});
+
+
 
 test(`${production ? 'production' : 'source'} full-model template proposals survive deferred gallery teardown`, async t => {
   const h = await setup(t);
