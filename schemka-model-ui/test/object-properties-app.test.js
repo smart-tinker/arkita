@@ -36,7 +36,7 @@ function propertyScopeFixture() {
   fixture.state.elements.find(item => item.id === fixture.a.elementId).properties.push({ key: 'scope-key', value: 'semantic owner value' });
   const store = createStore(fixture.state), run = command => store.execute(command, store.revision).created;
   const folderId = run({ type: 'createFolder', name: 'Scoped folder' }).folderId;
-  const junction = run({ type: 'createJunctionAndOccurrence', viewId: fixture.viewId, junctionType: 'And', name: 'Scoped junction', bounds: { x: 620, y: 80, width: 60, height: 60 } });
+  const junction = run({ type: 'createJunctionAndOccurrence', viewId: fixture.viewId, junctionType: 'AndJunction', name: 'Scoped junction', bounds: { x: 620, y: 80, width: 60, height: 60 } });
   const visualNodeId = run({ type: 'createVisualNode', viewId: fixture.viewId, kind: 'note', name: 'Scoped note', text: 'Local drawing metadata', properties: [
     { key: 'scope-key', value: 'first visual value' }, { key: 'scope-key', value: '' }, { key: 'scope-key', value: 'last visual value' }
   ], bounds: { x: 620, y: 220, width: 180, height: 100 } }).visualNodeId;
