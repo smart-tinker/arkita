@@ -1089,7 +1089,7 @@
 
 #### A-ADV-057 — Отчёт результата и влияния импорта
 
-**Класс:** Independent. **Покрытие:** absent.
+**Класс:** Independent. **Исторический baseline:** absent в корпусе 0.5.1 из [coverage.json](https://github.com/smart-tinker/arkita/blob/6a4747dccc86276e9d82bf33cef940cd3bf6c474/docs/feature-corpus/coverage.json) на `d075e67c7ca6e7720f537102e245a59f53808b32`. **Текущая реализация:** implemented-in-code; приёмка остаётся `acceptance-pending`.
 
 **Источник:** Guide5.10 §Importing another Archi model / Show Status Dialog after importing, печатные стр.111–112.
 
@@ -1102,9 +1102,11 @@
 
 **Зависимости:** A-ADV-055.
 
-**Факт по коду:** Импорт другой произвольной native-модели в открытую с выбором области/свойств и отчётом отсутствует: обычный open заменяет документ. Существуют Git receive и трёхсторонний merge base/local/remote с preview конфликтов — это отдельный уже работающий поток, который следует переиспользовать где уместно, а не повторно строить Git. Правило «отсутствие в импортируемом файле не удаляет» не меняет намеренную передачу удалений в Git merge.
+**Текущий факт по main `6a4747dccc86276e9d82bf33cef940cd3bf6c474`:** Нативный `.arkita` merge в открытую модель имеет preview и однократный Apply. Отчёт показывает исходный и целевой ID; для изменённого отношения затронутые рисунки перечисляются по паре `viewId`/`connectionId` с именем вида. В тесте два вида имеют одинаковое имя, поэтому ID вида различает рисунки. После Apply отчёт совпадает с применённым снимком; отмена и Undo проверяют отсутствие частичной мутации и возврат исходных байтов. Это подтверждает source/test сценарий, но не установленную приёмку.
 
-**Доказательства:** [schemka-model-ui/index.html](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/index.html), [schemka-model-ui/src/file-actions.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/file-actions.js), [schemka-model-io/src/index.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-io/src/index.js), [schemka-model-core/src/format.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-core/src/format.js), [electron/main.mjs](https://github.com/smart-tinker/arkita/blob/main/electron/main.mjs), [electron/preload.cjs](https://github.com/smart-tinker/arkita/blob/main/electron/preload.cjs), [schemka-model-core/src/git-merge.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-core/src/git-merge.js), [schemka-model-ui/src/git-actions.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/git-actions.js), [electron/git-service.mjs](https://github.com/smart-tinker/arkita/blob/main/electron/git-service.mjs).
+**Текущее evidence на точном main (source/test и gates):** [индекс рисунков по виду и отношению](https://github.com/smart-tinker/arkita/blob/6a4747dccc86276e9d82bf33cef940cd3bf6c474/schemka-model-io/src/model-transfer.js#L20-L30), [native preview и source/target ID](https://github.com/smart-tinker/arkita/blob/6a4747dccc86276e9d82bf33cef940cd3bf6c474/schemka-model-io/src/model-transfer.js#L64-L107), [отчёт с ID и рисунками](https://github.com/smart-tinker/arkita/blob/6a4747dccc86276e9d82bf33cef940cd3bf6c474/schemka-model-ui/src/interchange-ui.js#L96-L108), [подключение UI](https://github.com/smart-tinker/arkita/blob/6a4747dccc86276e9d82bf33cef940cd3bf6c474/schemka-model-ui/src/app.js#L1518), [регрессия preview/Cancel/collision/Apply/Undo](https://github.com/smart-tinker/arkita/blob/6a4747dccc86276e9d82bf33cef940cd3bf6c474/schemka-model-ui/test/interchange-templates.test.js#L452), [merge #222](https://github.com/smart-tinker/arkita/commit/d708396d0ae115cdc6e7b74f35b9f3c86bac9add), [main CI 50491035918](https://github.com/smart-tinker/arkita/actions/runs/50491035918) и [CodeQL 50491035877](https://github.com/smart-tinker/arkita/actions/runs/50491035877) на `6a4747dccc86276e9d82bf33cef940cd3bf6c474`.
+
+**Ограничения:** Установленная Windows/native-file приёмка точного пакета остаётся `UNRUN`; производительность на большой модели не измерялась. Issue [#221](https://github.com/smart-tinker/arkita/issues/221) остаётся открытым. Историческая классификация baseline сохранена; текущий статус приёмки и `closed_criteria` не повышаются.
 
 #### A-ADV-058 — Явная политика пользовательских свойств при merge
 

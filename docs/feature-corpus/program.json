@@ -3,7 +3,7 @@
   "scope": "All applicable recorded Archi → Arkita requirements before final local Windows acceptance; no new exclusions by implementation difficulty.",
   "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
   "historical_baseline": "d075e67c7ca6e7720f537102e245a59f53808b32",
-  "updated_at": "2026-12-16",
+  "updated_at": "2026-12-19",
   "record_count": 339,
   "method": "Current release preparation separates source implementation from acceptance. previous_inventory preserves the prior eb643c46-era current_status/evidence/remaining/verification without rewriting coverage.json/cards. acceptance-pending does not mean implemented or accepted; follow implementation_ledger for current routes, tests and limits. closed_criteria still requires criterion-level exact-source checks and reviewed/merged PR evidence.",
   "issues": {
@@ -6124,14 +6124,20 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#interoperability",
-        "docs/feature-corpus/REVIEW-ISSUE-20-2026-11-15.md"
+        "schemka-model-io/src/model-transfer.js",
+        "schemka-model-ui/src/interchange-ui.js",
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/test/interchange-templates.test.js",
+        "https://github.com/smart-tinker/arkita/commit/d708396d0ae115cdc6e7b74f35b9f3c86bac9add",
+        "https://github.com/smart-tinker/arkita/actions/runs/50491035918",
+        "https://github.com/smart-tinker/arkita/actions/runs/50491035877",
+        "https://github.com/smart-tinker/arkita/issues/221"
       ],
-      "remaining": "The saved result report retains source/target IDs after apply and matches the applied changes. Installed Windows/native file acceptance remains UNRUN.",
+      "remaining": "Installed Windows/native-file acceptance on the exact package remains UNRUN; performance on a large model is unmeasured. Issue #221 remains open.",
       "issue": 54,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current main 6a4747dccc86276e9d82bf33cef940cd3bf6c474 contains the native .arkita merge preview and report, source/target ID mapping, affected drawings identified by view and connection, and a regression covering preview, Cancel, collision refusal, Apply, report persistence and Undo. PR #222 is source provenance (merged at d708396d0ae115cdc6e7b74f35b9f3c86bac9add). Current-main CI 50491035918 and CodeQL 50491035877 succeeded on 6a4747dccc86276e9d82bf33cef940cd3bf6c474. This is source/test evidence only. Keep current_status acceptance-pending, windows_acceptance unrun and closed_criteria empty; no criterion is closed by this update.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",

@@ -31,14 +31,14 @@
     "docs/feature-corpus/README.md": "1662e6f9c8f7030315108809c43754a8e091634bbc12053ac5794cda50108c7c",
     "docs/feature-corpus/ROADMAP.md": "ed7fb3f8d681ba19509dce9b2a575c205a708e7c4eddf3055e31aa69d0391f9c",
     "docs/feature-corpus/WINDOWS-ACCEPTANCE.md": "ce4c15096301e3808abf459961cc97edf47069ce24fd20af970e1dc774e0761b",
-    "docs/feature-corpus/advanced.md": "283ad167ce5f1a7c401776db996c3571800d6ab92678ab8839d15fe834824039",
+    "docs/feature-corpus/advanced.md": "c95550585ed53e1fb60e3e38fb9e26053811b5795451c064ffe1e385a3160da8",
     "docs/feature-corpus/coverage.json": "b685ecd17a0e087f1954fd1b6c4620555aad42ede65afc7ab70ba2a475800227",
     "docs/feature-corpus/editor.md": "e60e7b59e8d933caabff62d4a7ffac3e1be26bf2378e9f27677d7ffdad58d2cd",
     "docs/feature-corpus/extensions.md": "84fad63db3b616a7447e4bfc88785c78e9e8f9c3b2d2efac34caecea45b12390",
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "40d702af17ccd8261160b181e2618f73e8f7b5caf57d452451b6940829fde52c",
+    "docs/feature-corpus/program.json": "c62178bde6d5b8cdfa9b9e2d54070b256f241ded9cbf81ff832ab8bf7b8ba9d4",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
     "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "7288810313863ea66941ce16d939ba31a7cbe7781025033998c1ba572d8b252a"
   },
@@ -231,5 +231,20 @@
     "main_codeql": 49491145481,
     "main_ci_status": "success",
     "main_codeql_status": "success"
+  },
+  "issue20_a_adv_057_source_reconciliation": {
+    "updated_at": "2026-12-19",
+    "historical_baseline": "d075e67c7ca6e7720f537102e245a59f53808b32",
+    "main_sha": "6a4747dccc86276e9d82bf33cef940cd3bf6c474",
+    "main_tree": "78be99efb0088cbf2374f659d0ed330488a95c19",
+    "pr_222_merge": "d708396d0ae115cdc6e7b74f35b9f3c86bac9add",
+    "main_ci": 50491035918,
+    "main_codeql": 50491035877,
+    "source_status": "implemented-in-code",
+    "current_status": "acceptance-pending",
+    "windows_acceptance": "unrun",
+    "issue_221": "open",
+    "scope": "Current-main source/test reconciliation for A-ADV-057 only. The immutable 0.5.1 baseline and historical_status=absent are retained; no closed criterion or acceptance status is promoted.",
+    "remaining": "Exact-package installed Windows/native-file acceptance remains UNRUN; large-model performance is unmeasured."
   }
 }
