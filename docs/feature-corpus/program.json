@@ -1230,15 +1230,24 @@
       "title": "Панорамирование диаграммы мышью и Space",
       "family": "diagram",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-ui/src/viewport.js",
+        "schemka-model-ui/test/space-pan-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/354",
+        "https://github.com/smart-tinker/arkita/commit/3eecbd43894e76299434ab5407a3d8dfa6dc8523",
+        "https://github.com/smart-tinker/arkita/actions/runs/49775925572",
+        "https://github.com/smart-tinker/arkita/actions/runs/49775925469",
+        "https://github.com/smart-tinker/arkita/actions/runs/49775925491"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Physical pointer behavior, native text insertion, and installed Windows/native acceptance remain UNRUN; the source test checks event handling and model/history preservation.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Space с перетаскиванием и средняя кнопка работают независимо от начальной точки на объекте/пустом фоне; текстовый ввод не перехватывается.",
+        "Потеря фокуса и отпускание кнопок завершают режим без «залипания»; координаты модели и история не меняются."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and app-test evidence reviewed against exact main 5ef685c298867693ea7a88f7adc833dc702d3516. PR #354 merged as 3eecbd43894e76299434ab5407a3d8dfa6dc8523; its app test covers Space and middle-button pan over drawings and empty canvas, release and blur cleanup, uncanceled Space keydown in a text field, and exact saved bytes with unchanged model history. CI 49775925572, CodeQL 49775925469, and Dependency Review 49775925491 succeeded. This does not claim physical pointer or installed Windows/native acceptance.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1603,15 +1612,24 @@
       "title": "Групповое перемещение выбранных объектов",
       "family": "diagram",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-core/test/native-v4.test.js",
+        "https://github.com/smart-tinker/arkita/pull/348",
+        "https://github.com/smart-tinker/arkita/commit/ae877ba0e02970a45c6a5ea2c2f835d013f218db",
+        "https://github.com/smart-tinker/arkita/actions/runs/49757623618",
+        "https://github.com/smart-tinker/arkita/actions/runs/49757623573",
+        "https://github.com/smart-tinker/arkita/actions/runs/49757623438",
+        "https://github.com/smart-tinker/arkita/issues/366"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Renderer gesture and installed Windows/native acceptance remain UNRUN. #366 remains open as a separate provenance follow-up.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Каждый объект смещается один раз: выбранный потомок выбранного контейнера не получает двойное смещение; маршруты и подписи следуют определённым правилам.",
+        "Один завершённый жест даёт один Undo; отмена возвращает фигуры, маршруты и родителей полностью."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level core regression evidence reviewed against exact main 5ef685c298867693ea7a88f7adc833dc702d3516. PR #348 moves an explicitly selected nested parent and child once in both coordinates, preserves parent references, moves the internal route and label by the same vector, and verifies one undo entry, exact exported-byte restoration, and redo. CI 49757623618, CodeQL 49757623573, and Dependency Review 49757623438 succeeded. The legacy implementation_prs [29, 30, 33, 34, 35, 36, 37] are historical provenance only; #366 is the open provenance follow-up, not current criterion evidence or closed by this update. Current criterion evidence is PR #348. Renderer gesture and installed Windows/native acceptance remain UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -1809,15 +1827,25 @@
       "title": "Выбор между существующим и новым отношением",
       "family": "diagram",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-ui/src/typed-actions.js",
+        "schemka-model-ui/test/typed-actions.test.js",
+        "schemka-model-ui/test/notation-relationships-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/355",
+        "https://github.com/smart-tinker/arkita/commit/d625955ab2c71418064fe3a2508f17e4eba5e9cd",
+        "https://github.com/smart-tinker/arkita/actions/runs/50483346580",
+        "https://github.com/smart-tinker/arkita/actions/runs/50483346607",
+        "https://github.com/smart-tinker/arkita/actions/runs/50483346562"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The app regression uses JSDOM geometry stubs; it does not establish real browser layout. Installed Windows/native acceptance remains UNRUN.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Кандидаты различимы по ID, направлению и метаданным; совпадение концов и типа само по себе не объединяет разные отношения.",
+        "Reuse сохраняет relation ID, New получает новый ID; результат и отмена одинаково корректны при нескольких изображениях каждого конца."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level model and app-test evidence reviewed against exact main 5ef685c298867693ea7a88f7adc833dc702d3516. PR #355 distinguishes parallel relations by ID and metadata, exercises reuse with alternate endpoint occurrences and new relation creation, and follows the production Cancel button in both branches while asserting unchanged bytes, history, Undo, and Redo. CI 50483346580 passed on Ubuntu and Windows; CodeQL 50483346607 and Dependency Review 50483346562 succeeded. The JSDOM visibility stub does not establish real browser layout; installed Windows/native acceptance remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1836,15 +1864,25 @@
       "title": "Информация об отношении при наведении и фокусе",
       "family": "diagram",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/style.css",
+        "schemka-model-ui/test/browser-smoke.mjs",
+        "https://github.com/smart-tinker/arkita/pull/349",
+        "https://github.com/smart-tinker/arkita/commit/87557050cee478f7d468645c8455dffc4b4f6bc9",
+        "https://github.com/smart-tinker/arkita/actions/runs/50479220823",
+        "https://github.com/smart-tinker/arkita/actions/runs/50479220802",
+        "https://github.com/smart-tinker/arkita/actions/runs/50479220774"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Windows renderer smoke and installed native/screen-reader acceptance remain UNRUN; local notation explanation does not certify normative ArchiMate admissibility.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Подсказка различает одноимённые концы и доступна также без мыши; длинный текст не обрезает смысл.",
+        "Описание использует сведения поддерживаемой версии нотации и не выводит нормативную допустимость из одного только существования связи."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level source and Chromium evidence reviewed against exact main 5ef685c298867693ea7a88f7adc833dc702d3516. PR #349 exposes the complete relationship type, label, stored direction, endpoint concept/drawing IDs, and local notation markers through the accessible name and a visible tooltip on pointer hover or keyboard focus; wrapping rules preserve long text. It explicitly separates local notation cues from normative admissibility. Ubuntu Chromium passed; Windows renderer smoke was skipped. CI 50479220823, CodeQL 50479220802, and Dependency Review 50479220774 succeeded. Installed native/screen-reader acceptance remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2300,15 +2338,34 @@
       "title": "Порядок перекрывающихся изображений",
       "family": "diagram",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
+        "schemka-model-core/test/diagram-editing.test.js",
+        "schemka-model-ui/test/svg-export-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/337",
+        "https://github.com/smart-tinker/arkita/pull/351",
+        "https://github.com/smart-tinker/arkita/pull/361",
+        "https://github.com/smart-tinker/arkita/commit/52fb78905a6719fb580a6a29172040a32adbec4d",
+        "https://github.com/smart-tinker/arkita/commit/c1364c9293981f76521864c8455dffc4b4f6bc9",
+        "https://github.com/smart-tinker/arkita/commit/fc91074c105080f5ccabcb46d66f48145eb341cd",
+        "https://github.com/smart-tinker/arkita/actions/runs/49700177502",
+        "https://github.com/smart-tinker/arkita/actions/runs/49767306082",
+        "https://github.com/smart-tinker/arkita/actions/runs/50501653020",
+        "https://github.com/smart-tinker/arkita/actions/runs/49700177538",
+        "https://github.com/smart-tinker/arkita/actions/runs/49767306108",
+        "https://github.com/smart-tinker/arkita/actions/runs/50501653103",
+        "https://github.com/smart-tinker/arkita/actions/runs/49700177591",
+        "https://github.com/smart-tinker/arkita/actions/runs/49767306059",
+        "https://github.com/smart-tinker/arkita/actions/runs/50501653006"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows/native GUI acceptance remains UNRUN; runner installer verification does not count as interactive acceptance.",
       "issue": 48,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Группа выбранных объектов сохраняет внутренний порядок и правильную область родителя; одинаковые координаты не делают результат случайным.",
+        "После копирования view, сохранения и Undo порядок одинаков в редакторе и экспорте; недоступная команда не создаёт правку."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Criterion-level core and UI evidence reviewed against exact main 5ef685c298867693ea7a88f7adc833dc702d3516. PR #337 checks overlapping sibling order in the renderer and downloaded SVG, a no-op at the enabled stack boundary with unchanged bytes/history, duplicate-view order, Undo byte restoration, and reopening. PR #351 checks forward/backward/send-to-back with selected siblings and a child in another parent, preserving selected order, IDs, and parent bounds with one Undo and no-op byte/revision/history preservation. PR #361 adds distinct UI paths for Forward, Backward, and Send to back; compares canvas and SVG order, selection order, Undo restoration, and preserves duplicate-view/reopen assertions. The cited exact CI, CodeQL, and Dependency Review runs succeeded. Installed Windows/native GUI acceptance remains UNRUN.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -2332,11 +2389,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#clipboard"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current source/test routes are pinned above. Exact installed Windows acceptance for the original criterion remains UNRUN; this documentation correction does not close any criterion.",
       "issue": 51,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 9cc4e8eee9cc0ac8f51b953c146801dc170abfcd: source [fragment.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/src/fragment.js) (blob 60c34708d09b278025026a2029d4456311c205a4); tests [fragment.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/test/fragment.test.js) (blob e5cde917a531b31dcec5509aec11209646b1e000) and [fragment-clipboard-app.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/test/fragment-clipboard-app.test.js) (blob 0cc0a695501c8baa25e452596d4f35f01c5f0576). The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not verified public PR evidence for current clipboard behavior. Documentation-only source mapping; acceptance is not promoted.",
       "implementation_prs": [
         29,
         30,
@@ -2369,11 +2426,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#clipboard"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current source/test routes are pinned above. Installed Windows reuse/cross-view clipboard acceptance remains UNRUN; this documentation correction does not close any criterion.",
       "issue": 51,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 9cc4e8eee9cc0ac8f51b953c146801dc170abfcd: source [fragment.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/src/fragment.js) (blob 60c34708d09b278025026a2029d4456311c205a4), [portable-fragment.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/src/portable-fragment.js) (blob aa5c32c6a22aef4f6cf974d644c27ef291a7633b) and [fragment-clipboard.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/src/fragment-clipboard.js) (blob 4e8a3a560c3cf268d4b25301424579a940393f8a); tests [fragment.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/test/fragment.test.js) (blob e5cde917a531b31dcec5509aec11209646b1e000), [portable-fragment.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/test/portable-fragment.test.js) (blob 545a215a5f87cd661bccf380e317c78f5f1b8b34) and [fragment-clipboard-app.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/test/fragment-clipboard-app.test.js) (blob 0cc0a695501c8baa25e452596d4f35f01c5f0576). The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not verified public PR evidence for current clipboard behavior. Documentation-only source mapping; acceptance is not promoted.",
       "implementation_prs": [
         29,
         30,
@@ -2406,11 +2463,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#clipboard"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current source/test routes are pinned above. Installed Windows clone/cross-model acceptance remains UNRUN; this documentation correction does not close any criterion.",
       "issue": 51,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 9cc4e8eee9cc0ac8f51b953c146801dc170abfcd: source [portable-fragment.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/src/portable-fragment.js) (blob aa5c32c6a22aef4f6cf974d644c27ef291a7633b) and [fragment-clipboard.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/src/fragment-clipboard.js) (blob 4e8a3a560c3cf268d4b25301424579a940393f8a); tests [portable-fragment.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/test/portable-fragment.test.js) (blob 545a215a5f87cd661bccf380e317c78f5f1b8b34) and [fragment-clipboard-app.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/test/fragment-clipboard-app.test.js) (blob 0cc0a695501c8baa25e452596d4f35f01c5f0576). The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not verified public PR evidence for current clipboard behavior. Documentation-only source mapping; acceptance is not promoted.",
       "implementation_prs": [
         29,
         30,
@@ -11323,16 +11380,16 @@
     "publication": "not recorded"
   },
   "issue14_criterion_review": {
-    "updated_at": "2026-12-16",
+    "updated_at": "2026-12-19",
     "issue": 14,
-    "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
+    "review_base": "5ef685c298867693ea7a88f7adc833dc702d3516",
     "ledger": "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md",
     "ledger_status": "Historical inventory snapshot as of 2026-11-28; it is not the current per-record status counter.",
     "record_filter": "program.records where issue == 48",
     "issue_record_count": 40,
-    "accepted_records": 10,
-    "acceptance_pending_records": 30,
-    "accepted_clauses": 18,
+    "accepted_records": 15,
+    "acceptance_pending_records": 25,
+    "accepted_clauses": 28,
     "windows_acceptance_unrun_records": 40,
     "record_count": 339
   },

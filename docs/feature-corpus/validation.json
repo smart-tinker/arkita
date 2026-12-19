@@ -38,7 +38,7 @@
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "c62178bde6d5b8cdfa9b9e2d54070b256f241ded9cbf81ff832ab8bf7b8ba9d4",
+    "docs/feature-corpus/program.json": "a78fd96f3a34554cd547bf455941797bf0556b331d71070085a1ab7666f8e153",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
     "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "7288810313863ea66941ce16d939ba31a7cbe7781025033998c1ba572d8b252a"
   },
@@ -191,24 +191,26 @@
     }
   },
   "issue14_criterion_review_update": {
-    "updated_at": "2026-12-16",
+    "updated_at": "2026-12-19",
     "issue": 14,
-    "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
+    "review_base": "5ef685c298867693ea7a88f7adc833dc702d3516",
     "ledger": "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md",
     "ledger_status": "Historical inventory snapshot as of 2026-11-28; it is not the current per-record status counter.",
     "record_filter": "program.records where issue == 48",
     "program_record_count": 339,
     "issue_record_count": 40,
-    "accepted_records": 10,
-    "acceptance_pending_records": 30,
-    "accepted_clauses": 18,
+    "accepted_records": 15,
+    "acceptance_pending_records": 25,
+    "accepted_clauses": 28,
     "windows_acceptance_unrun_records": 40,
     "global_windows_acceptance": {
       "pass_records": 26,
       "unrun_records": 313
     },
-    "result": "10 of 40 issue-14 records are accepted, covering 18 clauses; 30 records remain acceptance-pending. Windows acceptance is UNRUN for all 40 issue-14 records. Globally, Windows acceptance is PASS for 26 records and UNRUN for 313.",
-    "scope": "GitHub-only issue #14 evidence update at exact main 26afafab4d4875abd28dddda89a8ba0e550482a4. Status counts use the 40 program records where issue==48: 10 accepted and 30 acceptance-pending; those ten accepted records cover 18 clauses. The linked 2026-11-28 criterion inventory is historical, not the current status counter. Preserve the other 329 program records and all 339 IDs/order, 9 exclusions and alias A-EDITOR-126 of A-ADV-020. Windows acceptance remains UNRUN for all 40 issue-14 records; globally 26 pass and 313 remain unrun. Keep all Windows fields unchanged. Main CI and CodeQL passed on this exact SHA. No native Windows/userVM acceptance is claimed."
+    "main_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/50515735554",
+    "main_codeql_run": "https://github.com/smart-tinker/arkita/actions/runs/50515735600",
+    "result": "15 of 40 issue-14 records are accepted, covering 28 clauses; 25 records remain acceptance-pending. Windows acceptance is UNRUN for all 40 issue-14 records. Globally, Windows acceptance is PASS for 26 records and UNRUN for 313.",
+    "scope": "GitHub-only issue #14 evidence update at exact main 5ef685c298867693ea7a88f7adc833dc702d3516. Five records (A-EDITOR-034, 046, 052, 053, 069) close their ten literal editor.md clauses with merged PR/source/test evidence. Preserve the other 35 issue-14 records and the other 334 program records; preserve all 339 IDs and their order, 9 exclusions and alias A-EDITOR-126 of A-ADV-020. The 2026-11-28 criterion review remains a historical inventory snapshot, not the current status counter. For A-EDITOR-046, implementation_prs [29, 30, 33, 34, 35, 36, 37] are historical provenance; current criterion evidence is PR #348 and open issue #366 remains a separate provenance follow-up, not closed here. Windows acceptance remains UNRUN for all 40 issue-14 records; globally 26 PASS and 313 UNRUN. All Windows fields are unchanged. Main CI and CodeQL succeeded on this exact SHA. No native Windows/userVM acceptance is claimed."
   },
   "issue9_a_editor_008_update": {
     "updated_at": "2026-12-14",
