@@ -230,3 +230,51 @@ test(mode + ' nesting quality separates relationship evidence from decorative gr
   assert.deepEqual(await h.download(), bytes);
   assert.deepEqual(stateOf(h), before);
 });
+
+
+test(mode + ' analysis shows incoming and outgoing links for an undrawn concept by exact ID without mutation', async t => {
+  const h = await setup(t), state = conceptProject();
+  const root = { ...structuredClone(state.elements[0]), id: id('el', 3), name: 'Analysis root' };
+  const sameName = 'Twin neighbor';
+  const first = { ...structuredClone(state.elements[0]), id: id('el', 4), name: sameName };
+  const second = { ...structuredClone(state.elements[0]), id: id('el', 5), name: sameName };
+  state.elements.push(root, first, second);
+  const makeLink = (number, type, source, target, label) => ({
+    ...structuredClone(state.relationships[0]),
+    id: id('rel', number), type, label,
+    source: { kind: 'element', id: source.id },
+    target: { kind: 'element', id: target.id },
+  });
+  const outgoing = makeLink(13, 'Flow', root, first, 'Outgoing test link');
+  const incoming = makeLink(14, 'Access', second, root, 'Incoming test link');
+  state.relationships.push(outgoing, incoming);
+  const bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  const before = stateOf(h), emptyViewId = state.views[1].view.id;
+  const emptyViewSelector = '[data-view-scope="tree"][data-view-id="' + emptyViewId + '"]';
+  assert.ok(h.document.querySelector(emptyViewSelector));
+  h.document.querySelector(emptyViewSelector).click();
+  assert.equal(h.document.querySelector(emptyViewSelector).getAttribute('aria-pressed'), 'true');
+  assert.equal(state.views[1].occurrences.some(item => item.concept.id === root.id), false);
+  select(h, 'element', 3);
+  h.$('model-analysis-button').click();
+  assert.ok(h.$('analysis-root').textContent.includes(root.id));
+  h.change('analysis-direction', 'both');
+  const outgoingRow = result(h, 'relationship', 13), incomingRow = result(h, 'relationship', 14);
+  const arrow = String.fromCodePoint(0x2192);
+  assert.ok(outgoingRow.textContent.includes('Flow'));
+  assert.ok(outgoingRow.textContent.includes(root.name + ' ' + arrow + ' ' + sameName));
+  assert.ok(outgoingRow.textContent.includes(outgoing.id));
+  assert.ok(incomingRow.textContent.includes('Access'));
+  assert.ok(incomingRow.textContent.includes(sameName + ' ' + arrow + ' ' + root.name));
+  assert.ok(incomingRow.textContent.includes(incoming.id));
+  assert.equal(first.name, second.name); assert.notEqual(first.id, second.id);
+  const graphIds = [...h.$('analysis-graph').querySelectorAll('[data-analysis-kind][data-analysis-id]')].map(item => item.dataset.analysisId).sort();
+  assert.deepEqual(graphIds, [root.id, first.id, second.id, outgoing.id, incoming.id].sort());
+  incomingRow.click();
+  assert.ok(h.$('analysis-root').textContent.includes(incoming.id));
+  assert.ok(h.$('analysis-root').textContent.includes('Access'));
+  assert.deepEqual(stateOf(h), before);
+  assert.deepEqual(await h.download(), bytes);
+  assert.deepEqual(stateOf(h), before);
+});
