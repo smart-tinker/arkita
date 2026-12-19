@@ -2332,11 +2332,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#clipboard"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current source/test routes are pinned above. Exact installed Windows acceptance for the original criterion remains UNRUN; this documentation correction does not close any criterion.",
       "issue": 51,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 9cc4e8eee9cc0ac8f51b953c146801dc170abfcd: source [fragment.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/src/fragment.js) (blob 60c34708d09b278025026a2029d4456311c205a4); tests [fragment.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/test/fragment.test.js) (blob e5cde917a531b31dcec5509aec11209646b1e000) and [fragment-clipboard-app.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/test/fragment-clipboard-app.test.js) (blob 0cc0a695501c8baa25e452596d4f35f01c5f0576). The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not verified public PR evidence for current clipboard behavior. Documentation-only source mapping; acceptance is not promoted.",
       "implementation_prs": [
         29,
         30,
@@ -2369,11 +2369,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#clipboard"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current source/test routes are pinned above. Installed Windows reuse/cross-view clipboard acceptance remains UNRUN; this documentation correction does not close any criterion.",
       "issue": 51,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 9cc4e8eee9cc0ac8f51b953c146801dc170abfcd: source [fragment.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/src/fragment.js) (blob 60c34708d09b278025026a2029d4456311c205a4), [portable-fragment.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/src/portable-fragment.js) (blob aa5c32c6a22aef4f6cf974d644c27ef291a7633b) and [fragment-clipboard.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/src/fragment-clipboard.js) (blob 4e8a3a560c3cf268d4b25301424579a940393f8a); tests [fragment.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/test/fragment.test.js) (blob e5cde917a531b31dcec5509aec11209646b1e000), [portable-fragment.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/test/portable-fragment.test.js) (blob 545a215a5f87cd661bccf380e317c78f5f1b8b34) and [fragment-clipboard-app.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/test/fragment-clipboard-app.test.js) (blob 0cc0a695501c8baa25e452596d4f35f01c5f0576). The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not verified public PR evidence for current clipboard behavior. Documentation-only source mapping; acceptance is not promoted.",
       "implementation_prs": [
         29,
         30,
@@ -2406,11 +2406,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#clipboard"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current source/test routes are pinned above. Installed Windows clone/cross-model acceptance remains UNRUN; this documentation correction does not close any criterion.",
       "issue": 51,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 9cc4e8eee9cc0ac8f51b953c146801dc170abfcd: source [portable-fragment.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/src/portable-fragment.js) (blob aa5c32c6a22aef4f6cf974d644c27ef291a7633b) and [fragment-clipboard.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/src/fragment-clipboard.js) (blob 4e8a3a560c3cf268d4b25301424579a940393f8a); tests [portable-fragment.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-core/test/portable-fragment.test.js) (blob 545a215a5f87cd661bccf380e317c78f5f1b8b34) and [fragment-clipboard-app.test.js](https://github.com/smart-tinker/arkita/blob/9cc4e8eee9cc0ac8f51b953c146801dc170abfcd/schemka-model-ui/test/fragment-clipboard-app.test.js) (blob 0cc0a695501c8baa25e452596d4f35f01c5f0576). The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not verified public PR evidence for current clipboard behavior. Documentation-only source mapping; acceptance is not promoted.",
       "implementation_prs": [
         29,
         30,
