@@ -2,6 +2,7 @@ import {createProject,createStore} from '../../schemka-model-core/src/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, richLifecycleFixture } from './app-test-fixture.js';
+import { viewpointGraph } from '../../schemka-model-core/fixtures/viewpoint-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/project-file.js';
 import { beginLayoutEdit, layoutHandle } from './notation-app-helpers.js';
 const dispatch = (h, id, type) => h.$(id).dispatchEvent(new h.window.Event(type, { bubbles: true, cancelable: true }));
@@ -143,6 +144,54 @@ test('quick type searches work in both orders, keep source-issued UNKNOWN and om
  const h=await setup(t),store=createStore(createProject('Quick source')),viewId=store.execute({type:'createView',name:'Source'},0).created.viewId,source=store.execute({type:'createElementAndOccurrence',viewId,elementType:'Product',name:'Product',bounds:{x:20,y:20,width:140,height:80}},store.revision).created.occurrenceId;await h.load(serializeProjectFile(store.snapshot));const before=await h.download();
  for(const order of ['element-first','relation-first']){h.$('diagram-quick-add').click();h.$('diagram-source').value=source;dispatch(h,'diagram-source','change');h.$('diagram-search-order').value=order;dispatch(h,'diagram-search-order','change');h.$('diagram-relationship-search').value='composition';dispatch(h,'diagram-relationship-search','input');h.$('diagram-search').value='deliverable';dispatch(h,'diagram-search','input');assert.deepEqual([...h.$('diagram-type').options].map(option=>option.value),['Deliverable']);assert.deepEqual([...h.$('diagram-relationship').options].map(option=>option.value),['Composition']);assert.match(h.$('diagram-combination-assessment').textContent,/UNKNOWN/);assert.equal(h.$('diagram-tools-apply').disabled,false);h.$('diagram-tools-cancel').click();assert.deepEqual(await h.download(),before);}
  h.$('diagram-quick-add').click();h.$('diagram-source').value=source;dispatch(h,'diagram-source','change');h.$('diagram-search').value='service';dispatch(h,'diagram-search','input');assert.ok(![...h.$('diagram-relationship').options].some(option=>option.value==='Specialization'));h.$('diagram-tools-cancel').click();assert.deepEqual(await h.download(),before);
+});
+
+test('Quick Add filters by viewpoint, agrees with the palette, and preserves hidden drawings on cancel', async t => {
+  const h = await setup(t), fixture = viewpointGraph(), entry = fixture.state.views[0], viewpointId = fixture.state.viewpoints[0].id;
+  delete entry.view.viewpointId;
+  const initial = Buffer.from(serializeProjectFile(fixture.state)); await h.load(initial);
+  h.document.querySelector(`[data-view-scope="tree"][data-view-id="${entry.view.id}"]`).click();
+  const history = () => ({ text: h.$('history-state').textContent, undo: h.$('undo').disabled, redo: h.$('redo').disabled, dirty: h.$('file-state').dataset.dirty });
+  const types = () => [...h.$('diagram-type').options].map(option => option.value);
+  const open = () => h.$('diagram-quick-add').click(), cancel = () => h.$('diagram-tools-cancel').click();
+  const device = () => h.$('canvas').querySelector(`[data-id="${fixture.draws.X}"]`);
+  const unboundBytes = await h.download(), unboundHistory = history();
+
+  assert.equal(h.$('create-device').hidden, false);
+  assert.equal(h.$('create-dataobject').hidden, false);
+  open(); assert.ok(types().includes('Device')); assert.ok(types().includes('DataObject'));
+  assert.equal(h.$('diagram-source').value, '', 'This Quick Add uses no relationship endpoint');
+  cancel(); assert.deepEqual(await h.download(), unboundBytes); assert.deepEqual(history(), unboundHistory);
+
+  h.change('viewpoint-binding', viewpointId);
+  const boundBytes = await h.download(), bound = deserializeProjectFile(boundBytes), expected = deserializeProjectFile(unboundBytes);
+  expected.views.find(item => item.view.id === entry.view.id).view.viewpointId = viewpointId;
+  assert.deepEqual(bound, expected, 'Applying the viewpoint changes only the intentional view binding');
+  const boundHistory = history(); assert.notDeepEqual(boundHistory, unboundHistory);
+  assert.equal(h.$('undo').disabled, false);
+  assert.equal(device(), null, 'The existing Device drawing is hidden in the projection');
+  assert.ok(bound.views.find(item => item.view.id === entry.view.id).occurrences.some(item => item.id === fixture.draws.X), 'The hidden drawing remains stored');
+  assert.equal(h.$('create-device').hidden, true);
+  assert.equal(h.$('create-dataobject').hidden, false);
+
+  open();
+  assert.ok(!types().includes('Device'), 'Quick Add excludes the viewpoint-hidden type');
+  assert.ok(types().includes('DataObject'), 'Quick Add retains an allowed type');
+  assert.equal(h.$('diagram-source').value, '');
+  cancel(); assert.deepEqual(await h.download(), boundBytes); assert.deepEqual(history(), boundHistory);
+
+  h.change('viewpoint-binding', '');
+  const clearedBytes = await h.download(), clearedHistory = history();
+  assert.deepEqual(clearedBytes, unboundBytes, 'Clearing the viewpoint restores the original model bytes');
+  assert.notDeepEqual(clearedHistory, boundHistory, 'Clearing is a separate intentional history action');
+  assert.ok(device(), 'The stored Device drawing is visible again');
+  assert.equal(h.$('create-device').hidden, false);
+  assert.equal(h.$('create-dataobject').hidden, false);
+  open(); assert.ok(types().includes('Device')); assert.ok(types().includes('DataObject'));
+  cancel(); assert.deepEqual(await h.download(), clearedBytes); assert.deepEqual(history(), clearedHistory);
+
+  h.$('undo').click(); assert.deepEqual(await h.download(), boundBytes, 'Undo restores viewpoint filtering');
+  h.$('undo').click(); assert.deepEqual(await h.download(), unboundBytes, 'A second Undo restores the original unbound view');
 });
 
 test('standard size is reachable, uses local defaults in preview and commits once with exact cancel and Undo', async t => {
