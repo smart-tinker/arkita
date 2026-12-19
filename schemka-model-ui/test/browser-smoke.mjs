@@ -135,6 +135,10 @@ async function verifyConnectionDetails(browser, url) {
     await page.locator('[data-command="inspector-button"]').click();
     await page.locator('#inspector-panel').waitFor({ state: 'visible' });
     const layoutToggle = page.locator('#layout-edit-toggle');
+    const advancedInspector = page.locator('#inspector-content details.inspector-advanced');
+    const advancedInspectorSummary = advancedInspector.locator(':scope > summary');
+    assert.equal(await advancedInspectorSummary.textContent(), 'Дополнительно', 'geometry controls are in the existing advanced inspector section');
+    if (!await advancedInspector.evaluate(element => element.open)) await advancedInspectorSummary.click();
     await layoutToggle.waitFor({ state: 'visible' });
     assert.equal(await page.locator('#stored-geometry').isChecked(), true, 'the synthetic bend uses the existing stored-route setting');
     await layoutToggle.click();
