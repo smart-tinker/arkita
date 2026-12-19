@@ -108,7 +108,13 @@ export function installObjectProperties({ document, model, openDialog, render, s
     catch { report('Объект для изменения свойств не найден', 'blocking'); return; }
     rows.length = 0; propertiesUI.fields.replaceChildren();
     for (const { key, value } of item.properties) addRow(key, value, true);
-    propertiesUI.reference.textContent = `«${item.name || item.label || '(без названия)'}» · ${concept.kind === 'project' ? 'Свойства всей модели.' : concept.kind === 'view' ? 'Свойства этого представления.' : 'Свойства общие для всех представлений объекта.'}`;
+    const scope = concept.kind === 'project' ? 'Свойства всей модели.' :
+      concept.kind === 'view' ? 'Свойства этого представления.' :
+        concept.kind === 'folder' ? 'Свойства этой папки модели.' :
+          (concept.kind === 'visualNode' || concept.kind === 'visualConnector')
+            ? 'Свойства этого рисунка только в этом представлении.'
+            : 'Свойства общие для всех представлений объекта.';
+    propertiesUI.reference.textContent = `«${item.name || item.label || '(без названия)'}» · ${scope}`;
     if (open(propertiesUI, { concept: { ...concept }, initial: item.properties })) (rows[0]?.name.input ?? add).focus();
   }
   function openSize(concept, occurrenceId) {
