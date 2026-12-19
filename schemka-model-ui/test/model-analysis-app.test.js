@@ -162,8 +162,71 @@ test(`${mode} newer worker requests replace older ones, errors retain completed 
   await h.load(bytes); assert.equal(pending.terminated, true); pending.complete(); assert.equal(h.$('analysis-graph').children.length, 0); assert.deepEqual(await h.download(), bytes);
 });
 
-test(`${mode} nesting quality shows exact view/drawing pair and current-rule relation evidence without silently repairing model`,async t=>{
- const h=await setup(t),state=conceptProject(),entry=state.views[0],parent=entry.occurrences[0],child=entry.occurrences.find(item=>item.concept.kind==='element'&&item.concept.id!==parent.concept.id);parent.bounds={x:0,y:0,width:800,height:600};child.bounds={x:40,y:80,width:160,height:90};child.parent={kind:'occurrence',id:parent.id};const bytes=Buffer.from(serializeProjectFile(state));await h.load(bytes);h.$('model-analysis-button').click();for(const input of h.document.querySelectorAll('[data-analysis-rule]'))input.checked=input.value==='nesting-review';h.$('analysis-quality-run').click();
- const row=h.$('analysis-quality-results').querySelector('[data-analysis-rule="nesting-review"]');assert.ok(row);assert.match(row.textContent,/Кандидат проверки вложенности/);for(const id of [entry.view.id,parent.id,child.id])assert.ok(row.textContent.includes(id));assert.match(row.textContent,/UNKNOWN/);
- const details=row.querySelector('details');assert.ok(details);details.open=true;details.dispatchEvent(new h.window.Event('toggle'));assert.match(details.textContent,/ALLOWED|FORBIDDEN|UNKNOWN/);assert.match(details.textContent,/C260/);assert.deepEqual(await h.download(),bytes);
+test(mode + ' nesting quality separates relationship evidence from decorative groups in same-name views without mutation', async t => {
+  const h = await setup(t), state = conceptProject(), [entry, repeated] = state.views;
+  const parent = entry.occurrences[0], child = entry.occurrences[1];
+  const relation = state.relationships[0];
+  assert.equal(relation.source.id, parent.concept.id);
+  assert.equal(relation.target.id, child.concept.id);
+  parent.bounds = { x: 0, y: 0, width: 800, height: 600 };
+  child.bounds = { x: 40, y: 80, width: 160, height: 90 };
+  child.parent = { kind: 'occurrence', id: parent.id };
+  assert.ok(entry.connections.some(item => item.relationshipId === relation.id));
+
+  const unrelated = { ...structuredClone(state.elements[1]), id: id('el', 3), name: 'Separate application component' };
+  state.elements.push(unrelated);
+  repeated.view.name = entry.view.name;
+  const copy = (item, number, parentRef, bounds) => ({
+    ...structuredClone(item), id: id('occ', number), parent: parentRef, bounds,
+  });
+  const repeatedParent = copy(parent, 101, null, parent.bounds);
+  const repeatedAllowed = copy(child, 102, { kind: 'occurrence', id: repeatedParent.id }, child.bounds);
+  const missing = copy(child, 103, { kind: 'occurrence', id: repeatedParent.id }, { x: 240, y: 80, width: 160, height: 90 });
+  missing.concept = { kind: 'element', id: unrelated.id };
+  const group = {
+    id: id('vnd', 1), kind: 'group', name: 'Decorative group', documentation: '',
+    properties: [], bounds: { x: 440, y: 80, width: 200, height: 180 }, zIndex: 0, parent: null, style: {},
+  };
+  const groupChild = copy(missing, 104, { kind: 'visualNode', id: group.id }, { x: 460, y: 100, width: 100, height: 70 });
+  repeated.occurrences = [repeatedParent, repeatedAllowed, missing, groupChild];
+  repeated.connections = [];
+  repeated.visualNodes = [group];
+  repeated.visualConnectors = [];
+  assert.equal(entry.view.name, repeated.view.name);
+  assert.notEqual(entry.view.id, repeated.view.id);
+  assert.equal(repeated.connections.length, 0);
+
+  const bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  const before = stateOf(h);
+  h.$('model-analysis-button').click();
+  for (const input of h.document.querySelectorAll('[data-analysis-rule]')) input.checked = input.value === 'nesting-review';
+  h.$('analysis-quality-run').click();
+  const rows = [...h.$('analysis-quality-results').querySelectorAll('[data-analysis-rule="nesting-review"]')];
+  assert.equal(rows.length, 3);
+  const rowFor = (viewId, parentId, childId) => rows.find(row => row.textContent.includes(
+    'Вид ' + viewId + ': родитель ' + parentId + ' → вложенный рисунок ' + childId + '.',
+  ));
+  const firstAllowed = rowFor(entry.view.id, parent.id, child.id);
+  const repeatedAllowedRow = rowFor(repeated.view.id, repeatedParent.id, repeatedAllowed.id);
+  const missingRow = rowFor(repeated.view.id, repeatedParent.id, missing.id);
+  assert.ok(firstAllowed); assert.ok(repeatedAllowedRow); assert.ok(missingRow);
+  for (const row of [firstAllowed, repeatedAllowedRow, missingRow]) assert.match(row.textContent, /Кандидат проверки вложенности/);
+  assert.match(missingRow.textContent, /Границы вложенного рисунка внутри родителя/);
+  assert.match(missingRow.textContent, /нет явного отношения.*кандидат для ручного рассмотрения, а не доказанная ошибка/i);
+  assert.match(missingRow.textContent, /UNKNOWN/);
+  assert.doesNotMatch(missingRow.textContent, /FORBIDDEN|ALLOWED/);
+  assert.equal(rows.some(row => row.textContent.includes(group.id) || row.textContent.includes(groupChild.id)), false);
+
+  const evidence = repeatedAllowedRow.querySelector('details');
+  assert.ok(evidence);
+  evidence.open = true;
+  evidence.dispatchEvent(new h.window.Event('toggle'));
+  assert.ok(evidence.textContent.includes(relation.id));
+  assert.match(evidence.textContent, /ALLOWED · Допустимое сочетание типов концов/);
+  assert.match(evidence.textContent, /C260/);
+  assert.match(h.$('analysis-quality-summary').textContent, /Ревизия 1\./);
+  assert.deepEqual(stateOf(h), before);
+  assert.deepEqual(await h.download(), bytes);
+  assert.deepEqual(stateOf(h), before);
 });
