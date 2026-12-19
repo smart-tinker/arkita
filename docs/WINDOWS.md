@@ -32,7 +32,7 @@
 
 ## Сборка NSIS-установщика
 
-Нужны Node.js 22.12+ и npm. Версии зависимостей закреплены в `package-lock.json`.
+Нужны Node.js и npm. Поддерживаемые версии Node.js: `22.22.2+` в линии `22.x`, `24.15.0+` в линии `24.x` или `26.0.0+`, согласно [engines в package.json](../package.json#L17-L19). Версии зависимостей закреплены в `package-lock.json`.
 
 ```sh
 npm ci --ignore-scripts
