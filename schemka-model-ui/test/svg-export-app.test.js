@@ -158,22 +158,23 @@ test('group z-order controls match the renderer and exported SVG through duplica
   assert.deepEqual(await h.download(), copied);
 
   const stepOrders = [
-    ['forward', ['Layer A', 'Layer C', 'Layer B', 'Layer D', 'Outside sibling']],
-    ['backward', ['Layer B', 'Layer A', 'Layer D', 'Layer C', 'Outside sibling']],
-    ['back', ['Layer B', 'Layer D', 'Layer A', 'Layer C', 'Outside sibling']]
+    ['forward', [a.occurrenceId, b.occurrenceId], ['Layer C', 'Layer A', 'Layer B', 'Layer D', 'Outside sibling']],
+    ['backward', [b.occurrenceId, d.occurrenceId], ['Layer B', 'Layer A', 'Layer D', 'Layer C', 'Outside sibling']],
+    ['back', [b.occurrenceId, d.occurrenceId], ['Layer B', 'Layer D', 'Layer A', 'Layer C', 'Outside sibling']]
   ];
-  for (const [direction, expected] of stepOrders) {
+  for (const [direction, selection, expected] of stepOrders) {
     await h.load(baseline);
     h.document.querySelector('[data-view-scope="tree"][data-view-id="' + viewId + '"]').click();
-    select(b.occurrenceId); select(d.occurrenceId, true);
-    assert.deepEqual(selectedOrder(), ['Layer B', 'Layer D']);
+    select(selection[0]); select(selection[1], true);
+    const selectedNames = selection.map(id => namesByOccurrenceId.get(id));
+    assert.deepEqual(selectedOrder(), selectedNames);
     h.$('diagram-tools-button').click();
     const button = h.$('diagram-order-' + direction);
     assert.ok(button); assert.equal(button.disabled, false);
     button.click();
     assert.deepEqual(canvasOrder(), expected);
     assert.deepEqual(await svgOrder(), expected);
-    assert.deepEqual(selectedOrder(), ['Layer B', 'Layer D']);
+    assert.deepEqual(selectedOrder(), selectedNames);
     h.$('undo').click();
     assert.deepEqual(await h.download(), baseline);
     assert.deepEqual(canvasOrder(), originalOrder);
