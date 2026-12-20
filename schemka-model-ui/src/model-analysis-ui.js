@@ -323,8 +323,11 @@ export function installModelAnalysis({ document, window, model, openDialog, rend
     const captured = report, current = () => report === captured && captured.revision === model.store.revision;
     const visible = report.rows.slice(0, reportPage * 100);
     for (const item of visible) {
+      const classification = item.decision
+        ? (diagnosticPresentation(item.decision).status === 'FORBIDDEN' ? 'Нарушение целостности · FORBIDDEN' : 'Нотация не установлена · UNKNOWN')
+        : (item.rule === 'nesting-review' ? 'Ручная проверка · UNKNOWN' : 'Рекомендация по качеству');
       const row = node('li'); row.dataset.analysisRule = item.rule;
-      row.append(node('strong', item.title), node('p', item.explanation));
+      row.append(node('strong', `${classification} · ${item.title}`), node('p', item.explanation));
       const targets = node('div'); let shown = 0;
       function showTargets() {
         if (!current()) return;
