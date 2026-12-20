@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, production } from './app-test-fixture.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
+import { viewpointDefinition, viewpointId } from '../../schemka-model-core/fixtures/viewpoint-project.js';
 import { fixtureId as id } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
 import { assertSvgExport } from '../src/svg-export.js';
@@ -42,6 +43,41 @@ test(`${mode} graph direction/type/depth/layout/zoom controls are read-only and 
   assert.equal(h.$('analysis-results').children.length, 0); assert.match(h.$('analysis-summary').textContent, /Корень скрыт/); assert.equal(h.$('analysis-generate').disabled, true);
   h.$('analysis-reset-filters').click(); assert.ok(h.$('analysis-results').children.length > 1);
   assert.deepEqual(stateOf(h), before); assert.deepEqual(await h.download(), Buffer.from(serializeProjectFile(state)));
+});
+
+test(mode + ' analysis viewpoint and element-type filters restore exact IDs without model edits', async t => {
+  const h = await setup(t), state = conceptProject();
+  state.elements[1].name = state.elements[0].name;
+  state.viewpoints = [{ id: viewpointId, ...viewpointDefinition() }];
+  const bytes = Buffer.from(serializeProjectFile(state)); await h.load(bytes); select(h, 'junction', 1); h.$('model-analysis-button').click();
+  const before = stateOf(h), resultIds = () => [...h.$('analysis-results').querySelectorAll('[data-analysis-result-id]')].map(item => item.dataset.analysisResultKind + ':' + item.dataset.analysisResultId).sort();
+  const allIds = [
+    'element:' + id('el', 1), 'element:' + id('el', 2), 'junction:' + id('jct', 1), 'junction:' + id('jct', 2),
+    ...[1, 2, 3, 4, 7, 11, 12].map(number => 'relationship:' + id('rel', number)),
+  ].sort();
+  const applicationOnlyIds = [
+    'element:' + id('el', 2), 'junction:' + id('jct', 1), 'junction:' + id('jct', 2),
+    ...[3, 4, 11, 12].map(number => 'relationship:' + id('rel', number)),
+  ].sort();
+  const unchanged = async () => { assert.deepEqual(stateOf(h), before); assert.deepEqual(await h.download(), bytes); };
+  assert.equal(state.elements[0].name, state.elements[1].name); assert.notEqual(state.elements[0].type, state.elements[1].type); assert.notEqual(state.elements[0].id, state.elements[1].id);
+  assert.deepEqual(resultIds(), allIds);
+  assert.ok(h.$('analysis-viewpoint').querySelector('option[value="' + viewpointId + '"]'));
+  h.change('analysis-viewpoint', viewpointId);
+  assert.match(h.$('analysis-summary').textContent, /Корень скрыт: исключён viewpoint/); assert.deepEqual(resultIds(), []);
+  await unchanged();
+  h.$('analysis-reset-filters').click(); assert.equal(h.$('analysis-viewpoint').value, '');
+  assert.deepEqual(resultIds(), allIds); await unchanged();
+
+  h.document.querySelector('.analysis-type-details').open = true;
+  const elementTypes = [...h.document.querySelectorAll('[data-analysis-type-kind="element"]')];
+  assert.ok(elementTypes.some(input => input.value === 'Grouping')); assert.ok(elementTypes.some(input => input.value === 'ApplicationComponent'));
+  for (const input of elementTypes) if (input.checked && input.value !== 'ApplicationComponent') input.click();
+  assert.deepEqual(elementTypes.filter(input => input.checked).map(input => input.value), ['ApplicationComponent']);
+  assert.deepEqual(resultIds(), applicationOnlyIds); assert.ok(resultIds().includes('element:' + id('el', 2))); assert.equal(resultIds().includes('element:' + id('el', 1)), false);
+  await unchanged();
+  h.$('analysis-reset-filters').click(); assert.ok(elementTypes.every(input => input.checked));
+  assert.deepEqual(resultIds(), allIds); await unchanged();
 });
 
 test(`${mode} generation preview lists relation endpoint closure, cancellation is inert, confirmed view reuses concepts and one Undo restores exact bytes`, async t => {
@@ -277,4 +313,166 @@ test(mode + ' analysis shows incoming and outgoing links for an undrawn concept 
   assert.deepEqual(stateOf(h), before);
   assert.deepEqual(await h.download(), bytes);
   assert.deepEqual(stateOf(h), before);
+});
+
+
+test(mode + ' deleting a pinned analysis root in the same model clears stale actions and one Undo restores exact bytes', async t => {
+  const h = await setup(t), state = conceptProject(), bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  const rootId = id('el', 1), otherId = id('el', 2), clean = stateOf(h);
+  select(h, 'element', 1); h.$('model-analysis-button').click(); h.$('analysis-pin').click();
+  assert.equal(h.$('analysis-pin').getAttribute('aria-pressed'), 'true');
+  const staleRoot = result(h, 'element', 1);
+  select(h, 'element', 2);
+  assert.ok(h.$('inspector-content').textContent.includes(otherId));
+  assert.ok(h.$('analysis-root').textContent.includes(rootId));
+  assert.equal(h.$('analysis-pin').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(stateOf(h), clean);
+  assert.deepEqual(await h.download(), bytes);
+  h.$('analysis-select').click();
+  assert.ok(h.$('inspector-content').textContent.includes(rootId));
+  assert.deepEqual(stateOf(h), clean);
+  assert.deepEqual(await h.download(), bytes);
+
+  const deleteButton = h.$('inspector-content').querySelector('.inspector-actions button.danger');
+  assert.ok(deleteButton);
+  assert.ok(deleteButton.textContent.includes('Удалить элемент из модели'));
+  deleteButton.click();
+  assert.equal(h.$('delete-dialog').open, true);
+  assert.match(h.$('delete-title').textContent, /Удалить элемент из всей модели/);
+  h.$('delete-confirm').click();
+
+  const afterDelete = await h.download(), deleted = deserializeProjectFile(afterDelete.toString());
+  assert.notDeepEqual(afterDelete, bytes);
+  assert.equal(deleted.elements.some(item => item.id === rootId), false);
+  assert.equal(stateOf(h).undo, false);
+  assert.equal(h.$('analysis-pin').getAttribute('aria-pressed'), 'true');
+  assert.match(h.$('analysis-root').textContent, /Объект удалён или недоступен/);
+  assert.ok(h.$('analysis-root').textContent.includes(rootId));
+  assert.equal(h.$('analysis-results').children.length, 0);
+  assert.equal(h.$('analysis-graph').children.length, 0);
+  assert.equal(h.$('analysis-summary').textContent, '');
+  for (const control of ['analysis-select', 'analysis-add', 'analysis-generate', 'analysis-export', 'analysis-copy', 'analysis-layout']) {
+    assert.equal(h.$(control).disabled, true, control);
+  }
+  assert.equal(h.$('inspector-content').textContent.includes(rootId), false);
+  const deletedState = stateOf(h);
+  staleRoot.click();
+  assert.match(h.$('analysis-root').textContent, /Объект удалён или недоступен/);
+  assert.deepEqual(stateOf(h), deletedState);
+  assert.deepEqual(await h.download(), afterDelete);
+
+  h.$('undo').click();
+  assert.deepEqual(await h.download(), bytes);
+  assert.equal(stateOf(h).undo, true);
+  assert.equal(stateOf(h).redo, false);
+  assert.ok(h.$('analysis-root').textContent.includes(rootId));
+  assert.equal(h.$('analysis-pin').getAttribute('aria-pressed'), 'true');
+  assert.ok(h.$('analysis-results').children.length > 0);
+});
+
+test(mode + ' analysis result Add to current view creates a fresh occurrence with the same concept and Undo restores exact bytes', async t => {
+  const h = await setup(t), state = conceptProject(), bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  const before = stateOf(h);
+  assert.deepEqual(await h.download(), bytes);
+  assert.deepEqual(stateOf(h), before);
+
+  select(h, 'element', 1);
+  h.$('model-analysis-button').click();
+  result(h, 'element', 2).click();
+  assert.equal(h.$('analysis-add').disabled, false);
+  h.$('analysis-add').click();
+
+  const after = await h.download(), next = deserializeProjectFile(after.toString()), original = deserializeProjectFile(bytes.toString());
+  assert.notDeepEqual(after, bytes);
+  const originalIds = new Set(original.views[0].occurrences.map(item => item.id));
+  const added = next.views[0].occurrences.filter(item => !originalIds.has(item.id));
+  assert.equal(added.length, 1);
+  assert.equal(added[0].concept.kind, 'element');
+  assert.equal(added[0].concept.id, id('el', 2));
+  assert.deepEqual(next.elements, original.elements);
+  assert.deepEqual(next.relationships, original.relationships);
+  assert.equal(h.$('undo').disabled, false);
+
+  h.$('undo').click();
+  assert.deepEqual(await h.download(), bytes);
+  assert.equal(h.$('undo').disabled, true);
+  assert.equal(h.$('file-state').dataset.dirty, 'false');
+});
+
+function analysisAddRelationshipProject() {
+  const state = conceptProject(), current = state.views[0], other = state.views[1];
+  const source = current.occurrences.find(item => item.concept.kind === 'element' && item.concept.id === id('el', 1));
+  const target = current.occurrences.find(item => item.concept.kind === 'junction' && item.concept.id === id('jct', 1));
+  const duplicate = (drawing, number, x, zIndex) => ({ ...structuredClone(drawing), id: id('occ', number), bounds: { ...drawing.bounds, x, y: drawing.bounds.y + 180 }, zIndex });
+  current.occurrences.push(duplicate(source, 200, 700, 20), duplicate(target, 201, 850, 21));
+  other.occurrences.push(duplicate(source, 202, 400, 20), duplicate(target, 203, 550, 21));
+  current.connections = current.connections.filter(item => item.relationshipId !== id('rel', 2));
+  return state;
+}
+
+function endpointChoice(dialog, conceptName) {
+  const label = [...dialog.querySelectorAll('label')].find(item => item.textContent.includes('Рисунок конца: ' + conceptName));
+  assert.ok(label, 'Expected endpoint chooser for ' + conceptName);
+  return label.querySelector('select');
+}
+
+test(mode + ' analysis dock Add to current view restricts endpoint choices, Cancel is inert and Apply binds the chosen drawings', async t => {
+  const h = await setup(t), state = analysisAddRelationshipProject(), bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  const before = stateOf(h);
+  select(h, 'element', 1);
+  h.$('model-analysis-button').click();
+  result(h, 'relationship', 2).click();
+  assert.equal(h.$('analysis-add').disabled, false);
+  h.$('analysis-add').click();
+  const dialog = h.$('related-drawings-dialog');
+  assert.equal(dialog.open, true);
+  assert.ok([...h.$('related-drawings-list').options].some(item => item.value === id('rel', 2) && item.selected));
+  h.$('related-drawings-preview').click();
+
+  const source = endpointChoice(dialog, 'Grouping 1'), target = endpointChoice(dialog, 'AndJunction 1');
+  assert.deepEqual([...source.options].map(item => item.value).sort(), [id('occ', 1), id('occ', 200)].sort());
+  assert.deepEqual([...target.options].map(item => item.value).sort(), [id('occ', 3), id('occ', 201)].sort());
+  assert.equal([...source.options].some(item => item.value === id('occ', 202)), false);
+  assert.equal([...target.options].some(item => item.value === id('occ', 203)), false);
+
+  h.$('related-drawings-cancel').click();
+  assert.equal(dialog.open, false);
+  assert.deepEqual(stateOf(h), before);
+  assert.deepEqual(await h.download(), bytes);
+  assert.deepEqual(stateOf(h), before);
+
+  h.$('analysis-add').click();
+  assert.equal(dialog.open, true);
+  h.$('related-drawings-preview').click();
+  endpointChoice(dialog, 'Grouping 1').value = id('occ', 200);
+  endpointChoice(dialog, 'Grouping 1').dispatchEvent(new h.window.Event('change', { bubbles: true }));
+  endpointChoice(dialog, 'AndJunction 1').value = id('occ', 201);
+  endpointChoice(dialog, 'AndJunction 1').dispatchEvent(new h.window.Event('change', { bubbles: true }));
+  assert.equal(h.$('related-drawings-apply').disabled, true);
+  h.$('related-drawings-preview').click();
+  assert.equal(h.$('related-drawings-apply').disabled, false);
+  h.$('related-drawings-apply').click();
+  assert.equal(dialog.open, false);
+
+  const after = await h.download(), next = deserializeProjectFile(after.toString()), original = deserializeProjectFile(bytes.toString());
+  assert.notDeepEqual(after, bytes);
+  assert.deepEqual(next.elements, original.elements);
+  assert.deepEqual(next.relationships, original.relationships);
+  assert.deepEqual(next.views[0].occurrences, original.views[0].occurrences);
+  const connections = next.views[0].connections.filter(item => item.relationshipId === id('rel', 2));
+  assert.equal(connections.length, 1);
+  assert.equal(connections[0].source.kind, 'occurrence');
+  assert.equal(connections[0].source.id, id('occ', 200));
+  assert.equal(connections[0].target.kind, 'occurrence');
+  assert.equal(connections[0].target.id, id('occ', 201));
+  assert.equal(original.views[0].connections.some(item => item.id === connections[0].id), false);
+  assert.equal(h.$('undo').disabled, false);
+
+  h.$('undo').click();
+  assert.deepEqual(await h.download(), bytes);
+  assert.equal(h.$('undo').disabled, true);
+  assert.equal(h.$('file-state').dataset.dirty, 'false');
 });
