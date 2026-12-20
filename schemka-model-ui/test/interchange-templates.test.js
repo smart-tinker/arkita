@@ -228,9 +228,55 @@ test('XLSX export requires declared loss consent and native success never marks 
  const h=setup(t);h.model.execute({type:'renameProject',name:'Unsaved'});h.change('interchange-action','xlsx');h.$('interchange-prepare').click();await tick();assert.equal(h.$('interchange-apply').disabled,true);const before=h.capture();h.change('interchange-loss-consent',true,true);h.$('interchange-apply').click();await tick();assert.equal(h.calls[0][0],'save');assert.equal(h.calls[0][1],'xlsx');assert.deepEqual(h.capture(),before);
 });
 
-test('template gallery preview and cancel are readonly; local collection persists and new model is an unsaved proposal',async t=>{
- const h=setup(t,'templates'),before=h.capture();assert.ok(h.$('template-choice').options.length>=2);h.change('template-choice','builtin:tpl-00000000-0000-4000-8000-000000000002');assert.match(h.$('template-preview').src,/data:image\/svg/);assert.deepEqual(h.capture(),before);
- h.change('template-name','Reusable');h.$('template-save-current').click();assert.match(h.$('template-choice').textContent,/Reusable/);assert.ok(h.dom.window.localStorage.getItem('arkita.templates.v1'));h.$('template-new').click();const proposed=h.calls.find(call=>call[0]==='propose')[1];assert.equal(proposed.source,'template');assert.equal(proposed.unsaved,true);assert.deepEqual(h.capture(),before);
+test('template gallery saves a custom profile in the local reusable model template',async t=>{
+ const h=setup(t,'templates');
+ const profileId=h.model.execute({type:'createCustomizationProfile',definition:{name:'Reusable profile',purpose:'attributes',targets:[{kind:'element',type:'ApplicationComponent'}],attributes:{enabled:{type:'Boolean',default:true}}}}).created.profileId;
+ const elementId=h.model.execute({type:'createElementInModel',elementType:'ApplicationComponent',name:'Profiled element'}).created.elementId;
+ h.model.execute({type:'setProfileApplication',concept:{kind:'element',id:elementId},profileId,values:{enabled:false}});
+ const before=h.capture();assert.ok(h.$('template-choice').options.length>=2);h.change('template-choice','builtin:tpl-00000000-0000-4000-8000-000000000002');assert.match(h.$('template-preview').src,/data:image\/svg/);assert.deepEqual(h.capture(),before);
+ h.$('template-name').closest('details').open=true;h.change('template-name','Reusable');h.$('template-save-current').click();assert.match(h.$('template-choice').textContent,/Reusable/);
+ const saved=createTemplateLibrary(h.dom.window.localStorage).list().templates.find(item=>item.metadata.name==='Reusable');assert.ok(saved);
+ assert.deepEqual(saved.snapshot.customizationProfiles,h.store.snapshot.customizationProfiles);
+ assert.deepEqual(saved.snapshot.elements.find(item=>item.id===elementId).profileApplications,[{profileId,values:{enabled:false}}]);
+ h.$('template-new').click();const proposed=h.calls.find(call=>call[0]==='propose')[1];assert.equal(proposed.source,'template');assert.equal(proposed.unsaved,true);
+ const proposedModel=deserializeProjectFile(proposed.bytes),proposedProfile=proposedModel.customizationProfiles.find(item=>item.name==='Reusable profile');assert.ok(proposedProfile);
+ assert.deepEqual(proposedModel.elements.find(item=>item.name==='Profiled element').profileApplications,[{profileId:proposedProfile.id,values:{enabled:false}}]);assert.deepEqual(h.capture(),before);
+});
+
+test('template category rename and delete preserve template content; failed storage write preserves the prior library',t=>{
+ const h=setup(t,'templates'),before=h.capture(),storage=h.dom.window.localStorage,library=()=>createTemplateLibrary(storage).list();
+ h.$('template-name').closest('details').open=true;
+ h.$('template-name').value='Primary';h.$('template-categories').value='Alpha, Beta';h.$('template-save-current').click();
+ h.$('template-name').value='Control';h.$('template-categories').value='Stable';h.$('template-save-current').click();
+ assert.deepEqual(h.capture(),before);
+ const initial=library(),original=new Map(initial.templates.map(item=>{const metadata={...item.metadata};delete metadata.categories;return[item.metadata.name,{metadata,bytes:Buffer.from(serializeProjectFile(item.snapshot))}];}));
+ assert.deepEqual([...initial.categories].sort(),['Alpha','Beta','Stable']);
+ assert.deepEqual(initial.templates.find(item=>item.metadata.name==='Primary').metadata.categories,['Alpha','Beta']);
+ assert.deepEqual(initial.templates.find(item=>item.metadata.name==='Control').metadata.categories,['Stable']);
+ const assertContentsUnchanged=templates=>{assert.equal(templates.length,original.size);for(const item of templates){const saved=original.get(item.metadata.name),metadata={...item.metadata};delete metadata.categories;assert.ok(saved);assert.deepEqual(metadata,saved.metadata);assert.deepEqual(Buffer.from(serializeProjectFile(item.snapshot)),saved.bytes);}};
+ h.$('template-category-name').closest('details').open=true;
+ h.$('template-category-name').value='Alpha';h.$('template-category-next').value='Renamed';h.$('template-category-rename').click();
+ h.$('templates-close').click();h.ui.open();
+ let after=library();assert.deepEqual([...after.categories].sort(),['Beta','Renamed','Stable']);
+ assert.deepEqual(after.templates.find(item=>item.metadata.name==='Primary').metadata.categories,['Renamed','Beta']);
+ assert.deepEqual(after.templates.find(item=>item.metadata.name==='Control').metadata.categories,['Stable']);assertContentsUnchanged(after);
+ h.change('template-category-filter','Renamed');
+ const filtered=[...h.$('template-choice').options].map(item=>item.textContent);assert.ok(filtered.some(text=>text.includes('Primary')));assert.equal(filtered.some(text=>text.includes('Control')),false);
+ h.change('template-category-filter','');h.$('template-category-name').value='Beta';h.$('template-category-delete').click();
+ h.$('templates-close').click();h.ui.open();
+ after=library();assert.deepEqual([...after.categories].sort(),['Renamed','Stable']);
+ assert.deepEqual(after.templates.find(item=>item.metadata.name==='Primary').metadata.categories,['Renamed']);
+ assert.deepEqual(after.templates.find(item=>item.metadata.name==='Control').metadata.categories,['Stable']);assertContentsUnchanged(after);
+ assert.equal([...h.$('template-category-filter').options].some(item=>item.value==='Beta'),false);
+ const previous=storage.getItem('arkita.templates.v1'),prototype=h.dom.window.Storage.prototype,descriptor=Object.getOwnPropertyDescriptor(prototype,'setItem');
+ Object.defineProperty(prototype,'setItem',{...descriptor,value:function(key,value){if(this===storage&&key==='arkita.templates.v1')throw new Error('Synthetic storage write failure');return descriptor.value.call(this,key,value);}});
+ try{h.$('template-category-name').value='Renamed';h.$('template-category-next').value='Failed';h.$('template-category-rename').click();}
+ finally{Object.defineProperty(prototype,'setItem',descriptor);}
+ assert.equal(storage.getItem('arkita.templates.v1'),previous);assert.equal(h.$('templates-feedback').textContent,'Synthetic storage write failure');
+ after=library();assert.deepEqual([...after.categories].sort(),['Renamed','Stable']);
+ assert.deepEqual(after.templates.find(item=>item.metadata.name==='Primary').metadata.categories,['Renamed']);
+ assert.deepEqual(after.templates.find(item=>item.metadata.name==='Control').metadata.categories,['Stable']);assertContentsUnchanged(after);
+ assert.deepEqual(h.capture(),before);
 });
 
 test('board insertion is explicitly previewed, independent, one Undo; disabling tools preserves existing boards',async t=>{

@@ -125,4 +125,26 @@ test(`${production ? 'production' : 'source'} full-model template proposals surv
   assert.deepEqual(repeated, [], `the first template instance remaps model, drawing and resource IDs: ${repeated.join(', ')}`);
   const shared = allIds(instances[1]).filter(id => sourceIds.has(id) || firstIds.has(id));
   assert.deepEqual(shared, [], `the second template instance has IDs disjoint from source and first instance: ${shared.join(', ')}`);
+
+  const firstInstanceBytes = Buffer.from(serializeProjectFile(instances[0]));
+  const libraryBefore = h.window.localStorage.getItem('arkita.templates.v1');
+  const templateBefore = createTemplateLibrary(h.window.localStorage).list().templates.find(item => item.metadata.name === 'QA reusable full model');
+  assert.ok(templateBefore);
+  const templateBytes = Buffer.from(serializeProjectFile(templateBefore.snapshot));
+  const secondBeforeBytes = Buffer.from(await h.download());
+  const secondBefore = deserializeProjectFile(secondBeforeBytes);
+  const editedName = 'Edited second template instance';
+  h.$('project-name').click();
+  const input = h.document.querySelector('.inline-editor input'); assert.ok(input);
+  input.value = editedName; input.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  const apply = h.document.querySelector('.inline-editor button[aria-label="Применить имя"]'); assert.ok(apply); apply.click();
+  const secondAfterBytes = Buffer.from(await h.download());
+  const expectedSecond = structuredClone(secondBefore); expectedSecond.project.name = editedName;
+  assert.deepEqual(deserializeProjectFile(secondAfterBytes), expectedSecond);
+  assert.notDeepEqual(secondAfterBytes, secondBeforeBytes);
+  assert.deepEqual(Buffer.from(serializeProjectFile(instances[0])), firstInstanceBytes);
+  assert.equal(h.window.localStorage.getItem('arkita.templates.v1'), libraryBefore);
+  const templateAfter = createTemplateLibrary(h.window.localStorage).list().templates.find(item => item.metadata.name === 'QA reusable full model');
+  assert.ok(templateAfter);
+  assert.deepEqual(Buffer.from(serializeProjectFile(templateAfter.snapshot)), templateBytes);
 });
