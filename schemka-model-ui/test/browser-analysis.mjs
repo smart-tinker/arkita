@@ -26,7 +26,7 @@ try {
     server.on('error', reject); server.on('exit', code => reject(Error(`Server exited: ${code}`)));
   });
   context = await chromium.launchPersistentContext(profile, { executablePath: process.env.CHROMIUM_PATH || undefined, headless: true,
-    chromiumSandbox: process.env.ARKITA_CHROMIUM_SANDBOX !== '0', viewport: { width: 1440, height: 960 }, acceptDownloads: true,
+    chromiumSandbox: process.env.ARKITA_CHROMIUM_SANDBOX !== '0' && !(process.env.ARKITA_CHROMIUM_SANDBOX === undefined && process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux'), viewport: { width: 1440, height: 960 }, acceptDownloads: true,
     args: ['--disable-background-networking', '--disable-component-update', '--disable-sync'] });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
   // Enforce the Desktop asset policy in Chrome, remapping only its local protocol/path.
