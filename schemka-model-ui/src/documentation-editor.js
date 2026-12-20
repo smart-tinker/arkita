@@ -34,7 +34,7 @@ export function installDocumentationEditor({ document, model, session = null, op
       const note = document.createElement('p');
       note.className = 'inline-note';
       note.setAttribute('role', 'note');
-      note.textContent = 'Markdown форматируется в этом просмотре и в HTML-отчёте. Имена и подписи диаграмм остаются обычным текстом; SVG, PNG, PDF и печать документацию не включают. Ссылки в HTML-отчёте кликабельны только при включённой настройке.';
+      note.textContent = 'Markdown форматируется в предпросмотре и HTML-отчёте; имена и подписи диаграмм остаются обычным текстом. Экспорт SVG/PNG/PDF и печать диаграммы не включают документацию. HTML-отчёт может её включать; его можно распечатать или сохранить в PDF. Внешние ссылки в HTML-отчёте кликабельны только при включённой настройке.';
       preview.append(note);
       if (preview.querySelector('.file-link-refused')) {
         const feedback = document.createElement('p');

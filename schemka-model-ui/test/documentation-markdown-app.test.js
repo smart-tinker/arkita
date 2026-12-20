@@ -29,7 +29,7 @@ test('app: a file URL in the Markdown preview is explained without host calls or
   assert.equal(preview.querySelector('a[href]'), null, 'file links stay inert and their address remains selectable text');
   preview.dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.equal(calls.length, 0, 'Viewing or clicking the rendered file-link text never crosses the host boundary');
-  const feedback = preview.querySelector('.inline-note');
+  const feedback = preview.querySelector('[role="alert"]');
   assert.ok(feedback, 'The active Markdown preview explains why the file link cannot open');
   assert.equal(feedback.hidden, false);
   assert.equal(feedback.getAttribute('role'), 'alert');
@@ -78,7 +78,7 @@ test('app: preview refusal follows parsed Markdown link targets, not file-like t
       viewId: h.document.querySelector('#view-tabs [aria-selected="true"]').dataset.viewId,
     };
     h.$('documentation-view').click();
-    shown.push({ case: cases[index][0], visible: Boolean(preview.querySelector('.inline-note')) });
+    shown.push({ case: cases[index][0], visible: Boolean(preview.querySelector('[role="alert"]')) });
   }
   dialog.dispatchEvent(new h.window.Event('cancel', { cancelable: true }));
   assert.equal(dialog.open, false);
@@ -126,10 +126,7 @@ test('empty Markdown preview is accessible, transient, and stays out of saved da
   assert.equal(h.document.activeElement, preview);
   assert.ok(emptyText);
   assert.match(emptyText.textContent, /пуст.*Редактировать/);
-  assert.ok(note);
-  assert.match(note.textContent, /HTML-отчёте/);
-  assert.match(note.textContent, /обычным текстом/);
-  assert.match(note.textContent, /SVG, PNG, PDF и печать/);
+  assert.equal(note.textContent, 'Markdown форматируется в предпросмотре и HTML-отчёте; имена и подписи диаграмм остаются обычным текстом. Экспорт SVG/PNG/PDF и печать диаграммы не включают документацию. HTML-отчёт может её включать; его можно распечатать или сохранить в PDF. Внешние ссылки в HTML-отчёте кликабельны только при включённой настройке.');
 
   h.$('documentation-edit').click();
   h.change('documentation-value', '# Черновик\n\n**Markdown**');
@@ -151,7 +148,17 @@ test('empty Markdown preview is accessible, transient, and stays out of saved da
   const saved = deserializeProjectFile(after);
   assert.equal(saved.elements.find(item => item.id === state.elements[0].id).documentation, original);
   assert.deepEqual([...saved.elements.map(item => item.name), ...saved.relationships.map(item => item.label)], labels);
-  const report = generateHtmlReport(saved, { revision: 1, generatedAt: '2026-01-01T00:00:00.000Z' });
+  const reportOptions = { revision: 1, generatedAt: '2026-01-01T00:00:00.000Z' };
+  const report = generateHtmlReport(saved, reportOptions);
   assert.ok(!report.includes(emptyText.textContent), 'The preview-only empty state never enters the HTML report');
   assert.ok(!report.includes(note.textContent), 'Preview guidance never enters the HTML report');
+  const reportWithDocs = {
+    ...saved,
+    elements: saved.elements.map(item => item.id === state.elements[0].id
+      ? { ...item, documentation: '**HTML report documentation**' }
+      : item),
+  };
+  const printableReport = generateHtmlReport(reportWithDocs, reportOptions);
+  assert.match(printableReport, /<strong>HTML report documentation<\/strong>/);
+  assert.match(printableReport, /@media print/, 'The report containing documentation is available to the browser print path');
 });
