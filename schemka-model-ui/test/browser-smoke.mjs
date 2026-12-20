@@ -162,7 +162,7 @@ async function verifyConnectionDetails(browser, url) {
       const dialog = page.locator('#preferences-dialog');
       const checkbox = dialog.locator('#preferences-behavior-selectionEffect');
       await dialog.waitFor({ state: 'visible' });
-      const section = dialog.locator('details').filter({ has: checkbox });
+      const section = checkbox.locator('xpath=ancestor::details[1]');
       if (!await section.evaluate(element => element.open)) await section.locator(':scope > summary').click();
       return { dialog, checkbox };
     };
