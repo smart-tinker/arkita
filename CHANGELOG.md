@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0-alpha.3 — MINOR candidate
+
+- Candidate version for the current `main` snapshot following alpha.2. The bump itself changes only application version metadata; lockfile dependency resolutions and model formats are unchanged.
+- The exact package, installed Windows acceptance and owner publication decision remain separate gates; see [issue #200](https://github.com/smart-tinker/arkita/issues/200).
+
 ## 0.7.0 — 2026-10-29
 
 - Consolidate the agreed RC1–RC5 scope: supported Archi import with diagnostics
