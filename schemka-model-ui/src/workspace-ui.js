@@ -77,7 +77,7 @@ const MENU_HELP_TOPICS = new Map([
   ['about-button', 'overview'],
 ]);
 
-export function helpContext(element) {
+export function helpContext(element, selection = null) {
   if (element?.closest('#model-search-region,.catalog')) return 'catalog';
   if (element?.closest('.toolbox')) return 'palette';
   if (element?.closest('#inspector-panel,#metadata-dialog,#documentation-dialog,#object-properties-dialog')) return 'properties';
@@ -85,13 +85,14 @@ export function helpContext(element) {
   if (element?.closest('#git-dialog')) return 'git';
   if (element?.closest('#file-dialog')) return 'files';
   if (element?.closest('#view-tabs,#viewpoint-dialog')) return 'views';
+  if (element?.closest('#canvas')) return selection?.kind === 'connection' ? 'properties' : 'canvas';
   if (element?.closest('#view-panel')) return 'canvas';
   if (element?.closest('#workspace-dialog')) return 'workspace';
   const command = element?.closest('.app-menu [data-command]')?.dataset.command;
   return MENU_HELP_TOPICS.get(command) ?? 'overview';
 }
 
-export function installWorkspace({ document, window, blocked, status, openDialog, panel, canHelp = () => true, beforeHelp = () => {}, preferences = null }) {
+export function installWorkspace({ document, window, blocked, status, openDialog, panel, canHelp = () => true, beforeHelp = () => {}, preferences = null, readSelection = () => null }) {
   const $ = id => document.getElementById(id), dialog = $('workspace-dialog'), help = $('help-dialog');
   const orderLabel=document.createElement('label'),orderSelect=document.createElement('select'),panelNames={catalog:'Каталог',canvas:'Полотно',palette:'Палитра'};orderLabel.textContent='Порядок панелей';orderSelect.id='workspace-order';
   for(const value of WORKSPACE_ORDERS){const option=document.createElement('option');option.value=value;option.textContent=value.split('-').map(key=>panelNames[key]).join(' → ');orderSelect.append(option);}orderLabel.append(orderSelect);$('workspace-form').querySelector('fieldset').append(orderLabel);
@@ -355,11 +356,11 @@ export function installWorkspace({ document, window, blocked, status, openDialog
   document.addEventListener('fullscreenchange', () => $('workspace-fullscreen').setAttribute('aria-pressed', String(Boolean(document.fullscreenElement))));
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === 'F1') { event.preventDefault(); openHelp(helpContext(event.target)); }
+    if (event.key === 'F1') { event.preventDefault(); openHelp(helpContext(event.target, readSelection())); }
     if (event.key === 'F11') { event.preventDefault(); fullscreen(); }
   });
   const detachedObserver=new window.MutationObserver(() => { finishResize(); paint(); });detachedObserver.observe(document.body,{attributes:true,attributeFilter:['data-palette-detached','data-catalog-detached']});window.addEventListener('pagehide',()=>{detachedObserver.disconnect();sizeObserver?.disconnect();});
   preferences?.subscribe((value,changed) => { if (changed.includes('workspace')) { finishResize(); settings = value.workspace; paint(); } });
   paint();
-  return { open, openHelp, setExtensionCards, openContextHelp:target=>openHelp(helpContext(target)), revealPanel, get active() { return resize !== null; }, get settings() { return structuredClone(settings); } };
+  return { open, openHelp, setExtensionCards, openContextHelp:target=>openHelp(helpContext(target, readSelection())), revealPanel, get active() { return resize !== null; }, get settings() { return structuredClone(settings); } };
 }

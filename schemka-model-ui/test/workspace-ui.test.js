@@ -8,7 +8,7 @@ import { createLocalPreferences } from '../src/preferences.js';
 import { WORKSPACE_ORDERS } from '../../schemka-model-io/src/preferences-profile.js';
 import { installWorkspace, workspacePreferences, helpContext } from '../src/workspace-ui.js';
 
-function setup(t, saved = null, { queuedClose = false, width = 1400, unified = false } = {}) {
+function setup(t, saved = null, { queuedClose = false, width = 1400, unified = false, selection = null } = {}) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), { url:'https://arkita.invalid/', pretendToBeVisual:true });
   t.after(() => dom.window.close());
   const { document } = dom.window, $ = id => document.getElementById(id), messages = [], flags = { blocked:false }, closeEvents = [];
@@ -16,6 +16,9 @@ function setup(t, saved = null, { queuedClose = false, width = 1400, unified = f
     const body = document.body;
     const hidden = this.closest('[hidden]') || (this.closest('.catalog') && body.dataset.workspaceCatalog === 'false') || (this.closest('.toolbox') && body.dataset.workspacePalette === 'false');
     return this.isConnected && !hidden ? [{ width: 100, height: 20 }] : [];
+  };
+  dom.window.SVGElement.prototype.getClientRects = function () {
+    return this === $('canvas') ? [{ width: 100, height: 640 }] : [];
   };
   const layout = { width };
   Object.defineProperty(dom.window, 'innerWidth', { configurable: true, get: () => layout.width });
@@ -53,7 +56,7 @@ function setup(t, saved = null, { queuedClose = false, width = 1400, unified = f
   }
   if (saved !== null) dom.window.localStorage.setItem('arkita.workspace.v1', saved);
   const preferences = unified ? createLocalPreferences(dom.window.localStorage) : null;
-  const ui = installWorkspace({ document, window:dom.window, preferences, blocked:() => flags.blocked, status:message => messages.push(message), openDialog:id => $(id).showModal(), panel });
+  const ui = installWorkspace({ document, window:dom.window, preferences, blocked:() => flags.blocked, status:message => messages.push(message), openDialog:id => $(id).showModal(), panel, readSelection: () => selection });
   const writes = [], prototype = Object.getPrototypeOf(dom.window.localStorage), setItem = prototype.setItem;
   Object.defineProperty(prototype, 'setItem', { configurable: true, value(key, value) { writes.push({ key, value }); return setItem.call(this, key, value); } });
   const pointer = (target, type, options = {}) => {
@@ -124,6 +127,40 @@ test('F1 opens the relevant offline article without canceling text or mutating t
   }
 });
 
+test('F1 follows the selected canvas object but keeps an explicit focus or command authoritative', t => {
+  const selection = { kind:'occurrence', id:'selected-occurrence' }, h = setup(t, null, { selection }), before = h.capture();
+  const f1 = target => h.key(target, 'F1');
+
+  h.$('canvas').focus();
+  assert.equal(f1(h.$('canvas')).defaultPrevented, true);
+  assert.equal(h.$('help-article').querySelector('h3').textContent, 'Диаграмма и выбор');
+  assert.match(h.$('help-article').textContent, /положение — рисунку в конкретном виде/);
+  assert.doesNotMatch(h.$('help-article').textContent, /ArchiMate 3\.2/);
+  assert.equal(h.document.querySelector('.help-navigation [aria-pressed="true"]').dataset.helpTopic, 'canvas');
+  h.$('help-dialog').close();
+  assert.equal(h.document.activeElement, h.$('canvas'));
+
+  selection.kind = 'connection';
+  h.$('canvas').focus(); f1(h.$('canvas'));
+  assert.equal(h.$('help-article').querySelector('h3').textContent, 'Документация и свойства');
+  assert.match(h.$('help-article').textContent, /Имя, документация и пользовательские свойства относятся к показанному владельцу/);
+  assert.doesNotMatch(h.$('help-article').textContent, /ArchiMate 3\.2/);
+  assert.equal(h.document.querySelector('.help-navigation [aria-pressed="true"]').dataset.helpTopic, 'properties');
+  h.$('help-dialog').close();
+  assert.equal(h.document.activeElement, h.$('canvas'));
+
+  const search = h.$('model-search'); search.focus(); f1(search);
+  assert.equal(h.$('help-article').querySelector('h3').textContent, 'Каталог и поиск');
+  h.$('help-dialog').close();
+  assert.equal(h.document.activeElement, search);
+
+  const save = h.document.querySelector('.app-menu [data-command="save"]');
+  assert.ok(save); save.focus(); f1(save);
+  assert.equal(h.$('help-article').querySelector('h3').textContent, 'Сохранение и восстановление');
+  h.$('help-dialog').close();
+  assert.equal(h.document.activeElement, save.closest('.app-menu').querySelector('summary'));
+  assert.deepEqual(h.capture(), before);
+});
 test('tutorial progress is explicit and repeatable without executing creation or changing the current model', t => {
   const h = setup(t), before = h.capture(); h.$('tutorial-button').click();
   assert.equal(h.$('help-tutorial').hidden,false); const inputs = [...h.$('help-tutorial').querySelectorAll('input')]; assert.equal(inputs.length,6);
