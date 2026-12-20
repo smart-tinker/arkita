@@ -82,6 +82,14 @@ async function verifyConnectionDetails(browser, url) {
     await page.locator('#file-dialog').waitFor({ state: 'hidden' });
     const connection = page.locator(`#canvas [data-kind="connection"][data-id="${fixture.connectionId}"]`);
     await connection.waitFor({ state: 'visible' });
+    const focusByKeyboard = async (target, description) => {
+      await page.locator('#canvas').focus();
+      for (let index = 0; index < 12; index++) {
+        await page.keyboard.press('Tab');
+        if (await target.evaluate(element => element === document.activeElement)) return;
+      }
+      assert.fail('Keyboard Tab did not reach ' + description);
+    };
     const details = await connection.getAttribute('aria-label');
     assert.ok(details, 'connection exposes its complete accessible label');
     assert.ok(details.includes('Flow') && details.includes(fixture.relationshipLabel), 'full relationship type and long label are accessible');
@@ -117,9 +125,7 @@ async function verifyConnectionDetails(browser, url) {
     assert.equal(await connection.getAttribute('aria-pressed'), 'false', 'hover does not select or edit the connection');
     await page.mouse.move(1, 1);
     await tooltip.waitFor({ state: 'hidden' });
-    await page.locator('#canvas').focus();
-    await page.keyboard.press('Tab');
-    await page.waitForFunction(id => document.activeElement?.getAttribute('data-id') === id, fixture.connectionId);
+    await focusByKeyboard(connection, 'connection ' + fixture.connectionId);
     assert.equal(await connection.evaluate(item => item.matches(':focus-visible')), true, 'keyboard Tab focuses the actual connection');
     await tooltip.waitFor({ state: 'visible' });
     assert.equal(await tooltip.textContent(), details, 'keyboard focus shows the complete endpoint explanation');
@@ -165,14 +171,6 @@ async function verifyConnectionDetails(browser, url) {
       await checkbox.setChecked(value);
       await dialog.locator('#preferences-apply').click();
       await dialog.waitFor({ state: 'hidden' });
-    };
-    const focusByKeyboard = async (target, description) => {
-      await page.locator('#canvas').focus();
-      for (let index = 0; index < 12; index++) {
-        await page.keyboard.press('Tab');
-        if (await target.evaluate(element => element === document.activeElement)) return;
-      }
-      assert.fail('Keyboard Tab did not reach ' + description);
     };
     const exportSvg = async () => {
       await openFileDialog(page);
