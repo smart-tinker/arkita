@@ -88,6 +88,7 @@ test(`${production ? 'production' : 'source'} full-model template proposals surv
   h.$('template-save-current').click();
 
   const instances = [];
+  let firstInstanceStore, firstInstanceBytes;
   for (let index = 0; index < 2; index++) {
     if (index > 0) h.$('templates-button').click();
     const entry = [...h.$('template-choice').options].find(option => option.textContent.includes('QA reusable full model'));
@@ -116,7 +117,12 @@ test(`${production ? 'production' : 'source'} full-model template proposals surv
     const relationshipIds = new Set(instance.relationships.map(item => item.id));
     assert.ok(instance.views.flatMap(view => view.connections).every(item => relationshipIds.has(item.relationshipId)));
     assert.deepEqual(instance.assets.map(({ id, ...item }) => item), source.assets.map(({ id, ...item }) => item));
+    if (index === 0) {
+      firstInstanceStore = createStore(instance);
+      firstInstanceBytes = Buffer.from(serializeProjectFile(firstInstanceStore.snapshot));
+    }
     instances.push(instance);
+    if (index === 1) assert.deepEqual(Buffer.from(serializeProjectFile(firstInstanceStore.snapshot)), firstInstanceBytes);
   }
 
   const sourceIds = new Set(allIds(source));
@@ -125,4 +131,25 @@ test(`${production ? 'production' : 'source'} full-model template proposals surv
   assert.deepEqual(repeated, [], `the first template instance remaps model, drawing and resource IDs: ${repeated.join(', ')}`);
   const shared = allIds(instances[1]).filter(id => sourceIds.has(id) || firstIds.has(id));
   assert.deepEqual(shared, [], `the second template instance has IDs disjoint from source and first instance: ${shared.join(', ')}`);
+
+  const libraryBefore = h.window.localStorage.getItem('arkita.templates.v1');
+  const templateBefore = createTemplateLibrary(h.window.localStorage).list().templates.find(item => item.metadata.name === 'QA reusable full model');
+  assert.ok(templateBefore);
+  const templateBytes = Buffer.from(serializeProjectFile(templateBefore.snapshot));
+  const secondBeforeBytes = Buffer.from(await h.download());
+  const secondBefore = deserializeProjectFile(secondBeforeBytes);
+  const editedName = 'Edited second template instance';
+  h.$('project-name').click();
+  const input = h.document.querySelector('.inline-editor input'); assert.ok(input);
+  input.value = editedName; input.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  const apply = h.document.querySelector('.inline-editor button[aria-label="Применить имя"]'); assert.ok(apply); apply.click();
+  const secondAfterBytes = Buffer.from(await h.download());
+  const expectedSecond = structuredClone(secondBefore); expectedSecond.project.name = editedName;
+  assert.deepEqual(deserializeProjectFile(secondAfterBytes), expectedSecond);
+  assert.notDeepEqual(secondAfterBytes, secondBeforeBytes);
+  assert.deepEqual(Buffer.from(serializeProjectFile(firstInstanceStore.snapshot)), firstInstanceBytes);
+  assert.equal(h.window.localStorage.getItem('arkita.templates.v1'), libraryBefore);
+  const templateAfter = createTemplateLibrary(h.window.localStorage).list().templates.find(item => item.metadata.name === 'QA reusable full model');
+  assert.ok(templateAfter);
+  assert.deepEqual(Buffer.from(serializeProjectFile(templateAfter.snapshot)), templateBytes);
 });
