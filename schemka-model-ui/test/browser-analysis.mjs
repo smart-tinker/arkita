@@ -13,11 +13,12 @@ import { CSP } from '../../electron/boundary.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
 for (const file of ['index.html', 'style.css', 'src/app.js', 'src/model-analysis-ui.js', 'src/model-analysis-graph.js', 'src/model-analysis-worker.js', 'src/context-hints-ui.js']) assert.deepEqual(await readFile(path.join(root, 'dist/model', file)), await readFile(path.join(root, 'schemka-model-ui', file)));
+const temporaryOutput = !process.env.ARKITA_ANALYSIS_OUTPUT;
 const output = process.env.ARKITA_ANALYSIS_OUTPUT || await mkdtemp(path.join(os.tmpdir(), 'arkita-analysis-results-'));
 await mkdir(output, { recursive: true });
 const profile = await mkdtemp(path.join(os.tmpdir(), 'arkita-analysis-chrome-'));
 const server = spawn(process.execPath, [path.join(root, 'scripts/serve.mjs')], { env: { ...process.env, PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'] });
-let context; const report = { checks: [], errors: [], consoleErrors: [], requests: [] };
+let context, downloads = 0; const report = { checks: [], errors: [], consoleErrors: [], requests: [] };
 try {
   const origin = await new Promise((resolve, reject) => {
     let output = '';
@@ -35,6 +36,7 @@ try {
     const response = await route.fetch(); await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': policy } });
   });
   const page = context.pages()[0] || await context.newPage(); page.setDefaultTimeout(10000);
+  page.on('download', () => { downloads++; });
   const graphReady = async () => {
     await page.waitForFunction(() => document.getElementById('model-analysis-panel').dataset.analysisBuilding === 'false');
     assert.doesNotMatch(await page.locator('#analysis-feedback').textContent(), /Построение не завершено|Не удалось запустить/, JSON.stringify(report.consoleErrors));
@@ -44,7 +46,16 @@ try {
   page.on('requestfailed', request => report.consoleErrors.push(`${request.url()}: ${request.failure()?.errorText}`));
   await page.goto(origin + '/model/'); await page.locator('#canvas .node').first().waitFor();
   const menu = async (label, command) => { await page.locator('.app-menu > summary').filter({ hasText: new RegExp(`^${label}$`) }).click(); await page.locator(`[data-command="${command}"]`).click(); };
-  const state = conceptProject(); state.elements[0].name = 'Связи модели <script> 🙂 日本語';
+  const modelState = () => page.evaluate(() => ({ history: document.getElementById('history-state').textContent,
+    undo: document.getElementById('undo').disabled, redo: document.getElementById('redo').disabled,
+    dirty: document.getElementById('file-state').dataset.dirty }));
+  const saveProjectBytes = async () => {
+    const pending = page.waitForEvent('download'); await menu('Файл', 'file-button'); await page.locator('#save-project').click();
+    const download = await pending;
+    try { const stream = await download.createReadStream(), chunks = []; for await (const chunk of stream) chunks.push(chunk); return Buffer.concat(chunks); }
+    finally { await download.delete(); if (await page.locator('#file-dialog').isVisible()) await page.locator('#file-dialog [data-close]').click(); }
+  };
+  const state = conceptProject(); state.elements[0].name = 'Связи модели <script> 🙂 日本語'; state.relationships[9].label = 'Связь-петля №10';
   await menu('Файл', 'file-button'); await page.locator('#project-file').setInputFiles({ name: 'analysis.arkita', mimeType: 'application/json', buffer: Buffer.from(serializeProjectFile(state)) });
   await page.locator('#load-project').click(); await page.locator('#file-dialog').waitFor({ state: 'hidden' });
   const baseline = await page.locator('#history-state').textContent();
@@ -93,15 +104,83 @@ try {
     await page.screenshot({ path: path.join(output, `analysis-${theme}.png`) });
   }
   report.checks.push('depth-cycles-orthogonal-rows-real-text-metrics-theme-refresh');
+  await page.locator('#analysis-fit').click();
+  for (let i = 0; i < 8; i++) {
+    const overflow = await page.evaluate(() => { const canvas = document.getElementById('analysis-graph'), scroll = document.getElementById('analysis-graph-scroll');
+      return canvas.getBoundingClientRect().width > scroll.clientWidth || canvas.getBoundingClientRect().height > scroll.clientHeight; });
+    if (overflow) break;
+    await page.locator('#analysis-zoom-in').click();
+  }
+  const graph = await page.locator('#analysis-graph').evaluate(canvas => {
+    const scroll = document.getElementById('analysis-graph-scroll'), box = canvas.viewBox.baseVal;
+    return { viewBox: [box.x, box.y, box.width, box.height], viewport: [scroll.clientWidth, scroll.clientHeight],
+      rendered: [canvas.getBoundingClientRect().width, canvas.getBoundingClientRect().height],
+      nodes: [...canvas.querySelectorAll('g[data-analysis-id]')].map(item => ({ id: `${item.dataset.analysisKind}:${item.dataset.analysisId}`, title: item.querySelector('title').textContent })),
+      routes: [...canvas.querySelectorAll('path[data-analysis-edge]')].map(item => ({ id: item.dataset.analysisEdge, side: item.dataset.analysisSide, d: item.getAttribute('d') })),
+      labels: [...canvas.querySelectorAll('text')].map(item => item.textContent) };
+  });
+  assert.ok(graph.nodes.length > 1 && graph.routes.length > 0 && graph.labels.length > 0, JSON.stringify(graph));
+  assert.ok(graph.rendered[0] > graph.viewport[0] || graph.rendered[1] > graph.viewport[1], JSON.stringify(graph));
+  const loop = graph.routes.find(item => item.id === id('rel', 10) && item.side === 'source');
+  assert.ok(loop?.d.includes('C'), JSON.stringify(loop)); assert.ok(graph.labels.includes('Связь-петля №10'), JSON.stringify(graph.labels));
+  assert.deepEqual((await page.locator('#analysis-results [data-analysis-result-id]').evaluateAll(items => items.map(item => `${item.dataset.analysisResultKind}:${item.dataset.analysisResultId}`))).sort(), graph.nodes.map(item => item.id).sort());
+  report.analysisSvg = { viewBox: graph.viewBox, viewport: graph.viewport, rendered: graph.rendered,
+    nodeIds: graph.nodes.map(item => item.id).sort(), routeIds: graph.routes.map(item => `${item.id}:${item.side}`).sort(), labels: graph.labels };
   const downloadPromise = page.waitForEvent('download'); await page.locator('#analysis-export').click(); const download = await downloadPromise;
   await download.saveAs(path.join(output, 'analysis.svg')); const svg = await readFile(path.join(output, 'analysis.svg'), 'utf8'); assert.equal(assertSvgExport(svg), svg);
   assert.match(svg, /Связи модели &lt;script&gt; 🙂 日本語/); report.svgBytes = Buffer.byteLength(svg);
+  const exportedGraph = await page.evaluate(svgText => {
+    const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+    if (parsed.querySelector('parsererror')) throw Error('Exported SVG is not parseable.');
+    const svg = document.importNode(parsed.documentElement, true); svg.setAttribute('style', 'position:fixed;left:-20000px;top:0'); document.body.append(svg);
+    try {
+      const view = svg.viewBox.baseVal, inverse = svg.getCTM().inverse(), outside = [];
+      const measure = (element, type, label) => {
+        const box = element.getBBox(), matrix = inverse.multiply(element.getCTM());
+        const points = [[box.x, box.y], [box.x + box.width, box.y], [box.x, box.y + box.height], [box.x + box.width, box.y + box.height]];
+        const x = points.map(([px, py]) => matrix.a * px + matrix.c * py + matrix.e), y = points.map(([px, py]) => matrix.b * px + matrix.d * py + matrix.f);
+        const result = { x: Math.min(...x), y: Math.min(...y), right: Math.max(...x), bottom: Math.max(...y) };
+        if (result.x < view.x - 0.5 || result.y < view.y - 0.5 || result.right > view.x + view.width + 0.5 || result.bottom > view.y + view.height + 0.5) outside.push({ type, label, ...result });
+      };
+      const nodes = [...svg.querySelectorAll('g')].filter(item => item.querySelector(':scope > title'));
+      const routes = [...svg.querySelectorAll('path[marker-end]')], labels = [...svg.querySelectorAll('text')];
+      nodes.forEach(item => measure(item, 'node', item.querySelector('title').textContent));
+      routes.forEach(item => measure(item, 'route', item.getAttribute('d')));
+      labels.forEach(item => measure(item, 'label', item.textContent));
+      return { viewBox: [view.x, view.y, view.width, view.height], nodeTitles: nodes.map(item => item.querySelector('title').textContent),
+        routes: routes.map(item => item.getAttribute('d')), labels: labels.map(item => item.textContent), outside };
+    } finally { svg.remove(); }
+  }, svg);
+  assert.deepEqual(exportedGraph.viewBox, graph.viewBox);
+  assert.deepEqual(exportedGraph.nodeTitles.sort(), graph.nodes.map(item => item.title).sort());
+  assert.deepEqual(exportedGraph.routes.sort(), graph.routes.map(item => item.d).sort());
+  assert.deepEqual(exportedGraph.labels.sort(), graph.labels.sort());
+  assert.deepEqual(exportedGraph.outside, [], JSON.stringify(exportedGraph.outside));
+  report.checks.push('oversized-visible-graph-export-preserves-all-node-route-label-geometry-within-viewBox');
   await page.locator('#analysis-copy').click(); await page.waitForFunction(() => document.getElementById('analysis-feedback').textContent.startsWith('Изображение'));
   report.clipboardFeedback = await page.locator('#analysis-feedback').textContent(); assert.match(report.clipboardFeedback, /скопировано/);
   const clipboard = await page.evaluate(async () => { const items = await navigator.clipboard.read(); const png = await items[0].getType('image/png'); return { types: items[0].types, bytes: png.size }; });
   assert.ok(clipboard.bytes > 0); assert.ok(clipboard.types.includes('image/png')); report.clipboard = clipboard;
   assert.equal(await page.locator('#history-state').textContent(), baseline); assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
   report.checks.push('actual-svg-download-and-browser-image-clipboard-readback-no-mutation');
+  const modelBaseline = await modelState(), modelBytes = await saveProjectBytes();
+  assert.deepEqual(modelBytes, Buffer.from(serializeProjectFile(state))); assert.deepEqual(await modelState(), modelBaseline);
+  const assertSvgFailure = async (result, feedback) => {
+    const downloadsBefore = downloads;
+    await page.evaluate(value => { window.__analysisSvgSaveCalls = []; window.schemkaDesktop = { saveSvg: async (text, name) => { window.__analysisSvgSaveCalls.push({ text, name }); return value; } }; }, result);
+    try {
+      await page.locator('#analysis-export').click(); await page.waitForFunction(value => document.getElementById('analysis-feedback').textContent.includes(value), feedback);
+      await page.waitForFunction(() => !document.getElementById('analysis-export').disabled);
+      const calls = await page.evaluate(() => window.__analysisSvgSaveCalls);
+      assert.equal(calls.length, 1); assert.equal(calls[0].text, svg); assert.equal(assertSvgExport(calls[0].text), calls[0].text);
+      assert.match(calls[0].name, /Связи модели/); assert.equal(downloads, downloadsBefore);
+      assert.deepEqual(await modelState(), modelBaseline); assert.deepEqual(await saveProjectBytes(), modelBytes); assert.deepEqual(await modelState(), modelBaseline);
+    } finally { await page.evaluate(() => { delete window.schemkaDesktop; delete window.__analysisSvgSaveCalls; }); }
+  };
+  await assertSvgFailure({ status: 'cancelled' }, 'Сохранение изображения отменено.');
+  await assertSvgFailure({ status: 'error', message: 'Synthetic write failure' }, 'Изображение не передано: Synthetic write failure');
+  assert.doesNotMatch(await page.locator('#analysis-feedback').textContent(), /записано на диск/);
+  report.checks.push('app-svg-save-bridge-cancel-and-write-error-preserve-exact-model-bytes-dirty-history-and-download-path');
   await page.setViewportSize({ width: 1000, height: 700 }); const box = await page.locator('#model-analysis-panel').boundingBox(); assert.ok(box.x >= 0 && box.x + box.width <= 1001, JSON.stringify(box));
   await page.screenshot({ path: path.join(output, 'analysis-1000x700.png') }); report.checks.push('narrow-dock-without-fourth-grid-column');
   await menu('Справка', 'context-hints-toggle'); const hintsBox = await page.locator('#context-hints-panel').boundingBox();
@@ -129,6 +208,9 @@ try {
   await fresh.close(); report.checks.push('real-fresh-session-rule-preferences-and-default-reset');
   assert.deepEqual(report.errors, []); assert.deepEqual(report.consoleErrors, []); assert.deepEqual(report.requests, []); report.browser = context.browser().version(); report.ok = true;
 } finally {
-  await context?.close(); server.kill('SIGTERM'); await rm(profile, { recursive: true, force: true });
-  await writeFile(path.join(output, 'receipt.json'), JSON.stringify(report, null, 2) + '\n'); console.log(JSON.stringify({ output, ...report }));
+  await context?.close();
+  if (server.pid && server.exitCode === null) { const stopped = new Promise(resolve => server.once('exit', resolve)); server.kill('SIGTERM'); await stopped; }
+  await rm(profile, { recursive: true, force: true });
+  try { await writeFile(path.join(output, 'receipt.json'), JSON.stringify(report, null, 2) + '\n'); console.log(JSON.stringify({ ...(temporaryOutput ? {} : { output }), ...report })); }
+  finally { if (temporaryOutput) await rm(output, { recursive: true, force: true }); }
 }

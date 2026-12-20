@@ -8,7 +8,7 @@
     "build:mermaid": "node scripts/build.cjs",
     "start": "node scripts/serve.mjs",
     "test": "node scripts/test.mjs",
-    "test:browser:smoke": "node schemka-model-ui/test/browser-smoke.mjs",
+    "test:browser:smoke": "node schemka-model-ui/test/browser-smoke.mjs && npm run build && node schemka-model-ui/test/browser-analysis.mjs",
     "test:mermaid": "node scripts/build.cjs && node --test tests/*.test.cjs",
     "check": "node scripts/check-platform.mjs",
     "desktop": "electron .",
