@@ -53,11 +53,11 @@ test(mode + ' analysis viewpoint and element-type filters restore exact IDs with
   const before = stateOf(h), resultIds = () => [...h.$('analysis-results').querySelectorAll('[data-analysis-result-id]')].map(item => item.dataset.analysisResultKind + ':' + item.dataset.analysisResultId).sort();
   const allIds = [
     'element:' + id('el', 1), 'element:' + id('el', 2), 'junction:' + id('jct', 1), 'junction:' + id('jct', 2),
-    ...[1, 2, 3, 4, 7, 11].map(number => 'relationship:' + id('rel', number)),
+    ...[1, 2, 3, 4, 7, 11, 12].map(number => 'relationship:' + id('rel', number)),
   ].sort();
   const applicationOnlyIds = [
     'element:' + id('el', 2), 'junction:' + id('jct', 1), 'junction:' + id('jct', 2),
-    ...[3, 4, 11].map(number => 'relationship:' + id('rel', number)),
+    ...[3, 4, 11, 12].map(number => 'relationship:' + id('rel', number)),
   ].sort();
   const unchanged = async () => { assert.deepEqual(stateOf(h), before); assert.deepEqual(await h.download(), bytes); };
   assert.equal(state.elements[0].name, state.elements[1].name); assert.notEqual(state.elements[0].type, state.elements[1].type); assert.notEqual(state.elements[0].id, state.elements[1].id);
