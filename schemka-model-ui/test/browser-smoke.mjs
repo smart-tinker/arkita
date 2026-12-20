@@ -1375,12 +1375,13 @@ async function run() {
     assert.deepEqual(connectionSelection, ['connection:' + connectionId]);
     await checkMenuHelp('save', 'files', 'Сохранение и восстановление');
     assert.deepEqual(await helpSelection(), connectionSelection, 'explicit command help keeps the connection selected');
-    await canvasHelp.focus();
+    await connectionDrawing.focus();
+    assert.equal(await connectionDrawing.evaluate(element => element === document.activeElement), true, 'the selected SVG connection receives focus');
     await expectF1Article('properties', 'Документация и свойства');
     const propertiesHelp = await page.locator('#help-article').textContent();
     assert.match(propertiesHelp, /Имя, документация и пользовательские свойства относятся к показанному владельцу/);
     assert.doesNotMatch(propertiesHelp, /ArchiMate 3\.2/);
-    assert.equal(await canvasHelp.evaluate(element => element === document.activeElement), true, 'Escape restores Canvas focus after selected-connection help');
+    assert.equal(await connectionDrawing.evaluate(element => element === document.activeElement), true, 'Escape restores focus to the selected SVG connection');
     assert.deepEqual(await helpSelection(), connectionSelection, 'connection selection is preserved');
     assert.equal(await page.locator('#view-tabs [aria-selected="true"]').getAttribute('data-view-id'), initialActiveViewId, 'F1 keeps the active view');
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'contextual F1 does not dirty the model');

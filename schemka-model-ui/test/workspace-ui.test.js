@@ -17,6 +17,9 @@ function setup(t, saved = null, { queuedClose = false, width = 1400, unified = f
     const hidden = this.closest('[hidden]') || (this.closest('.catalog') && body.dataset.workspaceCatalog === 'false') || (this.closest('.toolbox') && body.dataset.workspacePalette === 'false');
     return this.isConnected && !hidden ? [{ width: 100, height: 20 }] : [];
   };
+  dom.window.SVGElement.prototype.getClientRects = function () {
+    return this === $('canvas') ? [{ width: 100, height: 640 }] : [];
+  };
   const layout = { width };
   Object.defineProperty(dom.window, 'innerWidth', { configurable: true, get: () => layout.width });
   dom.window.matchMedia = () => ({ get matches() { return layout.width <= 850; } });
