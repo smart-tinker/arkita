@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, production } from './app-test-fixture.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
+import { viewpointDefinition, viewpointId } from '../../schemka-model-core/fixtures/viewpoint-project.js';
 import { fixtureId as id } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
 import { assertSvgExport } from '../src/svg-export.js';
@@ -42,6 +43,41 @@ test(`${mode} graph direction/type/depth/layout/zoom controls are read-only and 
   assert.equal(h.$('analysis-results').children.length, 0); assert.match(h.$('analysis-summary').textContent, /Корень скрыт/); assert.equal(h.$('analysis-generate').disabled, true);
   h.$('analysis-reset-filters').click(); assert.ok(h.$('analysis-results').children.length > 1);
   assert.deepEqual(stateOf(h), before); assert.deepEqual(await h.download(), Buffer.from(serializeProjectFile(state)));
+});
+
+test(mode + ' analysis viewpoint and element-type filters restore exact IDs without model edits', async t => {
+  const h = await setup(t), state = conceptProject();
+  state.elements[1].name = state.elements[0].name;
+  state.viewpoints = [{ id: viewpointId, ...viewpointDefinition() }];
+  const bytes = Buffer.from(serializeProjectFile(state)); await h.load(bytes); select(h, 'junction', 1); h.$('model-analysis-button').click();
+  const before = stateOf(h), resultIds = () => [...h.$('analysis-results').querySelectorAll('[data-analysis-result-id]')].map(item => item.dataset.analysisResultKind + ':' + item.dataset.analysisResultId).sort();
+  const allIds = [
+    'element:' + id('el', 1), 'element:' + id('el', 2), 'junction:' + id('jct', 1), 'junction:' + id('jct', 2),
+    ...[1, 2, 3, 4, 7, 11].map(number => 'relationship:' + id('rel', number)),
+  ].sort();
+  const applicationOnlyIds = [
+    'element:' + id('el', 2), 'junction:' + id('jct', 1), 'junction:' + id('jct', 2),
+    ...[3, 4, 11].map(number => 'relationship:' + id('rel', number)),
+  ].sort();
+  const unchanged = async () => { assert.deepEqual(stateOf(h), before); assert.deepEqual(await h.download(), bytes); };
+  assert.equal(state.elements[0].name, state.elements[1].name); assert.notEqual(state.elements[0].type, state.elements[1].type); assert.notEqual(state.elements[0].id, state.elements[1].id);
+  assert.deepEqual(resultIds(), allIds);
+  assert.ok(h.$('analysis-viewpoint').querySelector('option[value="' + viewpointId + '"]'));
+  h.change('analysis-viewpoint', viewpointId);
+  assert.match(h.$('analysis-summary').textContent, /Корень скрыт: исключён viewpoint/); assert.deepEqual(resultIds(), []);
+  await unchanged();
+  h.$('analysis-reset-filters').click(); assert.equal(h.$('analysis-viewpoint').value, '');
+  assert.deepEqual(resultIds(), allIds); await unchanged();
+
+  h.document.querySelector('.analysis-type-details').open = true;
+  const elementTypes = [...h.document.querySelectorAll('[data-analysis-type-kind="element"]')];
+  assert.ok(elementTypes.some(input => input.value === 'Grouping')); assert.ok(elementTypes.some(input => input.value === 'ApplicationComponent'));
+  for (const input of elementTypes) if (input.checked && input.value !== 'ApplicationComponent') input.click();
+  assert.deepEqual(elementTypes.filter(input => input.checked).map(input => input.value), ['ApplicationComponent']);
+  assert.deepEqual(resultIds(), applicationOnlyIds); assert.ok(resultIds().includes('element:' + id('el', 2))); assert.equal(resultIds().includes('element:' + id('el', 1)), false);
+  await unchanged();
+  h.$('analysis-reset-filters').click(); assert.ok(elementTypes.every(input => input.checked));
+  assert.deepEqual(resultIds(), allIds); await unchanged();
 });
 
 test(`${mode} generation preview lists relation endpoint closure, cancellation is inert, confirmed view reuses concepts and one Undo restores exact bytes`, async t => {
