@@ -334,3 +334,109 @@ test(mode + ' deleting a pinned analysis root in the same model clears stale act
   assert.equal(h.$('analysis-pin').getAttribute('aria-pressed'), 'true');
   assert.ok(h.$('analysis-results').children.length > 0);
 });
+
+test(mode + ' analysis result Add to current view creates a fresh occurrence with the same concept and Undo restores exact bytes', async t => {
+  const h = await setup(t), state = conceptProject(), bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  const before = stateOf(h);
+  assert.deepEqual(await h.download(), bytes);
+  assert.deepEqual(stateOf(h), before);
+
+  select(h, 'element', 1);
+  h.$('model-analysis-button').click();
+  result(h, 'element', 2).click();
+  assert.equal(h.$('analysis-add').disabled, false);
+  h.$('analysis-add').click();
+
+  const after = await h.download(), next = deserializeProjectFile(after.toString()), original = deserializeProjectFile(bytes.toString());
+  assert.notDeepEqual(after, bytes);
+  const originalIds = new Set(original.views[0].occurrences.map(item => item.id));
+  const added = next.views[0].occurrences.filter(item => !originalIds.has(item.id));
+  assert.equal(added.length, 1);
+  assert.equal(added[0].concept.kind, 'element');
+  assert.equal(added[0].concept.id, id('el', 2));
+  assert.deepEqual(next.elements, original.elements);
+  assert.deepEqual(next.relationships, original.relationships);
+  assert.equal(h.$('undo').disabled, false);
+
+  h.$('undo').click();
+  assert.deepEqual(await h.download(), bytes);
+  assert.equal(h.$('undo').disabled, true);
+  assert.equal(h.$('file-state').dataset.dirty, 'false');
+});
+
+function analysisAddRelationshipProject() {
+  const state = conceptProject(), current = state.views[0], other = state.views[1];
+  const source = current.occurrences.find(item => item.concept.kind === 'element' && item.concept.id === id('el', 1));
+  const target = current.occurrences.find(item => item.concept.kind === 'junction' && item.concept.id === id('jct', 1));
+  const duplicate = (drawing, number, x, zIndex) => ({ ...structuredClone(drawing), id: id('occ', number), bounds: { ...drawing.bounds, x, y: drawing.bounds.y + 180 }, zIndex });
+  current.occurrences.push(duplicate(source, 200, 700, 20), duplicate(target, 201, 850, 21));
+  other.occurrences.push(duplicate(source, 202, 400, 20), duplicate(target, 203, 550, 21));
+  current.connections = current.connections.filter(item => item.relationshipId !== id('rel', 2));
+  return state;
+}
+
+function endpointChoice(dialog, conceptName) {
+  const label = [...dialog.querySelectorAll('label')].find(item => item.textContent.includes('Рисунок конца: ' + conceptName));
+  assert.ok(label, 'Expected endpoint chooser for ' + conceptName);
+  return label.querySelector('select');
+}
+
+test(mode + ' analysis dock Add to current view restricts endpoint choices, Cancel is inert and Apply binds the chosen drawings', async t => {
+  const h = await setup(t), state = analysisAddRelationshipProject(), bytes = Buffer.from(serializeProjectFile(state));
+  await h.load(bytes);
+  const before = stateOf(h);
+  select(h, 'element', 1);
+  h.$('model-analysis-button').click();
+  result(h, 'relationship', 2).click();
+  assert.equal(h.$('analysis-add').disabled, false);
+  h.$('analysis-add').click();
+  const dialog = h.$('related-drawings-dialog');
+  assert.equal(dialog.open, true);
+  assert.ok([...h.$('related-drawings-list').options].some(item => item.value === id('rel', 2) && item.selected));
+  h.$('related-drawings-preview').click();
+
+  const source = endpointChoice(dialog, 'Grouping 1'), target = endpointChoice(dialog, 'AndJunction 1');
+  assert.deepEqual([...source.options].map(item => item.value).sort(), [id('occ', 1), id('occ', 200)].sort());
+  assert.deepEqual([...target.options].map(item => item.value).sort(), [id('occ', 3), id('occ', 201)].sort());
+  assert.equal([...source.options].some(item => item.value === id('occ', 202)), false);
+  assert.equal([...target.options].some(item => item.value === id('occ', 203)), false);
+
+  h.$('related-drawings-cancel').click();
+  assert.equal(dialog.open, false);
+  assert.deepEqual(stateOf(h), before);
+  assert.deepEqual(await h.download(), bytes);
+  assert.deepEqual(stateOf(h), before);
+
+  h.$('analysis-add').click();
+  assert.equal(dialog.open, true);
+  h.$('related-drawings-preview').click();
+  endpointChoice(dialog, 'Grouping 1').value = id('occ', 200);
+  endpointChoice(dialog, 'Grouping 1').dispatchEvent(new h.window.Event('change', { bubbles: true }));
+  endpointChoice(dialog, 'AndJunction 1').value = id('occ', 201);
+  endpointChoice(dialog, 'AndJunction 1').dispatchEvent(new h.window.Event('change', { bubbles: true }));
+  assert.equal(h.$('related-drawings-apply').disabled, true);
+  h.$('related-drawings-preview').click();
+  assert.equal(h.$('related-drawings-apply').disabled, false);
+  h.$('related-drawings-apply').click();
+  assert.equal(dialog.open, false);
+
+  const after = await h.download(), next = deserializeProjectFile(after.toString()), original = deserializeProjectFile(bytes.toString());
+  assert.notDeepEqual(after, bytes);
+  assert.deepEqual(next.elements, original.elements);
+  assert.deepEqual(next.relationships, original.relationships);
+  assert.deepEqual(next.views[0].occurrences, original.views[0].occurrences);
+  const connections = next.views[0].connections.filter(item => item.relationshipId === id('rel', 2));
+  assert.equal(connections.length, 1);
+  assert.equal(connections[0].source.kind, 'occurrence');
+  assert.equal(connections[0].source.id, id('occ', 200));
+  assert.equal(connections[0].target.kind, 'occurrence');
+  assert.equal(connections[0].target.id, id('occ', 201));
+  assert.equal(original.views[0].connections.some(item => item.id === connections[0].id), false);
+  assert.equal(h.$('undo').disabled, false);
+
+  h.$('undo').click();
+  assert.deepEqual(await h.download(), bytes);
+  assert.equal(h.$('undo').disabled, true);
+  assert.equal(h.$('file-state').dataset.dirty, 'false');
+});
