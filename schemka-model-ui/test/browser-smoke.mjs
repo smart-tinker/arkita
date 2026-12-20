@@ -1300,6 +1300,7 @@ async function run() {
     const firstConcepts = new Set(initial.views[0].occurrences.map(item => item.concept.id));
     assert.ok(initial.views[1].occurrences.some(item => firstConcepts.has(item.concept.id)), 'both views share a concept');
     const initialViewIds = initial.views.map(item => item.view.id);
+    const initialActiveViewId = await page.locator('#view-tabs [aria-selected="true"]').getAttribute('data-view-id');
     const initialHistory = await page.locator('#history-state').textContent();
     const helpDrawing = page.locator('#canvas .node').first();
     await helpDrawing.click();
@@ -1359,9 +1360,32 @@ async function run() {
     await expectF1Article('canvas', 'Диаграмма и выбор');
     assert.equal(await canvasHelp.evaluate(element => element === document.activeElement), true, 'Escape restores Canvas focus');
     assert.deepEqual(await helpSelection(), selectedBeforeHelp, 'F1 leaves selected drawings unchanged');
-    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'F1 does not dirty the model');
-    assert.equal(await page.locator('#history-state').textContent(), initialHistory, 'F1 preserves command history');
-    assert.deepEqual(await saveThroughBrowser(), initialBytes, 'F1 preserves exact saved model bytes');
+    assert.match(await page.locator('#help-article').textContent(), /положение — рисунку в конкретном виде/);
+    assert.doesNotMatch(await page.locator('#help-article').textContent(), /ArchiMate 3\.2/);
+
+    const activeView = initial.views.find(item => item.view.id === initialActiveViewId);
+    const helpRelationship = initial.relationships.find(item => item.type === 'Serving' && item.label === 'обслуживает');
+    assert.ok(helpRelationship, 'synthetic help relationship has an exact semantic identity');
+    const connectionId = activeView?.connections.find(item => item.relationshipId === helpRelationship.id)?.id;
+    assert.ok(connectionId, 'active view renders the exact help relationship');
+    const connectionDrawing = page.locator('#canvas [data-kind="connection"][data-id="' + connectionId + '"]');
+    assert.equal(await connectionDrawing.count(), 1, 'the exact saved connection is rendered in the active view');
+    await connectionDrawing.click();
+    const connectionSelection = await helpSelection();
+    assert.deepEqual(connectionSelection, ['connection:' + connectionId]);
+    await checkMenuHelp('save', 'files', 'Сохранение и восстановление');
+    assert.deepEqual(await helpSelection(), connectionSelection, 'explicit command help keeps the connection selected');
+    await canvasHelp.focus();
+    await expectF1Article('properties', 'Документация и свойства');
+    const propertiesHelp = await page.locator('#help-article').textContent();
+    assert.match(propertiesHelp, /Имя, документация и пользовательские свойства относятся к показанному владельцу/);
+    assert.doesNotMatch(propertiesHelp, /ArchiMate 3\.2/);
+    assert.equal(await canvasHelp.evaluate(element => element === document.activeElement), true, 'Escape restores Canvas focus after selected-connection help');
+    assert.deepEqual(await helpSelection(), connectionSelection, 'connection selection is preserved');
+    assert.equal(await page.locator('#view-tabs [aria-selected="true"]').getAttribute('data-view-id'), initialActiveViewId, 'F1 keeps the active view');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'contextual F1 does not dirty the model');
+    assert.equal(await page.locator('#history-state').textContent(), initialHistory, 'contextual F1 preserves command history');
+    assert.deepEqual(await saveThroughBrowser(), initialBytes, 'contextual F1 preserves exact saved model bytes');
 
     const templateMenu = page.locator('.app-menu').filter({ has: page.locator('#templates-button') });
     if (!(await templateMenu.evaluate(menu => menu.open))) await templateMenu.locator(':scope > summary').click();

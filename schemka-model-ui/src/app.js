@@ -1492,7 +1492,7 @@ modelAnalysis = installModelAnalysis({ document: canvasPane.document, window: ca
     }
   } });
 installWorkbench({ document, window, canvasPane, preferences, onDefaultPaste: () => fragmentClipboard?.run('paste'), onHelp: target => workspace?.openContextHelp(target), onHistory: action => { if (workspace?.active || inline.active || files.transient || git?.transient || canvasPane.document.querySelector('dialog[open]')) { status('Завершите или отмените текущую правку перед историей.', 'blocking'); return; } history(action); }, files, blocked: workbenchBlocked, status });
-workspace = installWorkspace({ document, window, preferences, blocked: workbenchBlocked, status, openDialog, panel, beforeHelp: cancelGesture,
+workspace = installWorkspace({ document, window, preferences, blocked: workbenchBlocked, status, openDialog, panel, beforeHelp: cancelGesture, readSelection: () => model.selection,
   canHelp: () => !inline.active && !files.transient && !git?.transient && !gesture && !model.drag && !internalDrag?.active && !viewport?.active });
 installExtensionsUI({ document, window, desktop: window.schemkaDesktop, openDialog, blocked: workbenchBlocked, status,
   onCatalog: entries => workspace.setExtensionCards(entries) });
