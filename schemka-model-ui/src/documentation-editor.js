@@ -22,7 +22,20 @@ export function installDocumentationEditor({ document, model, session = null, op
     if (!exact(pending)) { error.textContent = 'Модель, представление или выделение изменились. Закройте диалог и начните правку заново.'; return false; }
     if (reading && rawValue().length > LIMITS.string) { error.textContent = `Документация не должна превышать ${LIMITS.string} единиц UTF-16.`; return false; }
     if (reading) {
-      preview.innerHTML = reportMarkdown(rawValue(), { externalLinks: true, markFileLinks: true });
+      const html = reportMarkdown(rawValue(), { externalLinks: true, markFileLinks: true });
+      preview.innerHTML = html;
+      if (!html) {
+        const empty = document.createElement('p');
+        empty.className = 'inline-note';
+        empty.setAttribute('role', 'status');
+        empty.textContent = 'Предпросмотр пуст. Выберите «Редактировать», чтобы добавить Markdown.';
+        preview.append(empty);
+      }
+      const note = document.createElement('p');
+      note.className = 'inline-note';
+      note.setAttribute('role', 'note');
+      note.textContent = 'Markdown форматируется в этом просмотре и в HTML-отчёте. Имена и подписи диаграмм остаются обычным текстом; SVG, PNG, PDF и печать документацию не включают. Ссылки в HTML-отчёте кликабельны только при включённой настройке.';
+      preview.append(note);
       if (preview.querySelector('.file-link-refused')) {
         const feedback = document.createElement('p');
         feedback.className = 'inline-note';

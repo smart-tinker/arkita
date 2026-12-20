@@ -4,6 +4,7 @@ import { setup, production } from './app-test-fixture.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/project-file.js';
 import { reportMarkdown } from '../../schemka-model-io/src/report-markdown.js';
+import { generateHtmlReport } from '../../schemka-model-io/src/report.js';
 test(`${production ? 'production' : 'source'} app documentation Markdown preview stays inert and preserves raw/no-op and exact Undo`, async t => {
  const h=await setup(t),state=conceptProject(); state.elements[0].documentation='# Заголовок\r\n\r\n- Первый\r\n- Второй\r\n\r\n[Сайт](https://example.test)\r\n<img onerror=bad()>\r\n'; const before=Buffer.from(serializeProjectFile(state)); await h.load(before);
  const open=()=>{h.document.querySelector(`[data-element-id="${state.elements[0].id}"]`).click();h.document.querySelector('[data-inspector-action="documentation"]').click();assert.equal(h.$('documentation-dialog').open,true);};
@@ -105,4 +106,52 @@ test('report Markdown opt-in marks only parsed file URL targets', () => {
   }).includes('class="file-link-refused"'));
   assert.deepEqual(marked, [true, false, false, false, false]);
   assert.match(reportMarkdown(cases[4], { externalLinks: true, markFileLinks: true }), /<a href="https:\/\//);
+});
+
+
+test('empty Markdown preview is accessible, transient, and stays out of saved data and reports', async t => {
+  const h = await setup(t), state = conceptProject(), original = '\r\n  \t\r\n';
+  state.elements[0].documentation = original;
+  const labels = [...state.elements.map(item => item.name), ...state.relationships.map(item => item.label)];
+  const before = Buffer.from(serializeProjectFile(state));
+  await h.load(before);
+  const history = [h.$('history-state').textContent, h.$('undo').disabled, h.$('redo').disabled, h.$('file-state').dataset.dirty];
+  h.document.querySelector(`[data-element-id="${state.elements[0].id}"]`).click();
+  h.document.querySelector('[data-inspector-action="documentation"]').click();
+
+  const dialog = h.$('documentation-dialog'), preview = h.$('documentation-preview'), value = h.$('documentation-value');
+  h.$('documentation-view').click();
+  const emptyText = preview.querySelector('[role="status"]'), note = preview.querySelector('[role="note"]');
+  assert.equal(preview.getAttribute('role'), 'region');
+  assert.equal(h.document.activeElement, preview);
+  assert.ok(emptyText);
+  assert.match(emptyText.textContent, /пуст.*Редактировать/);
+  assert.ok(note);
+  assert.match(note.textContent, /HTML-отчёте/);
+  assert.match(note.textContent, /обычным текстом/);
+  assert.match(note.textContent, /SVG, PNG, PDF и печать/);
+
+  h.$('documentation-edit').click();
+  h.change('documentation-value', '# Черновик\n\n**Markdown**');
+  h.$('documentation-view').click();
+  assert.equal(preview.querySelector('h3')?.textContent, 'Черновик');
+  assert.equal(preview.querySelector('strong')?.textContent, 'Markdown');
+  assert.equal(preview.querySelector('[role="status"]'), null);
+  h.$('documentation-edit').click();
+  h.change('documentation-value', '');
+  h.$('documentation-view').click();
+  assert.equal(preview.querySelector('[role="status"]')?.textContent, emptyText.textContent);
+  assert.equal(value.value, '');
+
+  dialog.dispatchEvent(new h.window.Event('cancel', { cancelable: true }));
+  assert.equal(dialog.open, false);
+  assert.deepEqual([h.$('history-state').textContent, h.$('undo').disabled, h.$('redo').disabled, h.$('file-state').dataset.dirty], history);
+  const after = await h.download();
+  assert.deepEqual(after, before);
+  const saved = deserializeProjectFile(after);
+  assert.equal(saved.elements.find(item => item.id === state.elements[0].id).documentation, original);
+  assert.deepEqual([...saved.elements.map(item => item.name), ...saved.relationships.map(item => item.label)], labels);
+  const report = generateHtmlReport(saved, { revision: 1, generatedAt: '2026-01-01T00:00:00.000Z' });
+  assert.ok(!report.includes(emptyText.textContent), 'The preview-only empty state never enters the HTML report');
+  assert.ok(!report.includes(note.textContent), 'Preview guidance never enters the HTML report');
 });
