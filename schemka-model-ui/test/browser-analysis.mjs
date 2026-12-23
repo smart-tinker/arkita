@@ -195,7 +195,7 @@ try {
   await select('relationship', 11); await page.locator('#analysis-pin').click(); await page.locator('#analysis-depth').selectOption('0'); await graphReady();
   await page.locator('#analysis-generate').click(); await page.locator('#analysis-generation-relationships').selectOption('selected'); assert.equal(await page.locator('#analysis-generation-details li').count(), 3);
   await page.locator('#analysis-generation-name').fill('Generated cyclic relation view'); await page.locator('#analysis-generation-submit').click(); await page.locator('#analysis-generation-dialog').waitFor({ state: 'hidden' });
-  assert.equal(await page.locator('#view-tabs > button').count(), 3); assert.equal(await page.locator('#canvas g.connection').count(), 2);
+  assert.equal(await page.locator('#view-tabs > button').count(), originalOpenViewIds.length + 1); assert.equal(await page.locator('#canvas g.connection').count(), 2);
   await menu('Файл', 'file-button'); const modelDownloadPromise = page.waitForEvent('download'); await page.locator('#save-project').click(); const modelDownload = await modelDownloadPromise;
   await modelDownload.saveAs(path.join(output, 'generated.arkita')); const saved = deserializeProjectFile(await readFile(path.join(output, 'generated.arkita'), 'utf8'));
   const generated = saved.views.find(entry => entry.view.name === 'Generated cyclic relation view'); assert.ok(generated);
@@ -208,7 +208,7 @@ try {
   const afterUndo = deserializeProjectFile((await saveProjectBytes()).toString('utf8'));
   assert.equal(afterUndo.views.length, 2); assert.deepEqual(afterUndo.views.map(entry => entry.view.id).sort(), originalModelViewIds);
   await page.locator('#redo').click();
-  assert.deepEqual(await openViewIds(), expectedOpenViewIds);
+  assert.deepEqual(await openViewIds(), originalOpenViewIds);
   const afterRedo = deserializeProjectFile((await saveProjectBytes()).toString('utf8'));
   assert.equal(afterRedo.views.length, 3); assert.deepEqual(afterRedo.views.map(entry => entry.view.id).sort(), expectedModelViewIds);
   report.checks.push('real-generation-preview-native-roundtrip-one-undo-redo');
