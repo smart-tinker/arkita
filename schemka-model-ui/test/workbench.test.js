@@ -53,6 +53,38 @@ test('physical Ctrl/Meta shortcuts work in Russian layout without consuming IME,
   }
 });
 
+test('fixed Ctrl/Meta zoom chords use canvas controls but leave editors, dialogs and IME untouched', t => {
+  const dom = new JSDOM('<button id="zoom-in"></button><button id="zoom-out"></button><input id="editor"><textarea></textarea><select><option>A</option></select><div id="content" contenteditable="true"></div><dialog id="dialog" open><button id="dialog-action"></button></dialog>', { url: 'https://arkita.invalid' });
+  t.after(() => dom.window.close());
+  const { document } = dom.window, preferences = createLocalPreferences(dom.window.localStorage), calls = [];
+  for (const id of ['zoom-in', 'zoom-out']) document.getElementById(id).addEventListener('click', () => calls.push(id));
+  installWorkbench({ document, window: dom.window, preferences, files: { save() {} }, blocked: () => false, status() {} });
+  const chords = [
+    [{ key: '+', code: 'Equal', shiftKey: true }, 'zoom-in'],
+    [{ key: '-', code: 'Minus' }, 'zoom-out'],
+    [{ key: '+', code: 'NumpadAdd' }, 'zoom-in'],
+    [{ key: '-', code: 'NumpadSubtract' }, 'zoom-out'],
+  ];
+  for (const modifier of ['ctrlKey', 'metaKey']) for (const [keys, id] of chords) {
+    calls.length = 0;
+    const event = new dom.window.KeyboardEvent('keydown', { ...keys, [modifier]: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true); assert.deepEqual(calls, [id]);
+  }
+  for (const target of [...document.querySelectorAll('input,textarea,select,[contenteditable]'), document.getElementById('dialog-action')]) {
+    calls.length = 0;
+    const event = new dom.window.KeyboardEvent('keydown', { key: '+', code: 'Equal', shiftKey: true, ctrlKey: true, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, false); assert.deepEqual(calls, []);
+  }
+  for (const extra of [{ altKey: true }, { isComposing: true }, { keyCode: 229 }]) {
+    calls.length = 0;
+    const event = new dom.window.KeyboardEvent('keydown', { key: '+', code: 'Equal', shiftKey: true, ctrlKey: true, ...extra, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, false); assert.deepEqual(calls, []);
+  }
+});
+
 test('plain custom command keys keep text entry native while canvas bindings and Ctrl/F1 shortcuts work', t => {
   const dom = new JSDOM('<button id="file-button"></button><button id="desktop-open-project"></button><button id="save-project"></button><button id="new-project"></button><svg id="canvas"></svg><input><textarea></textarea><select><option>A</option></select><div contenteditable="true"><span>draft</span></div><div contenteditable="plaintext-only">draft</div>', { url: 'https://arkita.invalid' });
   t.after(() => dom.window.close());

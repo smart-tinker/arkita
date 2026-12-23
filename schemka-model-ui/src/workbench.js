@@ -38,6 +38,15 @@ export function installWorkbench({ document, window, canvasPane = null, files, b
   const onKeydown = event => {
     if (event.key === 'Escape') closeMenus();
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey) return;
+    if (event.ctrlKey || event.metaKey) {
+      const editing = event.target.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]');
+      const modal = event.target.closest?.('dialog[open]');
+      const zoomIn = event.key === '+' || event.code === 'NumpadAdd' || event.code === 'Equal' && event.shiftKey;
+      const zoomOut = event.key === '-' || event.code === 'NumpadSubtract' || event.code === 'Minus';
+      if (!editing && !modal && (zoomIn || zoomOut)) {
+        event.preventDefault(); event.stopImmediatePropagation(); $('zoom-' + (zoomIn ? 'in' : 'out')).click(); return;
+      }
+    }
     if (preferences) {
       const keys = preferences.get('keys'), code = /^Key[A-Z]$|^Digit[0-9]$|^F(?:[1-9]|1[0-2])$/.test(event.code) ? event.code : /^F(?:[1-9]|1[0-2])$/.test(event.key) ? event.key : /^[a-z]$/i.test(event.key) ? `Key${event.key.toUpperCase()}` : /^[0-9]$/.test(event.key) ? `Digit${event.key}` : '';
       const chord = `${event.ctrlKey || event.metaKey ? 'Ctrl+' : ''}${event.shiftKey ? 'Shift+' : ''}${code}`;
