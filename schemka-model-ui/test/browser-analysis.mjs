@@ -49,6 +49,7 @@ try {
   const modelState = () => page.evaluate(() => ({ history: document.getElementById('history-state').textContent,
     undo: document.getElementById('undo').disabled, redo: document.getElementById('redo').disabled,
     dirty: document.getElementById('file-state').dataset.dirty }));
+  const openViewIds = () => page.locator('#view-tabs > button').evaluateAll(items => items.map(item => item.dataset.viewId).sort());
   const saveProjectBytes = async () => {
     const pending = page.waitForEvent('download'); await menu('Файл', 'file-button'); await page.locator('#save-project').click();
     const download = await pending;
@@ -188,14 +189,28 @@ try {
   assert.ok(hintsBox.x >= 0 && hintsBox.y >= 0 && hintsBox.x + hintsBox.width <= 1000 && hintsBox.y + hintsBox.height <= 700, JSON.stringify(hintsBox));
   await page.screenshot({ path: path.join(output, 'context-hints-1000x700.png') }); await page.locator('#context-hints-close').click();
   report.checks.push('context-hints-fit-narrow-workspace-without-panel-layout-change');
-  await page.setViewportSize({ width: 1440, height: 960 }); await select('relationship', 11); await page.locator('#analysis-pin').click(); await page.locator('#analysis-depth').selectOption('0'); await graphReady();
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const originalOpenViewIds = await openViewIds(), originalModelViewIds = state.views.map(entry => entry.view.id).sort();
+  assert.equal(originalModelViewIds.length, 2); assert.equal(originalOpenViewIds.length, 1);
+  await select('relationship', 11); await page.locator('#analysis-pin').click(); await page.locator('#analysis-depth').selectOption('0'); await graphReady();
   await page.locator('#analysis-generate').click(); await page.locator('#analysis-generation-relationships').selectOption('selected'); assert.equal(await page.locator('#analysis-generation-details li').count(), 3);
   await page.locator('#analysis-generation-name').fill('Generated cyclic relation view'); await page.locator('#analysis-generation-submit').click(); await page.locator('#analysis-generation-dialog').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#view-tabs > button').count(), 3); assert.equal(await page.locator('#canvas g.connection').count(), 2);
   await menu('Файл', 'file-button'); const modelDownloadPromise = page.waitForEvent('download'); await page.locator('#save-project').click(); const modelDownload = await modelDownloadPromise;
   await modelDownload.saveAs(path.join(output, 'generated.arkita')); const saved = deserializeProjectFile(await readFile(path.join(output, 'generated.arkita'), 'utf8'));
-  const generated = saved.views.find(entry => entry.view.name === 'Generated cyclic relation view'); assert.equal(generated.connections.length, 2); assert.equal(generated.occurrences.length, 2); assert.equal(saved.relationships.length, state.relationships.length);
-  await page.locator('#file-dialog [data-close]').click(); await page.locator('#undo').click(); assert.equal(await page.locator('#view-tabs > button').count(), 2); await page.locator('#redo').click(); assert.equal(await page.locator('#view-tabs > button').count(), 3);
+  const generated = saved.views.find(entry => entry.view.name === 'Generated cyclic relation view'); assert.ok(generated);
+  const expectedModelViewIds = [...originalModelViewIds, generated.view.id].sort(), expectedOpenViewIds = [...originalOpenViewIds, generated.view.id].sort();
+  assert.equal(saved.views.length, 3); assert.deepEqual(saved.views.map(entry => entry.view.id).sort(), expectedModelViewIds);
+  assert.deepEqual(await openViewIds(), expectedOpenViewIds);
+  assert.equal(generated.connections.length, 2); assert.equal(generated.occurrences.length, 2); assert.equal(saved.relationships.length, state.relationships.length);
+  await page.locator('#file-dialog [data-close]').click(); await page.locator('#undo').click();
+  assert.deepEqual(await openViewIds(), originalOpenViewIds);
+  const afterUndo = deserializeProjectFile((await saveProjectBytes()).toString('utf8'));
+  assert.equal(afterUndo.views.length, 2); assert.deepEqual(afterUndo.views.map(entry => entry.view.id).sort(), originalModelViewIds);
+  await page.locator('#redo').click();
+  assert.deepEqual(await openViewIds(), expectedOpenViewIds);
+  const afterRedo = deserializeProjectFile((await saveProjectBytes()).toString('utf8'));
+  assert.equal(afterRedo.views.length, 3); assert.deepEqual(afterRedo.views.map(entry => entry.view.id).sort(), expectedModelViewIds);
   report.checks.push('real-generation-preview-native-roundtrip-one-undo-redo');
   const historyBeforePreferences = await page.locator('#history-state').textContent();
   await page.locator('#analysis-quality > summary').click(); await page.locator('input[data-analysis-rule][value="relationships"]').uncheck();
