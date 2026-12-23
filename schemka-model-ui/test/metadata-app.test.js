@@ -34,9 +34,10 @@ async function menuCommand(h, command) {
   const item = h.document.querySelector(`.app-menu [data-command="${command}"]`);
   assert.ok(item, `Visible menu command: ${command}`);
   const menu = item.closest('.app-menu');
-  menu.querySelector('summary').click();
+  if (!menu.open) menu.querySelector('summary').click();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(menu.open, true); assert.equal(item.disabled, false);
+  assert.equal(menu.open, true, `Visible menu opened: ${command}`);
+  assert.equal(item.disabled, false, `Visible menu command enabled: ${command}`);
   item.click();
 }
 
@@ -294,7 +295,9 @@ test(`${production ? 'production' : 'source'} view metadata binds tree and tab e
 
   const afterRename = Buffer.from(await h.download()), history = h.$('history-state').textContent;
   const occurrence = h.$('canvas').querySelector(`[data-kind="occurrence"][data-id="${fixture.a.occurrenceId}"]`);
-  assert.ok(occurrence); occurrence.click(); assert.equal(occurrence.getAttribute('aria-pressed'), 'true');
+  assert.ok(occurrence);
+  h.pointer(occurrence, 'pointerdown', 400, 200); h.pointer(h.$('canvas'), 'pointerup', 400, 200);
+  assert.equal(occurrence.getAttribute('aria-pressed'), 'true');
   await menuCommand(h, 'view-metadata'); openViewProperties(); h.$('metadata-documentation').click();
   const draft = 'View-only draft must not move to the selected element';
   h.$('documentation-value').value = draft;

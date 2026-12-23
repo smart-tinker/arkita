@@ -10,9 +10,10 @@ async function menuCommand(h, command) {
   const item = h.document.querySelector(`.app-menu [data-command="${command}"]`);
   assert.ok(item, `Visible menu command: ${command}`);
   const menu = item.closest('.app-menu');
-  menu.querySelector('summary').click();
+  if (!menu.open) menu.querySelector('summary').click();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(menu.open, true); assert.equal(item.disabled, false);
+  assert.equal(menu.open, true, `Visible menu opened: ${command}`);
+  assert.equal(item.disabled, false, `Visible menu command enabled: ${command}`);
   item.click();
 }
 test(`${production ? 'production' : 'source'} native initial document opens after all synchronous UI modules and keeps clean history`, async t => {
@@ -85,6 +86,8 @@ test('model properties expose an unsaved path read-only and cancelled Save As pr
  assert.equal(saves.length, 2); assert.deepEqual(saves[1], beforeCancel);
  assert.equal(h.$('file-state').dataset.dirty, 'true'); assert.equal(h.$('history-state').textContent, history);
  h.$('file-dialog').querySelector('[data-close]').click();
+ await new Promise(resolve => setImmediate(resolve));
+ assert.equal(h.$('file-dialog').open, false);
  await menuCommand(h, 'project-metadata'); await new Promise(resolve => setImmediate(resolve));
  assert.equal(h.$('metadata-location').value, 'Файл ещё не выбран'); assert.equal(h.$('metadata-location').readOnly, true);
  h.$('metadata-close').click();
@@ -94,6 +97,8 @@ test('model properties expose an unsaved path read-only and cancelled Save As pr
  assert.equal(saves.length, 3); assert.deepEqual(saves[2], beforeCancel);
  assert.equal(h.$('history-state').textContent, history); assert.equal(h.$('file-state').dataset.dirty, 'false');
  h.$('file-dialog').querySelector('[data-close]').click();
+ await new Promise(resolve => setImmediate(resolve));
+ assert.equal(h.$('file-dialog').open, false);
  await menuCommand(h, 'project-metadata'); await new Promise(resolve => setImmediate(resolve));
  const savedPath = h.$('metadata-location');
  assert.equal(savedPath.value, second); assert.equal(savedPath.readOnly, true);
