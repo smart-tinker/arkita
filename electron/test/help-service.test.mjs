@@ -49,7 +49,7 @@ test('Help child opens only after the requested article is displayed and routes 
   assert.equal(service.select(eventFor(child), { nonce: state.nonce, topic: 'tutorial' }).status, 'ok');
   assert.deepEqual(record.messages.at(-1), ['schemka:help-topic', 'tutorial']);
   assert.equal(service.action(eventFor(child), { nonce: state.nonce, target: 'palette-search' }).status, 'ok');
-  assert.deepEqual(record.messages.at(-1), ['schemka:help-action', 'palette-search']); assert.equal(child.isDestroyed(), true);
+  assert.deepEqual(record.messages.slice(-2), [['schemka:help-action', 'palette-search'], ['schemka:help-closed']]); assert.equal(child.isDestroyed(), true);
 });
 
 test('Help snapshot rejects model fields and an unacknowledged viewer times out for fallback', async () => {
