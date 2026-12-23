@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, production } from './app-test-fixture.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
-import { viewpointDefinition, viewpointId } from '../../schemka-model-core/fixtures/viewpoint-project.js';
+import { viewpointDefinition, viewpointId, viewpointGraph } from '../../schemka-model-core/fixtures/viewpoint-project.js';
 import { fixtureId as id } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
 import { assertSvgExport } from '../src/svg-export.js';
@@ -543,4 +543,62 @@ test(`${mode} closed quality report invalidates stale same-name actions after re
   assert.equal(h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId, viewId);
   assert.deepEqual(stateOf(h), before);
   assert.deepEqual(await h.download(), savedBytes);
+});
+
+test(mode + ' viewpoint-hidden quality findings navigate to exact off-camera targets without changing the saved projection', async t => {
+  const h = await setup(t), fixture = viewpointGraph(), [governed, unbound] = fixture.state.views;
+  const hiddenDrawing = governed.occurrences.find(item => item.concept.id === fixture.ids.X);
+  const hiddenConnection = governed.connections.find(item => item.relationshipId === fixture.ids.S);
+  assert.ok(hiddenDrawing); assert.ok(hiddenConnection);
+  hiddenDrawing.bounds = { x: 50000, y: 40000, width: 120, height: 60 };
+  const bytes = Buffer.from(serializeProjectFile(fixture.state));
+  await h.load(bytes);
+  const unboundTab = h.$('view-tabs').querySelector('[data-view-id="' + unbound.view.id + '"]');
+  assert.ok(unboundTab); unboundTab.click();
+  assert.equal(h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId, unbound.view.id);
+  const before = stateOf(h);
+
+  h.$('model-analysis-button').click(); h.$('analysis-quality-run').click();
+  const finding = h.$('analysis-quality-results').querySelector('[data-analysis-rule="viewpoint-hidden"]');
+  assert.ok(finding);
+  assert.match(finding.querySelector('p').textContent, /Фильтр текущего вида скрывает часть сохранённых рисунков/);
+  assert.match(finding.querySelector('p').textContent, /Данные остаются в модели; это информация о проекции/);
+  assert.match(finding.querySelector('p').textContent, /Количество: 2/);
+  const targets = [...finding.querySelectorAll('button')];
+  const exact = (kind, targetId) => targets.find(button => button.textContent.endsWith(' · ' + kind + ' · ' + targetId));
+  const viewTarget = exact('view', governed.view.id);
+  const hiddenElementTarget = exact('element', fixture.ids.X);
+  const hiddenRelationshipTarget = exact('relationship', fixture.ids.S);
+  assert.equal(targets.length, 3, 'the finding exposes only its exact view and hidden semantic IDs');
+  assert.ok(viewTarget); assert.ok(hiddenElementTarget); assert.ok(hiddenRelationshipTarget);
+
+  viewTarget.click();
+  assert.equal(h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId, governed.view.id);
+  const camera = h.$('canvas').getAttribute('viewBox');
+  assert.ok(camera);
+  const [left, top, width, height] = camera.trim().split(/[ ,]+/).map(Number);
+  assert.equal([left, top, width, height].every(Number.isFinite), true);
+  assert.ok(hiddenDrawing.bounds.x + hiddenDrawing.bounds.width <= left || hiddenDrawing.bounds.x >= left + width
+    || hiddenDrawing.bounds.y + hiddenDrawing.bounds.height <= top || hiddenDrawing.bounds.y >= top + height,
+  'the saved drawing is off camera');
+  assert.equal(h.$('canvas').querySelector('[data-id="' + hiddenDrawing.id + '"]'), null, 'the viewpoint keeps the exact drawing hidden');
+
+  hiddenElementTarget.click();
+  const selected = h.document.querySelector('.catalog button[data-element-id="' + fixture.ids.X + '"]');
+  assert.ok(selected); assert.equal(selected.getAttribute('aria-pressed'), 'true', 'navigation selects the exact hidden model concept');
+  assert.equal(h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId, governed.view.id);
+  assert.equal(h.$('canvas').querySelector('[data-id="' + hiddenDrawing.id + '"]'), null);
+  assert.equal(h.$('canvas').getAttribute('viewBox'), camera, 'selection leaves the camera unchanged and does not reveal a filtered drawing');
+  assert.match(finding.querySelector('p').textContent, /Данные остаются в модели/);
+  assert.deepEqual(stateOf(h), before);
+
+  const savedBytes = await h.download();
+  assert.deepEqual(savedBytes, bytes);
+  assert.deepEqual(stateOf(h), before);
+  const saved = deserializeProjectFile(savedBytes.toString());
+  const stored = saved.views.find(entry => entry.view.id === governed.view.id);
+  assert.equal(stored.view.viewpointId, governed.view.viewpointId);
+  assert.deepEqual(stored.occurrences.find(item => item.id === hiddenDrawing.id), hiddenDrawing);
+  assert.deepEqual(stored.connections.find(item => item.id === hiddenConnection.id), hiddenConnection);
+  assert.deepEqual(saved.viewpoints, fixture.state.viewpoints);
 });
