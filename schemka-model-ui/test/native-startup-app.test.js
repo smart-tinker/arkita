@@ -12,20 +12,62 @@ test(`${production ? 'production' : 'source'} native initial document opens afte
  assert.equal(h.$('project-name').textContent, state.project.name, h.$('file-feedback').textContent); assert.equal(h.$('file-dialog').open, false); assert.equal(h.$('file-state').dataset.dirty, 'false'); assert.equal(h.$('undo').disabled, true); assert.equal(calls.length, 2);
 });
 
-test('model properties expose the main-owned file path read-only and update it after Save As without history', async t => {
- let location; const state = createProject('Путь модели'), bytes = serializeProjectFile(state), first = 'C:\\Модели\\Первая.arkita', second = 'C:\\Модели\\Копия.arkita';
+test('model properties expose an unsaved path read-only and cancelled Save As preserves model purpose, name, bytes and history', async t => {
+ let location = null, outcome = 'cancelled';
+ const saves = [], second = 'C:\\Модели\\Копия.arkita';
  const binding = (token, displayPath, generation) => ({ generation, binding: null, issues: [], file: { id: 'file', name: displayPath.split('\\').at(-1), displayPath, documentToken: token, blocked: false, requiresSaveAs: false } });
  const h = await setup(t, {
-   documentReady: async () => ({ status: 'opened', name: 'Первая.arkita', bytes }),
-   documentChanged: async (_previous, current) => { location = first; return { status: 'bound', directory: binding(current, first, 1) }; },
-   documentLocation: async () => ({ status: 'ok', path: location }),
-   saveProject: async (_bytes, token) => { location = second; return { status: 'saved', name: 'Копия.arkita', directory: binding(token, second, 2) }; },
+   documentReady: async () => ({ status: 'new' }),
+   documentChanged: async () => ({ status: 'detached' }),
+   documentLocation: async () => location ? { status: 'ok', path: location } : { status: 'none' },
+   saveProject: async (bytes, token) => {
+     saves.push(Buffer.from(bytes));
+     if (outcome === 'cancelled') return { status: 'cancelled' };
+     location = second;
+     return { status: 'saved', name: 'Копия.arkita', directory: binding(token, second, 1) };
+   },
  });
- for (let index = 0; index < 40 && h.$('project-name').textContent !== state.project.name; index++) await new Promise(resolve => setImmediate(resolve));
- h.$('project-metadata').click(); await new Promise(resolve => setImmediate(resolve)); assert.equal(h.$('metadata-location').value, first); assert.equal(h.$('metadata-location').readOnly, true); h.$('metadata-close').click();
+ for (let index = 0; index < 40 && h.$('file-dialog').open; index++) await new Promise(resolve => setImmediate(resolve));
+ assert.equal(h.$('file-dialog').open, false, h.$('file-feedback').textContent);
+ h.$('project-metadata').click(); await new Promise(resolve => setImmediate(resolve));
+ const initialPath = h.$('metadata-location');
+ assert.equal(initialPath.value, 'Файл ещё не выбран'); assert.equal(initialPath.readOnly, true); assert.equal(initialPath.type, 'text');
+ initialPath.select(); assert.equal(initialPath.selectionStart, 0); assert.equal(initialPath.selectionEnd, initialPath.value.length);
+ const projectId = h.$('metadata-content').querySelector('.object-id').textContent;
+ h.$('metadata-documentation').click();
+ const purpose = 'Назначение модели: точная трассировка объектов.\r\nВторая строка остаётся неизменной.';
+ h.$('documentation-value').value = purpose;
+ h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+ h.$('documentation-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+ const title = h.$('project-name'); title.focus();
+ title.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true }));
+ const name = h.document.querySelector('.inline-editor input'); assert.ok(name);
+ name.value = 'Модель маршрутов';
+ name.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+ name.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+ const history = h.$('history-state').textContent;
+ assert.equal(h.$('file-state').dataset.dirty, 'true'); assert.match(history, /2 действий/);
  h.$('file-button').click(); h.$('save-project').click();
+ for (let index = 0; index < 40 && !h.$('file-feedback').textContent.includes('Сохранение отменено.'); index++) await new Promise(resolve => setImmediate(resolve));
+ assert.equal(saves.length, 1); assert.match(h.$('file-feedback').textContent, /Сохранение отменено/);
+ const cancelled = deserializeProjectFile(saves[0]);
+ assert.equal(cancelled.project.name, 'Модель маршрутов'); assert.equal(cancelled.project.documentation, purpose); assert.equal(cancelled.project.id, projectId);
+ assert.equal(h.$('file-state').dataset.dirty, 'true'); assert.equal(h.$('history-state').textContent, history);
+ h.$('file-dialog').querySelector('[data-close]').click();
+ h.$('project-metadata').click(); await new Promise(resolve => setImmediate(resolve));
+ assert.equal(h.$('metadata-location').value, 'Файл ещё не выбран'); assert.equal(h.$('metadata-location').readOnly, true);
+ h.$('metadata-close').click();
+
+ outcome = 'saved'; h.$('file-button').click(); h.$('save-project').click();
  for (let index = 0; index < 40 && !h.$('file-feedback').textContent.includes('записана на диск'); index++) await new Promise(resolve => setImmediate(resolve));
- h.$('file-dialog').close(); h.$('project-metadata').click(); await new Promise(resolve => setImmediate(resolve)); assert.equal(h.$('metadata-location').value, second, h.$('file-feedback').textContent); assert.equal(h.$('undo').disabled, true); assert.equal(h.$('file-state').dataset.dirty, 'false');
+ assert.equal(saves.length, 2); assert.deepEqual(saves[1], saves[0]);
+ assert.equal(h.$('history-state').textContent, history); assert.equal(h.$('file-state').dataset.dirty, 'false');
+ h.$('file-dialog').querySelector('[data-close]').click();
+ h.$('project-metadata').click(); await new Promise(resolve => setImmediate(resolve));
+ const savedPath = h.$('metadata-location');
+ assert.equal(savedPath.value, second); assert.equal(savedPath.readOnly, true);
+ savedPath.select(); assert.equal(savedPath.selectionStart, 0); assert.equal(savedPath.selectionEnd, second.length);
+ h.$('metadata-close').click();
 });
 
 test('Save and Close from the File dialog requests one native confirmation', async t => {
