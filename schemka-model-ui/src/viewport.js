@@ -31,17 +31,33 @@ export function installViewport({ document, window, readZoomAtPointer = () => tr
   const cameras = new Map(), listeners = new Set();
   let pan = null, space = false;
   const read = () => { const [x, y, width, height] = canvas.getAttribute('viewBox').split(/\s+/).map(Number); return { x, y, width, height }; };
+  const zoomPercent = document.getElementById('zoom-percent');
+  const shownPercent = box => String(Number((90000 / box.width).toPrecision(5)));
+  const syncZoomPercent = force => { if (force || document.activeElement !== zoomPercent) zoomPercent.value = shownPercent(read()); };
   const notify = () => { for (const listener of listeners) listener(); };
   function paint(box, remember = true) {
     canvas.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
     if (remember && viewId()) cameras.set(viewId(), box);
-    document.getElementById('zoom-value').textContent = `${Math.round(900 / box.width * 100)}%`;
+    syncZoomPercent();
     notify();
   }
   function zoom(factor, center) {
     if (!viewId() || blocked()) return;
     beforeChange(); paint(zoomBox(read(), factor, center || undefined));
   }
+  function applyZoomPercent() {
+    const value = Number(zoomPercent.value), box = read(), factor = box.width * value / 90000;
+    if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(factor) || factor <= 0) {
+      syncZoomPercent(true); status('Введите конечный масштаб больше 0%.'); return;
+    }
+    if (!viewId() || blocked() || value === Number(shownPercent(box))) { syncZoomPercent(true); return; }
+    beforeChange(); paint(zoomBox(box, factor)); syncZoomPercent(true);
+  }
+  zoomPercent.addEventListener('change', applyZoomPercent);
+  zoomPercent.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); syncZoomPercent(true); }
+    if (event.key === 'Enter') { event.preventDefault(); applyZoomPercent(); }
+  });
   function finish(cancelled = false) {
     if (!pan) return;
     const previous = pan; pan = null;

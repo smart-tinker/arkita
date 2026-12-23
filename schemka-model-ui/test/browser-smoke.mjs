@@ -1359,6 +1359,77 @@ async function verifyCanvasPaneDetach(browser, url) {
   }
 }
 
+async function verifyZoomControls(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } }), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    const fixture = canvasFixture();
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({ name: 'zoom-controls.arkita', mimeType: 'application/json', buffer: fixture.bytes });
+    await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    const save = async () => {
+      await openFileDialog(page);
+      const pending = page.waitForEvent('download');
+      await page.locator('#save-project').click();
+      const download = await pending, bytes = await readFile(await download.path());
+      await page.locator('#file-dialog [data-close]').click();
+      return bytes;
+    };
+    assert.deepEqual(await save(), fixture.bytes, 'Save reads back the exact zoom test model');
+    const scale = page.locator('#zoom-percent'), camera = async () => (await page.locator('#canvas').getAttribute('viewBox')).split(/\s+/).map(Number);
+    assert.equal(await scale.getAttribute('aria-label'), 'Масштаб полотна, процентов');
+    assert.equal(await scale.inputValue(), '100');
+    const initial = await camera(), center = [initial[0] + initial[2] / 2, initial[1] + initial[3] / 2];
+    await scale.fill('200'); await scale.press('Enter');
+    const doubled = await camera();
+    assert.equal(doubled[2], 450); assert.equal(await scale.inputValue(), '200');
+    assert.ok(Math.abs(doubled[0] + doubled[2] / 2 - center[0]) < 1e-6, 'percentage zoom keeps the canvas centre');
+    assert.ok(Math.abs(doubled[1] + doubled[3] / 2 - center[1]) < 1e-6, 'percentage zoom keeps the canvas centre');
+    await scale.fill('0'); await scale.press('Enter');
+    assert.deepEqual(await camera(), doubled, 'invalid scale leaves the camera unchanged');
+    assert.equal(await scale.inputValue(), '200');
+    await scale.fill('300'); await scale.press('Escape');
+    assert.deepEqual(await camera(), doubled, 'Escape cancels the pending scale');
+    assert.equal(await scale.inputValue(), '200');
+    await scale.fill('100000'); await scale.press('Enter');
+    assert.equal((await camera())[2], 180, 'large percentage respects the camera minimum width');
+    assert.equal(await scale.inputValue(), '500');
+    await scale.fill('1'); await scale.press('Enter');
+    assert.equal((await camera())[2], 9000, 'small percentage respects the camera maximum width');
+    assert.equal(await scale.inputValue(), '10');
+    await page.locator('#fit-button').click();
+    assert.ok((await camera())[2] > 0);
+    await page.locator('#zoom-value').click();
+    assert.equal((await camera())[2], 900); assert.equal(await scale.inputValue(), '100');
+    await page.locator('#canvas').focus();
+    await page.keyboard.press('Control+Shift+Equal');
+    assert.equal(await scale.inputValue(), '125', 'Ctrl+Shift+= zooms in');
+    await page.keyboard.press('Control+Minus');
+    assert.equal(await scale.inputValue(), '100', 'Ctrl+- zooms out');
+    const rect = await page.locator('#canvas').evaluate(canvas => { const box = canvas.getBoundingClientRect(); return { x: box.left + box.width * .7, y: box.top + box.height * .6 }; });
+    const pointAt = () => page.locator('#canvas').evaluate((canvas, point) => {
+      const mapped = new DOMPoint(point.x, point.y).matrixTransform(canvas.getScreenCTM().inverse());
+      return { x: mapped.x, y: mapped.y };
+    }, rect);
+    const beforeWheel = await pointAt(), beforeWheelCamera = await camera();
+    await page.keyboard.down('Control'); await page.mouse.move(rect.x, rect.y); await page.mouse.wheel(0, -120); await page.keyboard.up('Control');
+    const afterWheel = await pointAt();
+    assert.ok((await camera())[2] < beforeWheelCamera[2], 'Ctrl+wheel zooms in');
+    assert.ok(Math.abs(afterWheel.x - beforeWheel.x) < 1e-5 && Math.abs(afterWheel.y - beforeWheel.y) < 1e-5, 'wheel zoom preserves the point under the pointer');
+    const history = await page.locator('#history-state').innerText();
+    assert.equal(await page.locator('#undo').isDisabled(), true);
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+    assert.deepEqual(await save(), fixture.bytes, 'zoom never changes the saved model bytes');
+    assert.equal(await page.locator('#history-state').innerText(), history);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await scale.isVisible(), true, 'percentage remains available in a narrow renderer viewport');
+    assert.deepEqual(errors, [], 'zoom controls produce no renderer errors');
+  } finally { await page.close(); }
+}
+
 async function run() {
   let chromium;
   try {
@@ -2313,9 +2384,10 @@ const canvas = canvasFixture();
     await verifyOfflineContextHints(browser, url);
     await verifyTutorialHandoffs(browser, url);
     await verifyCanvasPaneDetach(browser, url);
+    await verifyZoomControls(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
-    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, selection-effect and bend-focus visibility in both themes, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
+    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, selection-effect and bend-focus visibility in both themes, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes, editable zoom/shortcuts/limits/pointer anchor; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
   } finally {
     await browser?.close();
     if (server.exitCode === null) {

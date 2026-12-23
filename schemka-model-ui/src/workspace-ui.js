@@ -86,7 +86,7 @@ export function helpContext(element, selection = null) {
   if (element?.closest('#file-dialog')) return 'files';
   if (element?.closest('#view-tabs,#viewpoint-dialog')) return 'views';
   if (element?.closest('#canvas')) return selection?.kind === 'connection' ? 'properties' : 'canvas';
-  if (element?.closest('#view-panel')) return 'canvas';
+  if (element?.closest('#view-panel,.viewport-controls')) return 'canvas';
   if (element?.closest('#workspace-dialog')) return 'workspace';
   const command = element?.closest('.app-menu [data-command]')?.dataset.command;
   return MENU_HELP_TOPICS.get(command) ?? 'overview';
