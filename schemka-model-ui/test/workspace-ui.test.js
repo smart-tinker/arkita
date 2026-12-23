@@ -8,7 +8,7 @@ import { createLocalPreferences } from '../src/preferences.js';
 import { WORKSPACE_ORDERS } from '../../schemka-model-io/src/preferences-profile.js';
 import { installWorkspace, workspacePreferences, helpContext } from '../src/workspace-ui.js';
 
-function setup(t, saved = null, { queuedClose = false, width = 1400, unified = false, selection = null, desktop = null } = {})
+function setup(t, saved = null, { queuedClose = false, width = 1400, unified = false, selection = null, desktop = null } = {}) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), { url:'https://arkita.invalid/', pretendToBeVisual:true });
   t.after(() => dom.window.close());
   const { document } = dom.window, $ = id => document.getElementById(id), messages = [], flags = { blocked:false }, closeEvents = [];

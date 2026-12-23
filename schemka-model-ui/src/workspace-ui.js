@@ -107,7 +107,7 @@ export function installWorkspace({ document, window, blocked, status, openDialog
   const panes = { catalog: shell.querySelector('.catalog'), canvas: shell.querySelector('.canvas-panel'), palette: shell.querySelector('.toolbox') };
   const handles = {};
   let resize = null;
-  const desktop = () => !window.matchMedia?.('(max-width: 850px)').matches && window.innerWidth > 850;
+  const isWideWorkspace = () => !window.matchMedia?.('(max-width: 850px)').matches && window.innerWidth > 850;
   const widthLimit = () => Math.max(180, Math.min(420, Math.floor((shell.getBoundingClientRect().width || window.innerWidth) * .3)));
   const visible = key => settings[key] && !(key === 'palette' && document.body.dataset.paletteDetached === 'true') && !(key === 'catalog' && document.body.dataset.catalogDetached === 'true');
   const towardRight = key => settings.order.indexOf(key) < settings.order.indexOf('canvas');
@@ -124,7 +124,7 @@ export function installWorkspace({ document, window, blocked, status, openDialog
     const shellBounds = shell.getBoundingClientRect();
     for (const key of ['catalog', 'palette']) {
       const handle = handles[key], bounds = panes[key].getBoundingClientRect();
-      handle.hidden = !desktop() || !visible(key);
+      handle.hidden = !isWideWorkspace() || !visible(key);
       handle.setAttribute('aria-valuemin', '180'); handle.setAttribute('aria-valuemax', String(limit));
       handle.setAttribute('aria-valuenow', String(Math.round(shownWidth(key, limit))));
       handle.style.left = `${(towardRight(key) ? bounds.right : bounds.left) - shellBounds.left}px`;
@@ -139,7 +139,7 @@ export function installWorkspace({ document, window, blocked, status, openDialog
     handle.setAttribute('aria-controls', panes[key].id); handle.title = 'Перетащите границу; стрелки изменяют ширину, Home и End — пределы';
     handles[key] = handle; shell.append(handle);
     handle.addEventListener('pointerdown', event => {
-      if (event.defaultPrevented || event.button !== 0 || event.isPrimary === false || resize || blocked() || !desktop() || !visible(key)) return;
+      if (event.defaultPrevented || event.button !== 0 || event.isPrimary === false || resize || blocked() || !isWideWorkspace() || !visible(key)) return;
       event.preventDefault(); event.stopPropagation();
       const startWidth = Math.max(180, Math.min(widthLimit(), Math.round(panes[key].getBoundingClientRect().width || shownWidth(key))));
       resize = { key, handle, pointerId: event.pointerId, startX: event.clientX, startWidth, value: startWidth, direction: towardRight(key) ? 1 : -1 };
@@ -150,7 +150,7 @@ export function installWorkspace({ document, window, blocked, status, openDialog
       if (['Delete', 'F2', 'Escape'].includes(event.key)) { event.preventDefault(); event.stopPropagation(); return; }
       if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault(); event.stopPropagation();
-      if (resize || blocked() || !desktop() || !visible(key)) return;
+      if (resize || blocked() || !isWideWorkspace() || !visible(key)) return;
       const step = event.shiftKey ? 30 : 10, direction = towardRight(key) ? 1 : -1;
       const value = event.key === 'Home' ? 180 : event.key === 'End' ? widthLimit() : shownWidth(key) + (event.key === 'ArrowRight' ? 1 : -1) * direction * step;
       const width = Math.max(180, Math.min(widthLimit(), Math.round(value)));
