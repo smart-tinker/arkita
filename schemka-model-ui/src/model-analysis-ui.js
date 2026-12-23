@@ -206,10 +206,10 @@ export function installModelAnalysis({ document, window, model, openDialog, rend
     observedSelection = selectedKey; observedRevision = model.store.revision; observedProject = state.project.id; observedView = model.viewId;
     if (!dock.hidden && changed) {
       refreshViewpoints($('analysis-viewpoint')); rebuild(false);
-      if (report && report.revision !== model.store.revision) {
-        $('analysis-quality-summary').textContent = 'Модель изменилась. Запустите проверку заново; прежние результаты больше не используются.';
-        for (const button of $('analysis-quality-results').querySelectorAll('button')) button.disabled = true;
-      }
+    }
+    if (report && report.revision !== model.store.revision) {
+      $('analysis-quality-summary').textContent = 'Модель изменилась. Запустите проверку заново; прежние результаты больше не используются.';
+      for (const button of $('analysis-quality-results').querySelectorAll('button')) button.disabled = true;
     }
   }
   function open(value = null) {
