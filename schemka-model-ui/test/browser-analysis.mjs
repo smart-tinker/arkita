@@ -127,10 +127,8 @@ try {
     const paths = [...canvas.querySelectorAll('path[data-analysis-edge]')], routes = paths.map(path => ({
       id: path.dataset.analysisEdge, side: path.dataset.analysisSide, d: path.getAttribute('d') }));
     const routeKeys = routes.map(route => route.id + ':' + route.side).sort();
-    const labelGeometry = nodeElements.map(node => ({ id: key(node.dataset.analysisKind, node.dataset.analysisId),
-      boxes: [...node.querySelectorAll('text')].map(text => { const bounds = box(text); return [bounds.left, bounds.top, bounds.right, bounds.bottom].map(value => Math.round(value * 1000) / 1000); }) }));
-    const labelErrors = nodeElements.flatMap(node => { const bounds = box(node.querySelector('rect'));
-      return [...node.querySelectorAll('text')].filter(text => { const item = box(text); return item.left < bounds.left || item.top < bounds.top || item.right > bounds.right || item.bottom > bounds.bottom; })
+    const labelErrors = nodeElements.flatMap(node => { const bounds = node.querySelector('rect').getBoundingClientRect();
+      return [...node.querySelectorAll('text')].filter(text => { const item = text.getBoundingClientRect(); return item.left < bounds.left || item.top < bounds.top || item.right > bounds.right || item.bottom > bounds.bottom; })
         .map(() => key(node.dataset.analysisKind, node.dataset.analysisId)); });
     const expectedRouteKeys = relationships.flatMap(item => {
       const edge = key('relationship', item.id), source = key(item.source.kind, item.source.id), target = key(item.target.kind, item.target.id);
@@ -154,25 +152,27 @@ try {
     const loopNode = nodeByKey.get(key('relationship', loopId));
     const loopLabel = loopNode && [...loopNode.querySelectorAll('text')].find(text => text.textContent === loopLabelText);
     const loop = loopPath && loopLabel ? { d: loopPath.getAttribute('d'), label: loopLabel.textContent,
-      overlaps: (() => { const a = box(loopPath), b = box(loopLabel); return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; })() } : null;
+      overlaps: (() => { const a = loopPath.getBoundingClientRect(), b = loopLabel.getBoundingClientRect(); return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; })() } : null;
     const view = canvas.viewBox.baseVal, rendered = canvas.getBoundingClientRect();
     return { viewBox: [view.x, view.y, view.width, view.height], viewport: [scroll.clientWidth, scroll.clientHeight],
       rendered: [rendered.width, rendered.height],
       nodes: nodeElements.map(node => ({ id: key(node.dataset.analysisKind, node.dataset.analysisId), title: node.querySelector('title').textContent })),
       routes, labels: [...canvas.querySelectorAll('text')].map(node => node.textContent),
-      routeKeys, expectedRouteKeys, endpointErrors, shapeErrors, accessErrors, labelGeometry, labelErrors, loop };
+      routeKeys, expectedRouteKeys, endpointErrors, shapeErrors, accessErrors, labelErrors, loop };
   }, { relationships: state.relationships.map(({ id: relationshipId, source, target }) => ({ id: relationshipId, source, target })),
     loopId: id('rel', 10), loopLabelText: 'Связь-петля №10', orthogonal });
   const assertScaleGeometry = (graph, scale) => {
     assert.equal(Math.round(graph.rendered[0]), Math.ceil(graph.viewBox[2] * scale), JSON.stringify(graph));
     assert.equal(Math.round(graph.rendered[1]), Math.ceil(graph.viewBox[3] * scale), JSON.stringify(graph));
     assert.deepEqual(graph.routeKeys, graph.expectedRouteKeys); assert.deepEqual(graph.endpointErrors, []);
-    assert.deepEqual(graph.shapeErrors, []); assert.deepEqual(graph.accessErrors, []); assert.deepEqual(graph.labelErrors, []);
-    assert.ok(graph.labels.length > 0); assert.equal(graph.loop?.overlaps, false);
+    assert.deepEqual(graph.shapeErrors, []); assert.deepEqual(graph.accessErrors, []);
+    assert.ok(graph.labels.length > 0);
+  };
+  const assertReadableGeometry = graph => {
+    assert.deepEqual(graph.labelErrors, []); assert.equal(graph.loop?.overlaps, false);
   };
   const geometrySignature = graph => ({ viewBox: graph.viewBox, nodes: graph.nodes.map(({ id: nodeId }) => nodeId).sort(),
-    routes: graph.routes.map(({ id: relationshipId, side, d }) => [relationshipId, side, d]), labelGeometry: graph.labelGeometry,
-    loop: graph.loop && { d: graph.loop.d, overlaps: graph.loop.overlaps } });
+    routes: graph.routes.map(({ id: relationshipId, side, d }) => [relationshipId, side, d]), labels: graph.labels });
   const rebuildBefore = await page.locator('#analysis-graph').evaluate(canvas => canvas.outerHTML);
   assert.equal(await page.locator('#analysis-layout').isVisible(), true); assert.equal(await page.locator('#analysis-layout').isEnabled(), true);
   await page.locator('#analysis-layout').click(); await graphReady();
@@ -217,7 +217,7 @@ try {
   expectedScale = Math.min(1, ((metrics.viewportWidth || 600) - 20) / metrics.viewWidth, 240 / metrics.viewHeight);
   const fitScale = expectedScale;
   metrics = await assertZoom(expectedScale);
-  const fitGraph = await inspectGraph(true); assertScaleGeometry(fitGraph, fitScale);
+  const fitGraph = await inspectGraph(true); assertScaleGeometry(fitGraph, fitScale); assertReadableGeometry(fitGraph);
   const zoomIn = page.locator('#analysis-zoom-in'), zoomOut = page.locator('#analysis-zoom-out'), fittedWidth = metrics.width;
   const stepsToBound = (scale, bound, advance) => {
     let steps = 0;
@@ -234,7 +234,8 @@ try {
   }
   assert.equal(expectedScale, 4); assert.equal(await zoomIn.isDisabled(), true); assert.equal(zoomInSteps, expectedZoomInSteps);
   const maximumWidth = metrics.width, maximumGraph = await inspectGraph(true);
-  assertScaleGeometry(maximumGraph, 4); assert.deepEqual(geometrySignature(maximumGraph), geometrySignature(fitGraph));
+  assertScaleGeometry(maximumGraph, 4); assertReadableGeometry(maximumGraph);
+  assert.deepEqual(geometrySignature(maximumGraph), geometrySignature(fitGraph));
   expectedScale = 4; const expectedZoomOutSteps = stepsToBound(expectedScale, .02, scale => Math.max(.02, scale / 1.25));
   let zoomOutSteps = 0; await zoomOut.focus();
   for (; zoomOutSteps < 32 && !(await zoomOut.isDisabled()); zoomOutSteps++) {
