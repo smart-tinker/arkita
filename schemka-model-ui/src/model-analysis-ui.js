@@ -85,8 +85,11 @@ export function installModelAnalysis({ document, window, model, openDialog, rend
     scale = Math.min(4, Math.max(.02, value));
     if (bounds) { canvas.setAttribute('width', Math.ceil(bounds.width * scale)); canvas.setAttribute('height', Math.ceil(bounds.height * scale)); }
     $('analysis-zoom-value').textContent = `${Math.round(scale * 100)}%`;
-    $('analysis-zoom-out').disabled = !graph?.nodes.length || scale <= .02;
-    $('analysis-zoom-in').disabled = !graph?.nodes.length || scale >= 4;
+    const unavailable = !graph?.nodes.length;
+    const zoomOut = $('analysis-zoom-out'), zoomIn = $('analysis-zoom-in');
+    zoomOut.disabled = unavailable; zoomIn.disabled = unavailable;
+    zoomOut.setAttribute('aria-disabled', String(unavailable || scale <= .02));
+    zoomIn.setAttribute('aria-disabled', String(unavailable || scale >= 4));
   }
   function fitGraph() {
     if (!bounds) return;
@@ -245,7 +248,8 @@ export function installModelAnalysis({ document, window, model, openDialog, rend
   $('analysis-layout').addEventListener('click', () => { generation++; rebuild(true); });
   $('analysis-cancel-build').addEventListener('click', () => { if (building) restoreCompleted('Построение отменено.'); });
   $('analysis-fit').addEventListener('click', fitGraph);
-  $('analysis-zoom-in').addEventListener('click', () => zoom(scale * 1.25)); $('analysis-zoom-out').addEventListener('click', () => zoom(scale / 1.25));
+  $('analysis-zoom-in').addEventListener('click', () => { if (graph?.nodes.length && scale < 4) zoom(scale * 1.25); });
+  $('analysis-zoom-out').addEventListener('click', () => { if (graph?.nodes.length && scale > .02) zoom(scale / 1.25); });
   $('analysis-select').addEventListener('click', () => { if (!blocked() && conceptRecord(model.store.snapshot, root)) chooseTarget(root); });
   $('analysis-add').addEventListener('click', () => { if (!blocked() && conceptRecord(model.store.snapshot, root)) addConcept(root); });
   dock.addEventListener('keydown', event => {
