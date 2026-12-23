@@ -1514,6 +1514,12 @@ async function verifyPartialCatalogProperties(browser, url) {
       await dialog.waitFor({ state: 'visible' });
       assert.equal(await dialog.evaluate(element => element.open), true);
       assert.equal(await page.locator('#advanced-property-scope').inputValue(), 'catalog');
+      const propertyControls = page.locator('#advanced-search-properties');
+      assert.equal(await propertyControls.evaluate(details => details.open), false);
+      await propertyControls.locator(':scope > summary').click();
+      for (const selector of ['#advanced-property-key', '#advanced-property-new-key', '#advanced-property-rename', '#advanced-property-remove']) {
+        await page.locator(selector).waitFor({ state: 'visible' });
+      }
       const common = await page.locator('#advanced-property-common').textContent();
       assert.ok(common.includes('Область изменений: 2 объектов.'));
       assert.ok(common.includes('owner: есть не у всех'));
@@ -1546,6 +1552,8 @@ async function verifyPartialCatalogProperties(browser, url) {
     await page.locator('#advanced-property-rename').click();
     const renamePreview = page.locator('#advanced-search-preview');
     assert.equal(await renamePreview.isVisible(), true);
+    assert.equal(await page.locator('#advanced-search-apply').isVisible(), true);
+    assert.equal(await page.locator('#advanced-search-apply').isEnabled(), true);
     assert.ok((await renamePreview.locator('h3').textContent()).includes('Будут изменены объекты: 1'));
     const renameTargets = await renamePreview.locator('details > summary').allTextContents();
     assert.equal(renameTargets.length, 1);
@@ -1564,6 +1572,8 @@ async function verifyPartialCatalogProperties(browser, url) {
     await page.locator('#advanced-property-remove').click();
     const removePreview = page.locator('#advanced-search-preview');
     assert.equal(await removePreview.isVisible(), true);
+    assert.equal(await page.locator('#advanced-search-apply').isVisible(), true);
+    assert.equal(await page.locator('#advanced-search-apply').isEnabled(), true);
     assert.ok((await removePreview.locator('h3').textContent()).includes('Будут изменены объекты: 1'));
     const removeTargets = await removePreview.locator('details > summary').allTextContents();
     assert.equal(removeTargets.length, 1);
