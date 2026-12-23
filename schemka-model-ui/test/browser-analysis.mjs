@@ -185,25 +185,50 @@ try {
   }
   report.checks.push('depth-cycles-orthogonal-rows-real-text-metrics-theme-refresh');
   await page.locator('#analysis-fit').click();
-  const readZoom = async () => Number((await page.locator('#analysis-zoom-value').textContent()).replace('%', '')) / 100;
-  const zoomIn = page.locator('#analysis-zoom-in'), zoomOut = page.locator('#analysis-zoom-out');
-  let previousZoom = await readZoom(); await zoomIn.focus();
-  for (let i = 0; i < 32 && !(await zoomIn.isDisabled()); i++) {
-    await zoomIn.click(); const currentZoom = await readZoom();
-    assert.ok(currentZoom > previousZoom, JSON.stringify({ previousZoom, currentZoom }));
+  const zoomMetrics = async () => page.evaluate(() => {
+    const canvas = document.getElementById('analysis-graph'), scroll = document.getElementById('analysis-graph-scroll'), view = canvas.viewBox.baseVal;
+    return { percent: Number(document.getElementById('analysis-zoom-value').textContent.replace('%', '')), width: Number(canvas.getAttribute('width')),
+      height: Number(canvas.getAttribute('height')), viewWidth: view.width, viewHeight: view.height,
+      viewportWidth: scroll.clientWidth };
+  });
+  const assertZoom = async scale => {
+    const actual = await zoomMetrics();
+    assert.equal(actual.percent, Math.round(scale * 100), JSON.stringify(actual));
+    assert.equal(actual.width, Math.ceil(actual.viewWidth * scale), JSON.stringify(actual));
+    assert.equal(actual.height, Math.ceil(actual.viewHeight * scale), JSON.stringify(actual));
+    return actual;
+  };
+  let expectedScale, metrics = await zoomMetrics();
+  expectedScale = Math.min(1, ((metrics.viewportWidth || 600) - 20) / metrics.viewWidth, 240 / metrics.viewHeight);
+  const fitScale = expectedScale;
+  metrics = await assertZoom(expectedScale);
+  const zoomIn = page.locator('#analysis-zoom-in'), zoomOut = page.locator('#analysis-zoom-out'), fittedWidth = metrics.width;
+  const stepsToBound = (scale, bound, advance) => {
+    let steps = 0;
+    while (scale !== bound && steps < 32) { scale = advance(scale); steps++; }
+    assert.equal(scale, bound);
+    return steps;
+  };
+  const expectedZoomInSteps = stepsToBound(expectedScale, 4, scale => Math.min(4, scale * 1.25));
+  let zoomInSteps = 0; await zoomIn.focus();
+  for (; zoomInSteps < 32 && !(await zoomIn.isDisabled()); zoomInSteps++) {
+    expectedScale = Math.min(4, expectedScale * 1.25);
+    await zoomIn.click(); metrics = await assertZoom(expectedScale);
     if (!(await zoomIn.isDisabled())) assert.equal(await zoomIn.evaluate(node => node === document.activeElement), true);
-    previousZoom = currentZoom;
   }
-  assert.equal(previousZoom, 4); assert.equal(await zoomIn.isDisabled(), true);
-  previousZoom = await readZoom(); await zoomOut.focus();
-  for (let i = 0; i < 32 && !(await zoomOut.isDisabled()); i++) {
-    await zoomOut.click(); const currentZoom = await readZoom();
-    assert.ok(currentZoom < previousZoom, JSON.stringify({ previousZoom, currentZoom }));
+  assert.equal(expectedScale, 4); assert.equal(await zoomIn.isDisabled(), true); assert.equal(zoomInSteps, expectedZoomInSteps);
+  const maximumWidth = metrics.width;
+  expectedScale = 4; const expectedZoomOutSteps = stepsToBound(expectedScale, .02, scale => Math.max(.02, scale / 1.25));
+  let zoomOutSteps = 0; await zoomOut.focus();
+  for (; zoomOutSteps < 32 && !(await zoomOut.isDisabled()); zoomOutSteps++) {
+    expectedScale = Math.max(.02, expectedScale / 1.25);
+    await zoomOut.click(); metrics = await assertZoom(expectedScale);
     if (!(await zoomOut.isDisabled())) assert.equal(await zoomOut.evaluate(node => node === document.activeElement), true);
-    previousZoom = currentZoom;
   }
-  assert.equal(previousZoom, .02); assert.equal(await zoomOut.isDisabled(), true);
-  report.checks.push('monotone-zoom-bounds-and-retained-focus-while-controls-remain-enabled');
+  assert.equal(expectedScale, .02); assert.equal(await zoomOut.isDisabled(), true); assert.equal(zoomOutSteps, expectedZoomOutSteps);
+  assert.ok(maximumWidth > fittedWidth && metrics.width < maximumWidth, JSON.stringify({ fittedWidth, maximumWidth, minimumWidth: metrics.width }));
+  report.zoom = { fitScale, min: expectedScale, max: 4, zoomInSteps, expectedZoomInSteps, zoomOutSteps, expectedZoomOutSteps, fittedWidth, maximumWidth, minimumWidth: metrics.width };
+  report.checks.push('stepwise-zoom-matches-unrounded-fit-and-canvas-geometry-at-both-bounds-with-focus-retained-while-enabled');
   await page.locator('#analysis-fit').click();
   for (let i = 0; i < 8; i++) {
     const overflow = await page.evaluate(() => { const canvas = document.getElementById('analysis-graph'), scroll = document.getElementById('analysis-graph-scroll');
