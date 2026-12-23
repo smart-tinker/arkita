@@ -265,6 +265,7 @@ test(`${production ? 'production' : 'source'} view metadata binds tree and tab e
   };
 
   contextAction(h, tree(fixture.viewId), 'properties'); openViewProperties(); h.$('metadata-close').click();
+  tree(fixture.viewId).click();
   tab(fixture.viewId).click(); assert.equal(active(), fixture.viewId);
   h.$('view-metadata').click(); openViewProperties(); h.$('metadata-close').click();
 
