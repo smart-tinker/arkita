@@ -1463,6 +1463,140 @@ async function verifyZoomControls(browser, url) {
   } finally { await page.close(); }
 }
 
+async function verifyPartialCatalogProperties(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 620, height: 760 } });
+  page.setDefaultTimeout(10_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  try {
+    const store = createStore(createProject('Partial catalog property scope'));
+    const create = command => store.execute(command, store.revision).created;
+    create({ type: 'createView', name: 'Main' });
+    const alpha = create({ type: 'createElementInModel', elementType: 'ApplicationComponent', name: 'Alpha' });
+    const beta = create({ type: 'createElementInModel', elementType: 'ApplicationComponent', name: 'Beta' });
+    const gamma = create({ type: 'createElementInModel', elementType: 'ApplicationComponent', name: 'Gamma' });
+    const state = structuredClone(store.snapshot);
+    const properties = new Map([
+      [alpha.elementId, [{ key: 'owner', value: 'Alpha owner' }, { key: 'retained', value: 'alpha' }]],
+      [beta.elementId, [{ key: 'retained', value: 'beta' }]],
+      [gamma.elementId, [{ key: 'owner', value: 'Gamma owner' }, { key: 'retained', value: 'gamma' }]]
+    ]);
+    for (const element of state.elements) element.properties = properties.get(element.id) || [];
+    assert.equal(new Set(state.elements.map(item => item.type)).size, 1, 'missing owner key is tested across objects of one type');
+    const inputBytes = Buffer.from(serializeProjectFile(state));
+    const saveModel = async () => {
+      await openFileDialog(page);
+      const pending = page.waitForEvent('download');
+      await page.locator('#save-project').click();
+      const download = await pending;
+      const bytes = await readFile(await download.path());
+      await page.locator('#file-dialog [data-close]').click();
+      return bytes;
+    };
+    const row = id => page.locator('.catalog button[data-element-id="' + id + '"]');
+    const selectPair = async (firstId, secondId) => {
+      await row(firstId).click();
+      await row(secondId).click({ modifiers: ['Control'] });
+      assert.ok((await page.locator('#catalog-selection-status').textContent()).includes('Выбрано в дереве: 2.'));
+    };
+    const openEditor = async primaryId => {
+      await row(primaryId).click({ button: 'right' });
+      const action = page.locator('#context-menu [data-context-action="properties"]');
+      await action.waitFor({ state: 'visible' });
+      await action.click();
+      const summary = page.locator('#catalog-selection-details');
+      await page.locator('#catalog-selection-dialog').waitFor({ state: 'visible' });
+      assert.ok((await summary.textContent()).includes('Область: видимые объекты дерева. Выбрано 2;'));
+      assert.ok((await summary.textContent()).includes('есть у 1 из 2'));
+      await page.locator('#catalog-selection-edit').click();
+      const dialog = page.locator('#advanced-search-dialog');
+      await dialog.waitFor({ state: 'visible' });
+      assert.equal(await dialog.evaluate(element => element.open), true);
+      assert.equal(await page.locator('#advanced-property-scope').inputValue(), 'catalog');
+      const common = await page.locator('#advanced-property-common').textContent();
+      assert.ok(common.includes('Область изменений: 2 объектов.'));
+      assert.ok(common.includes('owner: есть не у всех'));
+      assert.ok(common.includes('владельцев 1, записей 1'));
+      assert.equal(await page.locator('#advanced-property-key').evaluate(input => getComputedStyle(input.closest('label')).display), 'flex',
+        'property controls use the narrow stacked layout');
+    };
+
+    await page.goto(url);
+    await page.locator('.mobile-tabs button[data-panel="catalog"]').click();
+    assert.equal(await page.evaluate(() => document.body.dataset.mobilePanel), 'catalog');
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({ name: 'partial-properties.arkita', mimeType: 'application/json', buffer: inputBytes });
+    await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    await page.locator('.catalog details').evaluateAll(items => items.forEach(item => { item.open = true; }));
+    await row(alpha.elementId).waitFor({ state: 'visible' });
+    const initialHistory = await page.locator('#history-state').textContent();
+    assert.equal(await page.locator('#undo').isDisabled(), true);
+    const baselineBytes = await saveModel();
+    assert.deepEqual(baselineBytes, inputBytes);
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+
+    await selectPair(alpha.elementId, beta.elementId);
+    await openEditor(alpha.elementId);
+    await page.locator('#advanced-property-key').fill('owner');
+    await page.locator('#advanced-property-new-key').fill('owner-renamed');
+    await page.locator('#advanced-property-rename').click();
+    const renamePreview = page.locator('#advanced-search-preview');
+    assert.equal(await renamePreview.isVisible(), true);
+    assert.ok((await renamePreview.locator('h3').textContent()).includes('Будут изменены объекты: 1'));
+    const renameTargets = await renamePreview.locator('details > summary').allTextContents();
+    assert.equal(renameTargets.length, 1);
+    assert.ok(renameTargets[0].includes(alpha.elementId));
+    assert.ok(!renameTargets[0].includes(beta.elementId));
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+    await page.keyboard.press('Escape');
+    await page.locator('#advanced-search-dialog').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#history-state').textContent(), initialHistory);
+    assert.equal(await page.locator('#undo').isDisabled(), true);
+    assert.deepEqual(await saveModel(), baselineBytes, 'Escape discards a partial rename preview without writing model data');
+
+    await selectPair(beta.elementId, gamma.elementId);
+    await openEditor(beta.elementId);
+    await page.locator('#advanced-property-key').fill('owner');
+    await page.locator('#advanced-property-remove').click();
+    const removePreview = page.locator('#advanced-search-preview');
+    assert.equal(await removePreview.isVisible(), true);
+    assert.ok((await removePreview.locator('h3').textContent()).includes('Будут изменены объекты: 1'));
+    const removeTargets = await removePreview.locator('details > summary').allTextContents();
+    assert.equal(removeTargets.length, 1);
+    assert.ok(removeTargets[0].includes(gamma.elementId));
+    assert.ok(!removeTargets[0].includes(beta.elementId));
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+    assert.equal(await page.locator('#history-state').textContent(), initialHistory);
+    await page.locator('#advanced-search-apply').click();
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'true');
+    assert.match(await page.locator('#history-state').textContent(), /1 действий/);
+    assert.equal(await page.locator('#undo').isDisabled(), false);
+    await page.locator('#advanced-search-close').click();
+    await page.locator('#advanced-search-dialog').waitFor({ state: 'hidden' });
+    const appliedBytes = await saveModel();
+    const expected = structuredClone(state);
+    expected.elements.find(item => item.id === gamma.elementId).properties =
+      expected.elements.find(item => item.id === gamma.elementId).properties.filter(item => item.key !== 'owner');
+    assert.deepEqual(appliedBytes, Buffer.from(serializeProjectFile(expected)), 'only the available property owner changes; no mixed placeholder is stored');
+    const applied = deserializeProjectFile(appliedBytes);
+    assert.deepEqual(applied.elements.find(item => item.id === alpha.elementId).properties, properties.get(alpha.elementId));
+    assert.deepEqual(applied.elements.find(item => item.id === beta.elementId).properties, properties.get(beta.elementId));
+    assert.deepEqual(applied.elements.find(item => item.id === gamma.elementId).properties, [{ key: 'retained', value: 'gamma' }]);
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+    await page.locator('#undo').click();
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'true');
+    assert.equal(await page.locator('#undo').isDisabled(), true);
+    assert.equal(await page.locator('#redo').isDisabled(), false);
+    assert.deepEqual(await saveModel(), baselineBytes, 'one Undo restores the exact input bytes');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+    assert.deepEqual(errors, [], 'narrow catalog editing reports no renderer errors');
+  } finally {
+    await page.close();
+  }
+}
+
 async function run() {
   let chromium;
   try {
@@ -2418,9 +2552,10 @@ const canvas = canvasFixture();
     await verifyTutorialHandoffs(browser, url);
     await verifyCanvasPaneDetach(browser, url);
     await verifyZoomControls(browser, url);
+    await verifyPartialCatalogProperties(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
-    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, selection-effect and bend-focus visibility in both themes, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes, editable zoom/shortcuts/limits/pointer anchor; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
+    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, selection-effect and bend-focus visibility in both themes, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes, editable zoom/shortcuts/limits/pointer anchor; partial catalog property scope/cancel/Apply/Undo at narrow width; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
   } finally {
     await browser?.close();
     if (server.exitCode === null) {
