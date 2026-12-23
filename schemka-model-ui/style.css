@@ -194,7 +194,7 @@ button:hover {
   background:var(--hover);
   border-color:var(--control-border);
 }
-button:disabled {
+button:disabled,button[aria-disabled="true"] {
   opacity:.43;
   cursor:default;
 }

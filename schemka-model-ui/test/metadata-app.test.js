@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { production, setup, richLifecycleFixture } from './app-test-fixture.js';
-import { importFiles, metadataRecord } from '../../schemka-model-core/src/index.js';
+import { createStore, importFiles, metadataRecord } from '../../schemka-model-core/src/index.js';
 import { metadataFixture, metadataV3Fixture } from '../../schemka-model-core/fixtures/metadata-compatibility.js';
+import { profileId } from '../../schemka-model-core/fixtures/customization-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
 
 const event = (h, id, type) => h.$(id).dispatchEvent(new h.window.Event(type, { bubbles: true, cancelable: true }));
@@ -15,6 +16,29 @@ function openOwner(h, owner, field) {
     assert.equal(h.$('metadata-dialog').open, true); h.$(`metadata-${field}`).click();
     assert.equal(h.$('metadata-dialog').open, false);
   }
+}
+
+function contextAction(h, target, action) {
+  const element = typeof target === 'string' ? h.document.querySelector(target) : target;
+  assert.ok(element);
+  element.dispatchEvent(new h.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 300 }));
+  const command = h.$('context-menu').querySelector(`[data-context-action="${action}"]`);
+  assert.ok(command, `Expected context action: ${action}`); command.click(); return command;
+}
+function key(h, target, value) {
+  const event = new h.window.KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true });
+  target.dispatchEvent(event); return event;
+}
+
+async function menuCommand(h, command) {
+  const item = h.document.querySelector(`.app-menu [data-command="${command}"]`);
+  assert.ok(item, `Visible menu command: ${command}`);
+  const menu = item.closest('.app-menu');
+  if (!menu.open) menu.querySelector('summary').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(menu.open, true, `Visible menu opened: ${command}`);
+  assert.equal(item.disabled, false, `Visible menu command enabled: ${command}`);
+  item.click();
 }
 
 test(`${production ? 'production' : 'source'} metadata app: project, view and shared relationship documents/properties edit their exact owners and undo once`, async t => {
@@ -131,4 +155,178 @@ test('metadata app: a file-link refusal stays in the open properties dialog with
   h.$('metadata-close').click();
   assert.deepEqual(await h.download(), before);
   assert.deepEqual(calls, ['https://example.test/path']);
+});
+
+
+test(`${production ? 'production' : 'source'} relationship metadata follows shared IDs and exposes an undrawn owner through the catalogue`, async t => {
+  const fixture = richLifecycleFixture(), state = structuredClone(fixture.state);
+  const shared = state.relationships.find(item => item.label === 'Shared flow');
+  const undrawn = state.relationships.find(item => item.label === 'Unshown relationship');
+  state.customizationProfiles = [{
+    id: profileId, name: 'Synthetic relationship specialization', purpose: 'specialization',
+    targets: [{ kind: 'relationship', type: 'Flow' }, { kind: 'relationship', type: 'Association' }], attributes: {},
+  }];
+  shared.profileApplications = [{ profileId, values: {} }];
+  const before = Buffer.from(serializeProjectFile(state)), h = await setup(t); await h.load(before);
+  const activate = id => {
+    h.document.querySelector(`.catalog [data-view-scope="tree"][data-view-id="${id}"]`).click();
+    assert.equal(h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId, id);
+  };
+  const sharedDrawings = state.views.filter(entry => entry.connections.some(item => item.relationshipId === shared.id));
+  assert.deepEqual(sharedDrawings.map(entry => entry.view.id).sort(), [fixture.viewId, fixture.otherViewId].sort());
+  assert.equal(state.views.some(entry => entry.connections.some(item => item.relationshipId === undrawn.id)), false);
+
+  activate(fixture.viewId);
+  let drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`);
+  assert.ok(drawing); drawing.focus(); key(h, drawing, 'F2');
+  const rename = h.document.querySelector('.inline-editor input'); assert.ok(rename); rename.value = 'Renamed shared flow';
+  rename.dispatchEvent(new h.window.Event('input', { bubbles: true })); key(h, rename, 'Enter');
+  for (const entry of sharedDrawings) {
+    activate(entry.view.id);
+    drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`);
+    assert.ok(drawing); assert.match(drawing.querySelector('.relationship-label').textContent, /Renamed shared flow/);
+  }
+  const renamed = deserializeProjectFile(await h.download());
+  assert.equal(renamed.relationships.find(item => item.id === shared.id).label, 'Renamed shared flow');
+  assert.deepEqual(renamed.views.flatMap(entry => entry.connections.filter(item => item.relationshipId === shared.id).map(item => item.relationshipId)),
+    [shared.id, shared.id]);
+  h.$('undo').click(); assert.deepEqual(await h.download(), before);
+
+  activate(fixture.viewId);
+  drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`); h.pointer(drawing, 'pointerdown', 400, 200); h.pointer(h.$('canvas'), 'pointerup', 400, 200);
+  await menuCommand(h, 'inspector-button');
+  const sharedDocumentation = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
+  assert.ok(sharedDocumentation); sharedDocumentation.click();
+  assert.ok(h.$('documentation-reference').textContent.includes(shared.id));
+  const sharedText = 'Shared relationship purpose\nretained on both drawings';
+  h.$('documentation-value').value = sharedText;
+  h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  h.$('documentation-apply').click();
+  if (h.$('inspector-panel').open) h.$('inspector-close').click();
+  activate(fixture.otherViewId);
+  drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`);
+  assert.ok(drawing); h.pointer(drawing, 'pointerdown', 400, 200); h.pointer(h.$('canvas'), 'pointerup', 400, 200); await menuCommand(h, 'inspector-button');
+  const sharedInOtherView = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
+  assert.ok(sharedInOtherView); sharedInOtherView.click();
+  assert.ok(h.$('documentation-reference').textContent.includes(shared.id));
+  assert.equal(h.$('documentation-value').value, sharedText);
+  h.$('documentation-dialog').querySelector('[data-close]').click();
+  if (h.$('inspector-panel').open) h.$('inspector-close').click();
+  const documented = deserializeProjectFile(await h.download());
+  assert.equal(documented.relationships.find(item => item.id === shared.id).documentation, sharedText);
+  assert.deepEqual(documented.views.filter(entry => entry.connections.some(item => item.relationshipId === shared.id)).map(entry => entry.view.id).sort(),
+    [fixture.viewId, fixture.otherViewId].sort());
+  assert.match(h.$('history-state').textContent, /1 действий/);
+  h.$('undo').click(); assert.deepEqual(await h.download(), before);
+
+  const undrawnRow = `.catalog button[data-relationship-id="${undrawn.id}"]`;
+  contextAction(h, undrawnRow, 'properties');
+  assert.equal(h.$('inspector-panel').open, true); assert.ok(h.$('inspector-content').textContent.includes(undrawn.id));
+  const undrawnDocumentation = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
+  assert.ok(undrawnDocumentation); undrawnDocumentation.click();
+  assert.ok(h.$('documentation-reference').textContent.includes(undrawn.id));
+  const undrawnText = 'Documentation on a relationship without any drawing';
+  h.$('documentation-value').value = undrawnText;
+  h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  h.$('documentation-apply').click();
+  if (h.$('inspector-panel').open) h.$('inspector-close').click();
+  const hiddenSaved = deserializeProjectFile(await h.download());
+  assert.equal(hiddenSaved.relationships.find(item => item.id === undrawn.id).documentation, undrawnText);
+  assert.equal(hiddenSaved.views.some(entry => entry.connections.some(item => item.relationshipId === undrawn.id)), false);
+  h.$('undo').click(); assert.deepEqual(await h.download(), before);
+
+  contextAction(h, `.catalog button[data-relationship-id="${shared.id}"]`, 'change-concept-type');
+  const type = h.$('catalog-new-type'); type.value = 'Access';
+  type.dispatchEvent(new h.window.Event('change'));
+  assert.equal(h.$('catalog-folder-apply').disabled, true);
+  assert.match(h.$('catalog-type-impact').textContent, /Нельзя применить эти типы/);
+  h.$('catalog-folder-dialog').querySelector('button[type="button"]').click();
+  assert.equal(h.$('catalog-folder-dialog').open, false);
+  assert.deepEqual(await h.download(), before);
+  assert.equal(h.$('undo').disabled, true); assert.equal(h.$('file-state').dataset.dirty, 'false');
+
+  contextAction(h, `.catalog button[data-relationship-id="${shared.id}"]`, 'change-concept-type');
+  const compatible = h.$('catalog-new-type'); compatible.value = 'Association';
+  compatible.dispatchEvent(new h.window.Event('change'));
+  assert.equal(h.$('catalog-folder-apply').disabled, false);
+  h.$('catalog-folder-apply').click(); assert.equal(h.$('catalog-folder-dialog').open, false);
+  const changed = deserializeProjectFile(await h.download()), changedRelationship = changed.relationships.find(item => item.id === shared.id);
+  assert.equal(changedRelationship.type, 'Association'); assert.equal(changedRelationship.id, shared.id);
+  assert.equal(changedRelationship.label, shared.label); assert.equal(changedRelationship.documentation, shared.documentation);
+  assert.deepEqual(changedRelationship.profileApplications, [{ profileId, values: {} }]);
+  assert.deepEqual(changed.views.flatMap(entry => entry.connections.filter(item => item.relationshipId === shared.id).map(item => item.relationshipId)),
+    [shared.id, shared.id]);
+  assert.match(h.$('history-state').textContent, /1 действий/);
+  h.$('undo').click(); assert.deepEqual(await h.download(), before);
+});
+
+test(`${production ? 'production' : 'source'} view metadata binds tree and tab entry points to one ID and keeps drafts on that owner`, async t => {
+  const fixture = richLifecycleFixture(), store = createStore(fixture.state);
+  const viewReferenceId = store.execute({
+    type: 'createVisualNode', viewId: fixture.otherViewId, kind: 'viewReference', name: 'Target view link',
+    targetViewId: fixture.viewId, bounds: { x: 680, y: 80, width: 190, height: 90 },
+  }, store.revision).created.visualNodeId;
+  const state = store.snapshot, before = Buffer.from(serializeProjectFile(state)), h = await setup(t); await h.load(before);
+  const tree = id => h.document.querySelector(`.catalog [data-view-scope="tree"][data-view-id="${id}"]`);
+  const tab = id => h.document.querySelector(`#view-tabs [data-view-id="${id}"]`);
+  const active = () => h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId;
+  const openViewProperties = () => {
+    assert.equal(h.$('metadata-dialog').open, true);
+    assert.equal(h.$('metadata-content').querySelector('.object-id').textContent, fixture.viewId);
+  };
+
+  contextAction(h, tree(fixture.viewId), 'properties'); openViewProperties(); h.$('metadata-close').click();
+  tree(fixture.viewId).click(); assert.equal(active(), fixture.viewId);
+  tree(fixture.otherViewId).click(); assert.notEqual(active(), fixture.viewId);
+  const targetTab = tab(fixture.viewId); assert.ok(targetTab); targetTab.click(); assert.equal(active(), fixture.viewId);
+  await menuCommand(h, 'view-metadata'); openViewProperties(); h.$('metadata-close').click();
+
+  tab(fixture.viewId).focus(); key(h, tab(fixture.viewId), 'F2');
+  const rename = h.document.querySelector('.inline-editor input'); assert.ok(rename);
+  rename.value = 'Renamed target view'; rename.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  key(h, rename, 'Enter');
+  assert.match(tab(fixture.viewId).textContent, /Renamed target view/);
+  assert.match(tree(fixture.viewId).textContent, /Renamed target view/);
+
+  tree(fixture.otherViewId).click(); assert.equal(active(), fixture.otherViewId);
+  const reference = h.$('canvas').querySelector(`[data-kind="visualNode"][data-id="${viewReferenceId}"]`);
+  assert.ok(reference); assert.match(reference.textContent, /Target view link/); assert.doesNotMatch(reference.textContent, /Renamed target view/);
+  key(h, reference, 'Enter'); assert.equal(active(), fixture.viewId);
+
+  const afterRename = Buffer.from(await h.download()), history = h.$('history-state').textContent;
+  const occurrence = h.$('canvas').querySelector(`[data-kind="occurrence"][data-id="${fixture.a.occurrenceId}"]`);
+  assert.ok(occurrence);
+  h.pointer(occurrence, 'pointerdown', 400, 200); h.pointer(h.$('canvas'), 'pointerup', 400, 200);
+  assert.equal(occurrence.getAttribute('aria-pressed'), 'true');
+  await menuCommand(h, 'view-metadata'); openViewProperties(); h.$('metadata-documentation').click();
+  const draft = 'View-only draft must not move to the selected element';
+  h.$('documentation-value').value = draft;
+  h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  h.$('documentation-dialog').querySelector('[data-close]').click();
+  assert.deepEqual(await h.download(), afterRename);
+  assert.equal(h.$('history-state').textContent, history); assert.equal(h.$('file-state').dataset.dirty, 'false');
+
+  await menuCommand(h, 'inspector-button');
+  const elementDocumentation = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
+  assert.ok(elementDocumentation); elementDocumentation.click();
+  assert.ok(h.$('documentation-reference').textContent.includes(fixture.a.elementId));
+  const originalElementDocumentation = state.elements.find(item => item.id === fixture.a.elementId).documentation;
+  assert.equal(h.$('documentation-value').value, originalElementDocumentation);
+  h.$('documentation-dialog').querySelector('[data-close]').click();
+  if (h.$('inspector-panel').open) h.$('inspector-close').click();
+  assert.deepEqual(await h.download(), afterRename);
+
+  contextAction(h, tree(fixture.viewId), 'properties'); openViewProperties(); h.$('metadata-documentation').click();
+  const savedText = 'Saved only on the view, not its selected element';
+  h.$('documentation-value').value = savedText;
+  h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  const apply = h.$('documentation-apply'); assert.equal(apply.textContent.trim(), 'Применить'); apply.click();
+  const savedBytes = Buffer.from(await h.download()), saved = deserializeProjectFile(savedBytes);
+  assert.equal(saved.views.find(entry => entry.view.id === fixture.viewId).view.documentation, savedText);
+  assert.equal(saved.views.find(entry => entry.view.id === fixture.viewId).view.name, 'Renamed target view');
+  assert.equal(saved.elements.find(item => item.id === fixture.a.elementId).documentation, originalElementDocumentation);
+  assert.equal(saved.views.find(entry => entry.view.id === fixture.viewId).view.id, fixture.viewId);
+  assert.match(h.$('history-state').textContent, /2 действий/);
+  h.$('undo').click(); assert.deepEqual(await h.download(), afterRename);
+  h.$('undo').click(); assert.deepEqual(await h.download(), before);
 });
