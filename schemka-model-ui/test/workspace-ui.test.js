@@ -106,7 +106,7 @@ test('F1 opens the relevant offline article without canceling text or mutating t
   assert.match(h.$('help-article').textContent,/Каталог и поиск/); assert.equal(input.value,'Сохранить текст'); assert.deepEqual(h.capture(),before);
   assert.equal(h.$('help-dialog').querySelector('script,img,iframe'),null);
   h.$('help-dialog').close(); assert.equal(h.document.activeElement,input);
-  for (const [id, topic] of [['palette-search','palette'],['canvas','canvas'],['workspace-catalog','workspace'],['documentation-dialog','properties'],['git-dialog','git']]) assert.equal(helpContext(h.$(id)),topic);
+  for (const [id, topic] of [['zoom-percent','canvas'],['palette-search','palette'],['canvas','canvas'],['workspace-catalog','workspace'],['documentation-dialog','properties'],['git-dialog','git']]) assert.equal(helpContext(h.$(id)),topic);
   const menuTopics = [
     [["new", "open", "save", "save-as", "document-backups-button", "example", "file-button"], 'files'],
     [["undo", "redo", "fit-button", "zoom-in", "zoom-out", "zoom-value", "minimap-toggle", "occurrence-size-edit", "alignment-button", "clear-selection"], 'canvas'],

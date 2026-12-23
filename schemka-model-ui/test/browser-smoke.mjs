@@ -51,11 +51,16 @@ function connectionDetailsFixture() {
   const relationshipLabel = 'Передача длинного описания данных между равными по имени компонентами '.repeat(2).trim();
   const source = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: endpointName, bounds: { x: 40, y: 120, width: 210, height: 90 } });
   const target = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: endpointName, bounds: { x: 560, y: 120, width: 210, height: 90 } });
-  const relation = execute({ type: 'createRelationshipAndConnection', viewId, relationshipType: 'Flow', label: relationshipLabel, source: { kind: 'occurrence', id: source.occurrenceId }, target: { kind: 'occurrence', id: target.occurrenceId } });
-  const connection = store.snapshot.views.find(entry => entry.view.id === viewId).connections.find(item => item.relationshipId === relation.relationshipId);
+  const relation = execute({ type: 'createRelationshipAndConnection', viewId, relationshipType: 'Flow', label: relationshipLabel, source: { kind: 'occurrence', id: source.occurrenceId }, target: { kind: 'occurrence', id: target.occurrenceId }, routePoints: [{ kind: 'bend', point: { x: 330, y: 240 } }] });
+  const comparisonSource = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: 'Comparison source', bounds: { x: 40, y: 420, width: 210, height: 90 } });
+  const comparisonTarget = execute({ type: 'createElementAndOccurrence', viewId, elementType: 'ApplicationComponent', name: 'Comparison target', bounds: { x: 560, y: 420, width: 210, height: 90 } });
+  const comparison = execute({ type: 'createRelationshipAndConnection', viewId, relationshipType: 'Flow', label: 'Сравнительная связь', source: { kind: 'occurrence', id: comparisonSource.occurrenceId }, target: { kind: 'occurrence', id: comparisonTarget.occurrenceId } });
+  const view = store.snapshot.views.find(entry => entry.view.id === viewId);
+  const connection = view.connections.find(item => item.relationshipId === relation.relationshipId);
+  const comparisonConnection = view.connections.find(item => item.relationshipId === comparison.relationshipId);
   assert.ok(connection, 'synthetic Flow connection is present');
   return {
-    bytes: Buffer.from(serializeProjectFile(store.snapshot)), viewId, connectionId: connection.id, relationshipId: relation.relationshipId,
+    bytes: Buffer.from(serializeProjectFile(store.snapshot)), viewId, connectionId: connection.id, comparisonConnectionId: comparisonConnection.id, relationshipId: relation.relationshipId,
     endpointName, relationshipLabel, sourceElementId: source.elementId, sourceOccurrenceId: source.occurrenceId,
     targetElementId: target.elementId, targetOccurrenceId: target.occurrenceId
   };
@@ -77,6 +82,14 @@ async function verifyConnectionDetails(browser, url) {
     await page.locator('#file-dialog').waitFor({ state: 'hidden' });
     const connection = page.locator(`#canvas [data-kind="connection"][data-id="${fixture.connectionId}"]`);
     await connection.waitFor({ state: 'visible' });
+    const focusByKeyboard = async (target, description) => {
+      await page.locator('#canvas').focus();
+      for (let index = 0; index < 12; index++) {
+        await page.keyboard.press('Tab');
+        if (await target.evaluate(element => element === document.activeElement)) return;
+      }
+      assert.fail('Keyboard Tab did not reach ' + description);
+    };
     const details = await connection.getAttribute('aria-label');
     assert.ok(details, 'connection exposes its complete accessible label');
     assert.ok(details.includes('Flow') && details.includes(fixture.relationshipLabel), 'full relationship type and long label are accessible');
@@ -112,22 +125,131 @@ async function verifyConnectionDetails(browser, url) {
     assert.equal(await connection.getAttribute('aria-pressed'), 'false', 'hover does not select or edit the connection');
     await page.mouse.move(1, 1);
     await tooltip.waitFor({ state: 'hidden' });
-    await page.locator('#canvas').focus();
-    await page.keyboard.press('Tab');
-    await page.waitForFunction(id => document.activeElement?.getAttribute('data-id') === id, fixture.connectionId);
+    await focusByKeyboard(connection, 'connection ' + fixture.connectionId);
     assert.equal(await connection.evaluate(item => item.matches(':focus-visible')), true, 'keyboard Tab focuses the actual connection');
     await tooltip.waitFor({ state: 'visible' });
     assert.equal(await tooltip.textContent(), details, 'keyboard focus shows the complete endpoint explanation');
     assert.deepEqual(await readState(), baseline, 'hover and keyboard focus preserve dirty, history, selection and model state');
+
+    await page.keyboard.press('Enter');
+    assert.equal(await connection.getAttribute('aria-pressed'), 'true', 'Enter selects the focused semantic connection');
+    const selectedBaseline = await readState();
+    assert.deepEqual(selectedBaseline.selected, ['connection:' + fixture.connectionId]);
+    const comparison = page.locator('#canvas [data-kind="connection"][data-id="' + fixture.comparisonConnectionId + '"]');
+    assert.equal(await comparison.getAttribute('aria-pressed'), 'false');
+    await page.getByText('Правка', { exact: true }).click();
+    await page.locator('[data-command="inspector-button"]').click();
+    await page.locator('#inspector-panel').waitFor({ state: 'visible' });
+    const layoutToggle = page.locator('#layout-edit-toggle');
+    const advancedInspector = page.locator('#inspector-content details.inspector-advanced');
+    const advancedInspectorSummary = advancedInspector.locator(':scope > summary');
+    assert.equal(await advancedInspectorSummary.textContent(), 'Дополнительно', 'geometry controls are in the existing advanced inspector section');
+    if (!await advancedInspector.evaluate(element => element.open)) await advancedInspectorSummary.click();
+    await layoutToggle.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#stored-geometry').isChecked(), true, 'the synthetic bend uses the existing stored-route setting');
+    await layoutToggle.click();
+    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'true');
+    const bendHandle = page.locator('#canvas .layout-handle[data-layout-kind="bend"]');
+    await bendHandle.waitFor({ state: 'visible' });
+
+    const openSelectionEffectSetting = async () => {
+      const trigger = page.locator('#preferences-button');
+      const group = page.locator('.app-menu').filter({ has: trigger });
+      const summary = group.locator(':scope > summary');
+      assert.equal(await summary.textContent(), 'Вид');
+      if (!await group.evaluate(element => element.open)) await summary.click();
+      await trigger.click();
+      const dialog = page.locator('#preferences-dialog');
+      const checkbox = dialog.locator('#preferences-behavior-selectionEffect');
+      await dialog.waitFor({ state: 'visible' });
+      const section = checkbox.locator('xpath=ancestor::details[1]');
+      if (!await section.evaluate(element => element.open)) await section.locator(':scope > summary').click();
+      return { dialog, checkbox };
+    };
+    const setSelectionEffect = async value => {
+      const { dialog, checkbox } = await openSelectionEffectSetting();
+      await checkbox.setChecked(value);
+      await dialog.locator('#preferences-apply').click();
+      await dialog.waitFor({ state: 'hidden' });
+    };
+    const exportSvg = async () => {
+      await openFileDialog(page);
+      const section = page.locator('#svg-export');
+      if (!await section.evaluate(element => element.open)) await section.locator(':scope > summary').click();
+      const pendingSvg = page.waitForEvent('download');
+      await page.locator('#download-svg').click();
+      const text = await readFile(await (await pendingSvg).path(), 'utf8');
+      await page.locator('#file-dialog [data-close]').click();
+      const exported = new JSDOM(text, { contentType: 'image/svg+xml' });
+      const document = exported.window.document;
+      assert.equal(document.querySelector('parsererror'), null, 'selection-effect export is valid SVG');
+      assert.equal(document.querySelector('[aria-pressed], [data-selection-effect], [data-layout-kind], .selected, .layout-handle'), null, 'export omits editor selection and bend handles');
+      assert.doesNotMatch(text, /<filter\b|drop-shadow/i, 'export omits the optional selection shadow');
+      assert.ok(text.includes(fixture.relationshipLabel) && text.includes('Сравнительная связь'), 'export retains both semantic connections');
+      exported.window.close();
+      return text;
+    };
+    const themeControl = page.locator('#theme-mode');
+    for (const theme of ['light', 'dark']) {
+      await themeControl.selectOption(theme);
+      assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+      let enabledSvg = null, selectedStroke = null;
+      for (const enabled of [true, false]) {
+        await setSelectionEffect(enabled);
+        assert.equal(await page.locator('#canvas').getAttribute('data-selection-effect'), String(enabled));
+        await focusByKeyboard(connection, 'the selected connection');
+        assert.equal(await connection.evaluate(item => item.matches(':focus-visible')), true, theme + ': connection retains keyboard focus');
+        assert.equal(await connection.getAttribute('aria-pressed'), 'true', theme + ': focused connection remains selected');
+        const selectedPaint = await connection.locator('.line').evaluate(line => {
+          const style = getComputedStyle(line);
+          return { stroke: style.stroke, width: style.strokeWidth, filter: style.filter };
+        });
+        const comparisonPaint = await comparison.locator('.line').evaluate(line => {
+          const style = getComputedStyle(line);
+          return { stroke: style.stroke, width: style.strokeWidth, filter: style.filter };
+        });
+        assert.notEqual(selectedPaint.stroke, comparisonPaint.stroke, theme + ': selected line remains identifiable');
+        assert.ok(parseFloat(selectedPaint.width) > parseFloat(comparisonPaint.width), theme + ': selected line remains thicker without the effect');
+        assert.equal(comparisonPaint.filter, 'none', theme + ': the comparison line has no selection effect');
+        assert.equal(selectedPaint.filter === 'none', !enabled, theme + ': only the preference controls the selected line shadow');
+        const baseStroke = { stroke: selectedPaint.stroke, width: selectedPaint.width };
+        if (selectedStroke) assert.deepEqual(baseStroke, selectedStroke, theme + ': turning the effect off preserves the selected keyboard-focus stroke');
+        selectedStroke = baseStroke;
+
+        if (!enabled) {
+          await focusByKeyboard(bendHandle, 'the selected connection bend handle');
+          assert.equal(await bendHandle.evaluate(item => item.matches(':focus-visible')), true, theme + ': bend handle is keyboard focusable');
+          const marker = await bendHandle.locator('.layout-handle-mark').evaluate(item => {
+            const style = getComputedStyle(item);
+            return { fill: style.fill, stroke: style.stroke, width: style.strokeWidth };
+          });
+          assert.notEqual(marker.fill, 'none');
+          assert.notEqual(marker.stroke, 'none');
+          assert.ok(parseFloat(marker.width) >= 3, theme + ': focused bend point stays visibly outlined');
+        }
+        const svg = await exportSvg();
+        if (enabled) enabledSvg = svg;
+        else assert.equal(svg, enabledSvg, theme + ': the preference does not change exported artwork');
+        assert.deepEqual(await readState(), selectedBaseline, theme + ': preference and export preserve selection, dirty state and history');
+      }
+    }
+
     await openFileDialog(page);
-    const pending = page.waitForEvent('download');
+    const savedModel = page.waitForEvent('download');
     await page.locator('#save-project').click();
-    const download = await pending;
-    assert.deepEqual(Buffer.from(await readFile(await download.path())), fixture.bytes, 'ordinary Save returns the exact original model bytes');
+    assert.deepEqual(Buffer.from(await readFile(await (await savedModel).path())), fixture.bytes, 'preference changes preserve exact model bytes');
     await page.locator('#file-dialog [data-close]').click();
-    assert.deepEqual(await readState(), baseline, 'Save after inspecting details leaves dirty, history and selection unchanged');
-    assert.deepEqual(errors, [], 'connection details produce no renderer errors');
-  } finally { await page.close(); }
+    assert.deepEqual(await readState(), selectedBaseline, 'ordinary Save leaves selection and history unchanged');
+
+    await page.reload();
+    await page.locator('#canvas').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#canvas').getAttribute('data-selection-effect'), 'false', 'the disabled preference persists through reload');
+    const { dialog: restoredSettings, checkbox: restoredEffect } = await openSelectionEffectSetting();
+    assert.equal(await restoredEffect.isChecked(), false, 'the existing preference route restores the saved value');
+    await restoredSettings.getByRole('button', { name: 'Отмена' }).click();
+    await restoredSettings.waitFor({ state: 'hidden' });
+    assert.deepEqual(errors, [], 'connection selection effect produces no renderer errors');
+} finally { await page.close(); }
 }
 async function setStatusBar(page, value) {
   const trigger = page.locator('#preferences-button');
@@ -1237,6 +1359,90 @@ async function verifyCanvasPaneDetach(browser, url) {
   }
 }
 
+async function verifyZoomControls(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } }), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    const fixture = canvasFixture();
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({ name: 'zoom-controls.arkita', mimeType: 'application/json', buffer: fixture.bytes });
+    await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    const save = async () => {
+      await openFileDialog(page);
+      const pending = page.waitForEvent('download');
+      await page.locator('#save-project').click();
+      const download = await pending, bytes = await readFile(await download.path());
+      await page.locator('#file-dialog [data-close]').click();
+      return bytes;
+    };
+    assert.deepEqual(await save(), fixture.bytes, 'Save reads back the exact zoom test model');
+    const scale = page.locator('#zoom-percent'), camera = async () => (await page.locator('#canvas').getAttribute('viewBox')).split(/\s+/).map(Number), displayedPercent = box => String(Number((90000 / box[2]).toPrecision(5)));
+    assert.equal(await scale.getAttribute('aria-label'), 'Масштаб полотна, процентов');
+    assert.equal(await scale.inputValue(), '100');
+    const initial = await camera(), center = [initial[0] + initial[2] / 2, initial[1] + initial[3] / 2];
+    await scale.fill('200'); await scale.press('Enter');
+    const doubled = await camera();
+    assert.equal(doubled[2], 450); assert.equal(await scale.inputValue(), '200');
+    assert.ok(Math.abs(doubled[0] + doubled[2] / 2 - center[0]) < 1e-6, 'percentage zoom keeps the canvas centre');
+    assert.ok(Math.abs(doubled[1] + doubled[3] / 2 - center[1]) < 1e-6, 'percentage zoom keeps the canvas centre');
+    await scale.fill('0'); await scale.press('Enter');
+    assert.deepEqual(await camera(), doubled, 'invalid scale leaves the camera unchanged');
+    assert.equal(await scale.inputValue(), '200');
+    await scale.fill('300'); await scale.press('Escape');
+    assert.deepEqual(await camera(), doubled, 'Escape cancels the pending scale');
+    assert.equal(await scale.inputValue(), '200');
+    await scale.fill('100000'); await scale.press('Enter');
+    assert.equal((await camera())[2], 180, 'large percentage respects the camera minimum width');
+    assert.equal(await scale.inputValue(), '500');
+    await scale.fill('1'); await scale.press('Enter');
+    assert.equal((await camera())[2], 9000, 'small percentage respects the camera maximum width');
+    assert.equal(await scale.inputValue(), '10');
+    await page.locator('#fit-button').click();
+    assert.ok((await camera())[2] > 0);
+    await page.locator('#zoom-value').click();
+    assert.ok(Math.abs((await camera())[2] - 900) < 1e-9); assert.equal(await scale.inputValue(), '100');
+    await page.locator('#canvas').focus();
+    await page.keyboard.press('Control+Shift+Equal');
+    assert.equal(await scale.inputValue(), '125', 'Ctrl+Shift+= zooms in');
+    await page.keyboard.press('Control+Minus');
+    assert.equal(await scale.inputValue(), '100', 'Ctrl+- zooms out');
+    const rect = await page.locator('#canvas').evaluate(canvas => { const box = canvas.getBoundingClientRect(); return { x: box.left + box.width * .7, y: box.top + box.height * .6 }; });
+    const pointAt = () => page.locator('#canvas').evaluate((canvas, point) => {
+      const mapped = new DOMPoint(point.x, point.y).matrixTransform(canvas.getScreenCTM().inverse());
+      return { x: mapped.x, y: mapped.y };
+    }, rect);
+    const beforeWheel = await pointAt(), beforeWheelCamera = await camera();
+    await scale.click();
+    await page.keyboard.down('Control'); await page.mouse.move(rect.x, rect.y); await page.mouse.wheel(0, -120); await page.keyboard.up('Control');
+    const afterWheel = await pointAt(), afterWheelCamera = await camera();
+    assert.ok(afterWheelCamera[2] < beforeWheelCamera[2], 'Ctrl+wheel zooms in');
+    assert.ok(Math.abs(afterWheel.x - beforeWheel.x) < 1e-5 && Math.abs(afterWheel.y - beforeWheel.y) < 1e-5, 'wheel zoom preserves the point under the pointer');
+    assert.equal(await scale.inputValue(), displayedPercent(afterWheelCamera), 'focused, unedited percentage tracks camera zoom before blur');
+    await scale.press('Tab');
+    assert.equal(await scale.inputValue(), displayedPercent(await camera()), 'percentage remains current after blur');
+    await scale.click(); await scale.fill('200');
+    const pendingCamera = await camera();
+    await page.keyboard.down('Control'); await page.mouse.move(rect.x, rect.y); await page.mouse.wheel(0, -120); await page.keyboard.up('Control');
+    const afterPendingWheel = await camera();
+    assert.ok(afterPendingWheel[2] < pendingCamera[2], 'camera can zoom while a percentage edit is pending');
+    assert.equal(await scale.inputValue(), '200', 'camera zoom preserves unfinished percentage input');
+    await scale.press('Escape');
+    assert.deepEqual(await camera(), afterPendingWheel, 'cancelling pending input leaves the live camera unchanged');
+    assert.equal(await scale.inputValue(), displayedPercent(afterPendingWheel), 'cancelled percentage returns to the live camera scale');
+    const history = await page.locator('#history-state').innerText();
+    assert.equal(await page.locator('#undo').isDisabled(), true);
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false');
+    assert.deepEqual(await save(), fixture.bytes, 'zoom never changes the saved model bytes');
+    assert.equal(await page.locator('#history-state').innerText(), history);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await scale.isVisible(), true, 'percentage remains available in a narrow renderer viewport');
+    assert.deepEqual(errors, [], 'zoom controls produce no renderer errors');
+  } finally { await page.close(); }
+}
+
 async function run() {
   let chromium;
   try {
@@ -2191,9 +2397,10 @@ const canvas = canvasFixture();
     await verifyOfflineContextHints(browser, url);
     await verifyTutorialHandoffs(browser, url);
     await verifyCanvasPaneDetach(browser, url);
+    await verifyZoomControls(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
-    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
+    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, selection-effect and bend-focus visibility in both themes, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes, editable zoom/shortcuts/limits/pointer anchor; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
   } finally {
     await browser?.close();
     if (server.exitCode === null) {
