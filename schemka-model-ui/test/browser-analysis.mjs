@@ -236,19 +236,39 @@ try {
   const zoomFocusChecks = [], zoomFocusFailures = [];
   await page.evaluate(() => {
     const trace = window.__analysisZoomFocusTrace = [];
+    const captures = window.__analysisZoomFocusCaptures = [];
     const control = target => target?.closest?.('#analysis-zoom-in,#analysis-zoom-out') || null;
+    const read = () => ({ scale: document.getElementById('analysis-zoom-value').textContent,
+      active: document.activeElement?.id || document.activeElement?.tagName,
+      zoomInDisabled: document.getElementById('analysis-zoom-in').disabled,
+      zoomOutDisabled: document.getElementById('analysis-zoom-out').disabled });
     const record = (type, target, event) => {
       const button = control(target) || target;
-      trace.push({ sequence: trace.length, type, target: button?.id || button?.tagName || null, key: event?.key || null,
+      const entry = { sequence: trace.length, type, target: button?.id || button?.tagName || null, key: event?.key || null,
         shiftKey: Boolean(event?.shiftKey), relatedTarget: control(event?.relatedTarget)?.id || event?.relatedTarget?.id || null,
-        scale: document.getElementById('analysis-zoom-value').textContent,
-        active: document.activeElement?.id || document.activeElement?.tagName,
-        zoomInDisabled: document.getElementById('analysis-zoom-in').disabled,
-        zoomOutDisabled: document.getElementById('analysis-zoom-out').disabled });
+        ...read() };
+      trace.push(entry);
+      return entry;
     };
     for (const type of ['keydown', 'keyup', 'click', 'focusin', 'focusout']) document.addEventListener(type, event => {
       if (control(event.target) || control(event.relatedTarget)) record(type, event.target, event);
     }, true);
+    document.addEventListener('click', event => {
+      const button = control(event.target);
+      if (!button) return;
+      const capture = { sequence: trace.length, target: button.id, actionEnd: read() };
+      trace.push({ sequence: capture.sequence, type: 'activation-end', target: button.id, ...capture.actionEnd });
+      capture.done = new Promise(resolve => requestAnimationFrame(() => {
+        capture.afterFrame = read();
+        trace.push({ sequence: trace.length, type: 'after-frame', target: button.id, ...capture.afterFrame });
+        requestAnimationFrame(() => {
+          capture.afterPaint = read();
+          trace.push({ sequence: trace.length, type: 'after-paint', target: button.id, ...capture.afterPaint });
+          resolve();
+        });
+      }));
+      captures.push(capture);
+    });
     for (const id of ['analysis-zoom-in', 'analysis-zoom-out']) {
       const button = document.getElementById(id);
       new MutationObserver(() => record('disabled-change', button)).observe(button, { attributes: true, attributeFilter: ['disabled'] });
@@ -257,25 +277,49 @@ try {
   const traceIndex = () => page.evaluate(() => window.__analysisZoomFocusTrace.length);
   const captureZoomFocus = async (action, expectedId, start) => {
     const observed = await page.evaluate(async traceStart => {
+      const trace = window.__analysisZoomFocusTrace;
       const read = () => ({ scale: document.getElementById('analysis-zoom-value').textContent,
         active: document.activeElement?.id || document.activeElement?.tagName,
         zoomInDisabled: document.getElementById('analysis-zoom-in').disabled,
         zoomOutDisabled: document.getElementById('analysis-zoom-out').disabled });
+      const capture = window.__analysisZoomFocusCaptures.find(item => item.sequence >= traceStart);
+      if (capture) {
+        await capture.done;
+        return { source: 'renderer-click-bubble', actionEnd: capture.actionEnd, afterFrame: capture.afterFrame,
+          afterPaint: capture.afterPaint, events: trace.slice(traceStart) };
+      }
       const immediate = read();
       await new Promise(resolve => requestAnimationFrame(() => resolve()));
-      return { immediate, afterFrame: read(), events: window.__analysisZoomFocusTrace.slice(traceStart) };
+      const afterFrame = read();
+      await new Promise(resolve => requestAnimationFrame(() => resolve()));
+      return { source: 'post-action-read-no-click', immediate, afterFrame, afterPaint: read(), events: trace.slice(traceStart) };
     }, start);
     zoomFocusChecks.push({ action, expectedId, ...observed });
-    for (const phase of ['immediate', 'afterFrame']) if (observed[phase].active !== expectedId) {
+    if (observed.source !== 'renderer-click-bubble') {
+      zoomFocusFailures.push({ action, phase: 'activation', expectedId, missingClick: true, events: observed.events });
+    }
+    const phases = observed.actionEnd
+      ? ['actionEnd', 'afterFrame', 'afterPaint']
+      : ['immediate', 'afterFrame', 'afterPaint'];
+    for (const phase of phases) if (observed[phase]?.active !== expectedId) {
       zoomFocusFailures.push({ action, phase, expectedId, ...observed[phase] });
+    }
+    return observed;
+  };
+  const assertZoomAfterFocus = async (scale, action, expectedId, start) => {
+    const observed = await captureZoomFocus(action, expectedId, start);
+    try {
+      return await assertZoom(scale);
+    } catch (error) {
+      throw new Error(String(error) + "\nZoom focus evidence: " + JSON.stringify({ action, expectedId, observed }));
     }
   };
   let zoomInSteps = 0;
   for (; zoomInSteps < 32 && !(await zoomIn.isDisabled()); zoomInSteps++) {
     const start = await traceIndex();
     expectedScale = Math.min(4, expectedScale * 1.25);
-    await zoomIn.click(); metrics = await assertZoom(expectedScale);
-    await captureZoomFocus('pointer click zoom-in ' + (zoomInSteps + 1) + '/' + expectedZoomInSteps, 'analysis-zoom-in', start);
+    await zoomIn.click();
+    metrics = await assertZoomAfterFocus(expectedScale, 'pointer click zoom-in ' + (zoomInSteps + 1) + '/' + expectedZoomInSteps, 'analysis-zoom-in', start);
   }
   assert.equal(expectedScale, 4); assert.equal(await zoomIn.isDisabled(), true); assert.equal(zoomInSteps, expectedZoomInSteps);
   const maximumWidth = metrics.width, maximumGraph = await inspectGraph(true);
@@ -286,8 +330,8 @@ try {
   for (; zoomOutSteps < 32 && !(await zoomOut.isDisabled()); zoomOutSteps++) {
     const start = await traceIndex();
     expectedScale = Math.max(.02, expectedScale / 1.25);
-    await zoomOut.click(); metrics = await assertZoom(expectedScale);
-    await captureZoomFocus('pointer click zoom-out ' + (zoomOutSteps + 1) + '/' + expectedZoomOutSteps, 'analysis-zoom-out', start);
+    await zoomOut.click();
+    metrics = await assertZoomAfterFocus(expectedScale, 'pointer click zoom-out ' + (zoomOutSteps + 1) + '/' + expectedZoomOutSteps, 'analysis-zoom-out', start);
   }
   assert.equal(expectedScale, .02); assert.equal(await zoomOut.isDisabled(), true); assert.equal(zoomOutSteps, expectedZoomOutSteps);
   const minimumGraph = await inspectGraph(true); assertScaleGeometry(minimumGraph, .02);
@@ -305,8 +349,8 @@ try {
   for (let step = 1; step <= keyboardZoomInSteps; step++) {
     keyboardTrace = await traceIndex();
     expectedScale = Math.min(4, expectedScale * 1.25);
-    await page.keyboard.press('Enter'); metrics = await assertZoom(expectedScale);
-    await captureZoomFocus('Enter zoom-in ' + step + '/' + keyboardZoomInSteps, 'analysis-zoom-in', keyboardTrace);
+    await page.keyboard.press('Enter');
+    metrics = await assertZoomAfterFocus(expectedScale, 'Enter zoom-in ' + step + '/' + keyboardZoomInSteps, 'analysis-zoom-in', keyboardTrace);
   }
   assert.equal(expectedScale, 4); assert.equal(await zoomIn.isDisabled(), true);
 
@@ -328,8 +372,8 @@ try {
   for (let step = 1; step <= keyboardZoomOutSteps; step++) {
     keyboardTrace = await traceIndex();
     expectedScale = Math.max(.02, expectedScale / 1.25);
-    await page.keyboard.press('Enter'); metrics = await assertZoom(expectedScale);
-    await captureZoomFocus('Enter zoom-out ' + step + '/' + keyboardZoomOutSteps, 'analysis-zoom-out', keyboardTrace);
+    await page.keyboard.press('Enter');
+    metrics = await assertZoomAfterFocus(expectedScale, 'Enter zoom-out ' + step + '/' + keyboardZoomOutSteps, 'analysis-zoom-out', keyboardTrace);
   }
   assert.equal(expectedScale, .02); assert.equal(await zoomOut.isDisabled(), true);
   const failedTransitions = zoomFocusFailures.map(failure => ({
