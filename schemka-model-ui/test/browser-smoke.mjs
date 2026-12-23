@@ -563,10 +563,12 @@ async function verifyCatalogCategoryVisibility(browser, url) {
     execute({ type: 'createJunctionAndOccurrence', viewId, junctionType: 'AndJunction', name: 'Common junction visibility marker', bounds: { x: 280, y: 200, width: 40, height: 40 } });
     const junctionId = store.snapshot.junctions[0].id;
     const relationshipId = execute({
-      type: 'createRelationshipAndConnection', viewId, relationshipType: 'Access', label: 'Hidden relationship marker',
+      type: 'createRelationshipAndConnection', viewId, relationshipType: 'Association', label: 'Hidden relationship marker',
       source: { kind: 'occurrence', id: application.occurrenceId }, target: { kind: 'occurrence', id: applicationTarget.occurrenceId }
     }).relationshipId;
-    const bytes = Buffer.from(serializeProjectFile(store.snapshot));
+    const imported = structuredClone(store.snapshot);
+    imported.relationships.find(item => item.id === relationshipId).type = 'Access';
+    const bytes = Buffer.from(serializeProjectFile(imported));
     const loadFixture = async () => {
       await openFileDialog(page);
       await page.locator('#project-file').setInputFiles({ name: 'catalog-visibility.arkita', mimeType: 'application/json', buffer: bytes });
