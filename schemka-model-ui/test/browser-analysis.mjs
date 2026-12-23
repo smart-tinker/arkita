@@ -200,7 +200,6 @@ try {
   }
   report.checks.push('depth-cycles-orthogonal-rows-real-text-metrics-theme-refresh');
   await page.locator('#analysis-fit').click();
-  const fitGraph = await inspectGraph(true); assertScaleGeometry(fitGraph, fitScale);
   const zoomMetrics = async () => page.evaluate(() => {
     const canvas = document.getElementById('analysis-graph'), scroll = document.getElementById('analysis-graph-scroll'), view = canvas.viewBox.baseVal;
     return { percent: Number(document.getElementById('analysis-zoom-value').textContent.replace('%', '')), width: Number(canvas.getAttribute('width')),
@@ -218,6 +217,7 @@ try {
   expectedScale = Math.min(1, ((metrics.viewportWidth || 600) - 20) / metrics.viewWidth, 240 / metrics.viewHeight);
   const fitScale = expectedScale;
   metrics = await assertZoom(expectedScale);
+  const fitGraph = await inspectGraph(true); assertScaleGeometry(fitGraph, fitScale);
   const zoomIn = page.locator('#analysis-zoom-in'), zoomOut = page.locator('#analysis-zoom-out'), fittedWidth = metrics.width;
   const stepsToBound = (scale, bound, advance) => {
     let steps = 0;
