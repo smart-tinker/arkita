@@ -723,7 +723,7 @@ test('sketch conversion UI rejects a stale map, previews and cancels without mut
   const relationLineId = h.model.execute({ type: 'createVisualConnector', viewId: sketchId, source: { kind: 'visualNode', id: sourceNodeId }, target: { kind: 'visualNode', id: targetNodeId }, name: 'Mapped relation' }).created.visualConnectorId;
   const skippedLineId = h.model.execute({ type: 'createVisualConnector', viewId: sketchId, source: { kind: 'visualNode', id: sourceNodeId }, target: { kind: 'visualNode', id: groupId }, name: 'To group' }).created.visualConnectorId;
   h.model.switchView(sketchId);
-  const sourceSketch = structuredClone(h.store.snapshot.views.find(item => item.view.id === sketchId));
+  const sourceSketch = structuredClone(deserializeProjectFile(serializeProjectFile(h.store.snapshot)).views.find(item => item.view.id === sketchId));
   const beforeStale = h.capture(), sourceViewCount = h.store.snapshot.views.length, sourceRelationshipCount = h.store.snapshot.relationships.length;
   const conversionSection = [...h.$('templates-dialog').querySelectorAll('details')]
     .find(item => item.querySelector('summary')?.textContent === 'Преобразовать эскиз в архитектуру');
