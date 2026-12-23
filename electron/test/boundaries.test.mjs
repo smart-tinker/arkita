@@ -19,7 +19,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
 
 test('bundled custom protocol exposes only exact local assets with restrictive CSP', async () => {
   const handle = await createAssetHandler(root);
-  for (const asset of ['schemka-model-ui/index.html', 'schemka-model-ui/src/app.js', 'schemka-model-ui/src/model-analysis-worker.js', 'schemka-model-core/src/index.js']) {
+  for (const asset of ['schemka-model-ui/index.html', 'schemka-model-ui/help.html', 'schemka-model-ui/src/app.js', 'schemka-model-ui/src/model-analysis-worker.js', 'schemka-model-core/src/index.js']) {
     const response = handle({ url: `schemka://app/${asset}`, method: 'GET' }); assert.equal(response.status, 200);
     assert.match(response.headers.get('content-security-policy'), /connect-src 'none'/); assert.match(response.headers.get('content-security-policy'), /frame-src 'none'/);
     assert.equal(response.headers.get('content-security-policy').split(';').find(rule => rule.trim().startsWith('worker-src')).trim(), 'worker-src schemka://app/schemka-model-ui/src/model-analysis-worker.js schemka://app/schemka-model-ui/src/model-search-worker.js schemka://app/schemka-model-core/src/');

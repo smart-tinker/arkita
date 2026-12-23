@@ -92,11 +92,11 @@ export function helpContext(element, selection = null) {
   return MENU_HELP_TOPICS.get(command) ?? 'overview';
 }
 
-export function installWorkspace({ document, window, blocked, status, openDialog, panel, canHelp = () => true, beforeHelp = () => {}, preferences = null, readSelection = () => null }) {
-  const $ = id => document.getElementById(id), dialog = $('workspace-dialog'), help = $('help-dialog');
+export function installWorkspace({ document, window, blocked, status, openDialog, panel, canHelp = () => true, beforeHelp = () => {}, preferences = null, readSelection = () => null, desktop = window.schemkaDesktop }) {
+  const $ = id => document.getElementById(id), dialog = $('workspace-dialog'), help = $('help-dialog'), helpError = $('help-viewer-error');
   const orderLabel=document.createElement('label'),orderSelect=document.createElement('select'),panelNames={catalog:'Каталог',canvas:'Полотно',palette:'Палитра'};orderLabel.textContent='Порядок панелей';orderSelect.id='workspace-order';
   for(const value of WORKSPACE_ORDERS){const option=document.createElement('option');option.value=value;option.textContent=value.split('-').map(key=>panelNames[key]).join(' → ');orderSelect.append(option);}orderLabel.append(orderSelect);$('workspace-form').querySelector('fieldset').append(orderLabel);
-  let settings = workspacePreferences(null), bookmark = null, helpBookmark = null, helpHandoff = null;
+  let settings = workspacePreferences(null), bookmark = null, helpBookmark = null, helpHandoff = null, helpWindowOpen = false, helpRequest = 0, helpPendingRequest = 0, helpClosingForDialog = false;
   const focusTarget = element => element?.closest('.app-menu')?.querySelector('summary') || element;
   try { settings = preferences ? preferences.get('workspace') : workspacePreferences(JSON.parse(window.localStorage.getItem(STORAGE_KEY))); } catch { /* Unavailable or old local settings use defaults. */ }
   function persist() {
@@ -201,13 +201,14 @@ export function installWorkspace({ document, window, blocked, status, openDialog
     const value = {};
     for (const key of ['catalog', 'palette']) value[key] = $(`workspace-${key}`).checked;
     for (const key of ['catalogWidth', 'paletteWidth', 'paletteSize', 'paletteFont']) value[key] = Number($(`workspace-${key}`).value);
-    value.paletteMode = $('workspace-paletteMode').value; value.order=orderSelect.value;
+    value.paletteMode = $('workspace-paletteMode').value; value.order=orderSelect.value; value.helpViewer = $('workspace-helpViewer').value;
     value.hiddenCategories = categories.filter(key => !$(`workspace-category-${key}`).checked);
     return workspacePreferences(value);
   }
   function fill(value) {
     for (const key of ['catalog', 'palette']) $(`workspace-${key}`).checked = value[key];
     for (const key of ['catalogWidth', 'paletteWidth', 'paletteSize', 'paletteFont', 'paletteMode']) $(`workspace-${key}`).value = value[key];
+    $('workspace-helpViewer').value = value.helpViewer;
     orderSelect.value=value.order;
     for (const key of categories) $(`workspace-category-${key}`).checked = !value.hiddenCategories.includes(key);
   }
@@ -254,7 +255,7 @@ export function installWorkspace({ document, window, blocked, status, openDialog
   const extensionTopics = new Map();
   let activeTopic = 'overview', extensionSignature = '';
   function showArticle(key) {
-    activeTopic = key;
+    activeTopic = key; helpError.hidden = true; helpError.textContent = '';
     const found = extensionTopics.get(key) || HELP.find(item => item[0] === key) || HELP[0];
     articleBody.classList.toggle('documentation-text', extensionTopics.has(key));
     articleTitle.textContent = found[1]; articleBody.textContent = found[2];
@@ -299,6 +300,15 @@ export function installWorkspace({ document, window, blocked, status, openDialog
   }
   const extensionNav = document.createElement('div');
   extensionNav.setAttribute('role', 'group'); extensionNav.setAttribute('aria-label', 'Карточки расширений'); nav.append(extensionNav);
+  function helpSnapshot(key = activeTopic) {
+    const topics = HELP.map(([id, title, text]) => ({ id, title, text: id === 'overview'
+      ? [...original.querySelectorAll('h3, h4, p, li, summary')].map(item => item.textContent.trim()).filter(Boolean).join('\n\n') : text }));
+    topics.push({ id: 'tutorial', title: 'Учебный сценарий', text: 'Выполняйте шаги в редакторе и отмечайте завершённые. Открытие справки и отметки не изменяют модель.' });
+    for (const [id, title, text] of extensionTopics.values()) topics.push({ id, title, text });
+    return { topic: topics.some(item => item.id === key) ? key : 'overview',
+      theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', topics,
+      tutorial: TUTORIAL.map(([title, text, target]) => ({ title, text, target })) };
+  }
   function setExtensionCards(entries) {
     const packs = entries.filter(entry => entry.compatibility.compatible).map(entry => entry.manifest);
     const signature = JSON.stringify(packs);
@@ -321,14 +331,59 @@ export function installWorkspace({ document, window, blocked, status, openDialog
     else showArticle(activeTopic);
     if (focused) ([...nav.querySelectorAll('button')].find(button => button.dataset.helpTopic === focused)
       || nav.querySelector('[data-help-topic="overview"]'))?.focus();
+    if (helpWindowOpen) publishHelp(activeTopic);
   }
   const actions = help.querySelector('.dialog-actions'); help.insertBefore(nav, actions); help.insertBefore(article, actions); help.insertBefore(tutorial, actions); help.insertBefore(original, actions);
+  function openDialogHelp(key, error = '') {
+    showArticle(key); helpError.textContent = error; helpError.hidden = !error;
+    if (!help.open) { helpHandoff = null; helpBookmark ||= focusTarget(document.activeElement); help.showModal(); }
+    [...nav.querySelectorAll('button')].find(button => button.dataset.helpTopic === key)?.focus();
+  }
+  function fallbackHelp(key) {
+    openDialogHelp(key, 'Отдельное окно справки не открылось. Эта статья открыта здесь. В «Вид → Рабочее пространство» выберите «Встроенный диалог» или попробуйте снова.');
+  }
+  function publishHelp(key) {
+    const request = ++helpRequest; helpPendingRequest = request;
+    Promise.resolve().then(() => desktop?.helpPublish?.(helpSnapshot(key))).then(result => {
+      if (request !== helpRequest) return;
+      if (result?.status !== 'ok') throw Error('Окно справки не подтвердило показ статьи.');
+      helpPendingRequest = 0;
+    }).catch(() => {
+      if (request !== helpRequest) return;
+      helpPendingRequest = 0; helpWindowOpen = false; fallbackHelp(key);
+    });
+  }
   function openHelp(key = 'overview') {
     beforeHelp();
     if (!canHelp()) { status('Дождитесь завершения текущей операции перед открытием справки.', 'blocking'); return false; }
-    showArticle(key);
-    if (!help.open) { helpHandoff = null; helpBookmark = focusTarget(document.activeElement); help.showModal(); }
-    nav.querySelector(`[data-help-topic="${key}"]`)?.focus(); return true;
+    const topic = helpSnapshot(key).topic;
+    if (settings.helpViewer === 'window') {
+      showArticle(topic);
+      if (!helpWindowOpen) { helpHandoff = null; helpBookmark = focusTarget(document.activeElement); }
+      helpWindowOpen = true;
+      const request = ++helpRequest; helpPendingRequest = request;
+      Promise.resolve().then(() => desktop?.helpOpen?.(helpSnapshot(topic))).then(result => {
+        if (request !== helpRequest) return;
+        if (result?.status !== 'ok') throw Error('Окно справки не подтвердило показ статьи.');
+        helpPendingRequest = 0;
+      }).catch(() => {
+        if (request !== helpRequest) return;
+        helpPendingRequest = 0; helpWindowOpen = false; fallbackHelp(topic);
+      });
+      return true;
+    }
+    if (helpWindowOpen) {
+      const request = ++helpRequest; helpPendingRequest = request; helpClosingForDialog = true;
+      Promise.resolve().then(() => desktop?.helpClose?.()).catch(() => null).then(result => {
+        if (request !== helpRequest) return;
+        helpPendingRequest = 0; helpWindowOpen = false;
+        if (result?.status === 'closed' || result?.status === 'error' || !result?.status) helpClosingForDialog = false;
+        openDialogHelp(topic, result?.status === 'error' ? 'Не удалось закрыть отдельное окно справки. Эта статья открыта здесь; закройте лишнее окно после завершения работы.' : '');
+      });
+    } else {
+      ++helpRequest; helpPendingRequest = 0; openDialogHelp(topic);
+    }
+    return true;
   }
   $('help-button').addEventListener('click', () => openHelp());
   $('tutorial-button').addEventListener('click', () => openHelp('tutorial'));
@@ -340,6 +395,37 @@ export function installWorkspace({ document, window, blocked, status, openDialog
     if (help.open) return;
     const handoff = helpHandoff, previous = helpBookmark; helpHandoff = null; helpBookmark = null;
     if (handoff) handoff(previous); else restoreHelpFocus(previous);
+  });
+  desktop?.onHelpTopic?.(key => {
+    if (helpSnapshot(key).topic === key) showArticle(key);
+  });
+  desktop?.onHelpAction?.(target => {
+    const step = TUTORIAL.find(item => item[2] === target);
+    if (!step) return;
+    helpHandoff = previous => {
+      if (blocked()) { restoreHelpFocus(previous); status('Завершите или отмените текущую правку перед переходом к учебной команде.', 'blocking'); return; }
+      const control = $(target), region = control?.closest('.toolbox') ? 'inspector' : control?.closest('.catalog') ? 'catalog' : control?.closest('.canvas-panel') ? 'canvas' : null;
+      if (region) { revealPanel(region); panel(region); }
+      if (control && !control.disabled && control.getClientRects().length) control.focus({ preventScroll: true });
+      else {
+        const command = [...document.querySelectorAll('.app-menu [data-command]')].find(item => item.dataset.command === target), menu = command?.closest('.app-menu');
+        if (menu) { menu.open = true; (control?.disabled ? menu.querySelector('summary') : command).focus({ preventScroll: true }); }
+      }
+      status(step[1]);
+    };
+  });
+  desktop?.onHelpClosed?.(() => {
+    helpWindowOpen = false;
+    if (helpClosingForDialog || help.open) { helpClosingForDialog = false; return; }
+    if (helpPendingRequest) return;
+    const handoff = helpHandoff, previous = helpBookmark; helpHandoff = null; helpBookmark = null;
+    if (handoff) handoff(previous); else restoreHelpFocus(previous);
+  });
+  window.addEventListener('storage', event => {
+    if (event.key !== 'arkita.tutorial.v1' && event.key !== null) return;
+    let checked = [];
+    try { const value = JSON.parse(window.localStorage.getItem('arkita.tutorial.v1')); if (Array.isArray(value)) checked = value; } catch { /* Optional local progress. */ }
+    progressInputs.forEach((input, index) => { input.checked = checked.includes(index); });
   });
   let fullscreenPending = false;
   async function fullscreen() {

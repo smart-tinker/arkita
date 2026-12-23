@@ -23,6 +23,24 @@ contextBridge.exposeInMainWorld('schemkaDesktop', Object.freeze({
     const listener = () => callback(); ipcRenderer.on('schemka:catalog-docked', listener);
     return () => ipcRenderer.removeListener('schemka:catalog-docked', listener);
   },
+  helpOpen: snapshot => ipcRenderer.invoke('schemka:help-open', snapshot),
+  helpPublish: snapshot => ipcRenderer.invoke('schemka:help-publish', snapshot),
+  helpClose: () => ipcRenderer.invoke('schemka:help-close'),
+  onHelpClosed: callback => {
+    if (typeof callback !== 'function') throw new TypeError('Expected callback');
+    const listener = () => callback(); ipcRenderer.on('schemka:help-closed', listener);
+    return () => ipcRenderer.removeListener('schemka:help-closed', listener);
+  },
+  onHelpAction: callback => {
+    if (typeof callback !== 'function') throw new TypeError('Expected callback');
+    const listener = (_event, target) => callback(target); ipcRenderer.on('schemka:help-action', listener);
+    return () => ipcRenderer.removeListener('schemka:help-action', listener);
+  },
+  onHelpTopic: callback => {
+    if (typeof callback !== 'function') throw new TypeError('Expected callback');
+    const listener = (_event, topic) => callback(topic); ipcRenderer.on('schemka:help-topic', listener);
+    return () => ipcRenderer.removeListener('schemka:help-topic', listener);
+  },
   paletteOpen: snapshot => ipcRenderer.invoke('schemka:palette-open', snapshot),
   palettePublish: snapshot => ipcRenderer.invoke('schemka:palette-publish', snapshot),
   paletteDock: () => ipcRenderer.invoke('schemka:palette-dock'),

@@ -8,7 +8,7 @@ import { createLocalPreferences } from '../src/preferences.js';
 import { WORKSPACE_ORDERS } from '../../schemka-model-io/src/preferences-profile.js';
 import { installWorkspace, workspacePreferences, helpContext } from '../src/workspace-ui.js';
 
-function setup(t, saved = null, { queuedClose = false, width = 1400, unified = false, selection = null } = {}) {
+function setup(t, saved = null, { queuedClose = false, width = 1400, unified = false, selection = null, desktop = null } = {})
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), { url:'https://arkita.invalid/', pretendToBeVisual:true });
   t.after(() => dom.window.close());
   const { document } = dom.window, $ = id => document.getElementById(id), messages = [], flags = { blocked:false }, closeEvents = [];
@@ -56,7 +56,7 @@ function setup(t, saved = null, { queuedClose = false, width = 1400, unified = f
   }
   if (saved !== null) dom.window.localStorage.setItem('arkita.workspace.v1', saved);
   const preferences = unified ? createLocalPreferences(dom.window.localStorage) : null;
-  const ui = installWorkspace({ document, window:dom.window, preferences, blocked:() => flags.blocked, status:message => messages.push(message), openDialog:id => $(id).showModal(), panel, readSelection: () => selection });
+  const ui = installWorkspace({ document, window:dom.window, preferences, blocked:() => flags.blocked, status:message => messages.push(message), openDialog:id => $(id).showModal(), panel, readSelection: () => selection, desktop });
   const writes = [], prototype = Object.getPrototypeOf(dom.window.localStorage), setItem = prototype.setItem;
   Object.defineProperty(prototype, 'setItem', { configurable: true, value(key, value) { writes.push({ key, value }); return setItem.call(this, key, value); } });
   const pointer = (target, type, options = {}) => {
@@ -339,5 +339,64 @@ test('extension Help cards are plain text, update immediately and fall back when
   assert.equal(h.document.querySelector('[data-help-topic="extension:guide/intro"]'), null);
   h.ui.setExtensionCards([{ ...entry, compatibility: { compatible: false } }]);
   assert.equal(h.document.querySelector('[data-help-topic="extension:guide/intro"]'), null);
+  assert.deepEqual(h.capture(), before);
+});
+
+test('preferred Help window preserves contextual F1 topic and falls back to the same article with an actionable alert', async t => {
+  let request, closed;
+  const desktop = { helpOpen(snapshot) { request = snapshot; return Promise.resolve({ status: 'error', code: 'HELP_IO' }); },
+    onHelpClosed(callback) { closed = callback; } };
+  const h = setup(t, JSON.stringify({ helpViewer: 'window' }), { desktop }), before = h.capture();
+  h.$('canvas').focus(); h.key(h.$('canvas'), 'F1');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(request.topic, 'canvas');
+  assert.deepEqual(Object.keys(request).sort(), ['theme', 'topic', 'topics', 'tutorial']);
+  assert.equal(h.$('help-dialog').open, true);
+  assert.equal(h.document.querySelector('.help-navigation [aria-pressed="true"]').dataset.helpTopic, 'canvas');
+  assert.equal(h.$('help-viewer-error').getAttribute('role'), 'alert');
+  assert.match(h.$('help-viewer-error').textContent, /Вид → Рабочее пространство/);
+  closed();
+  h.$('help-dialog').close();
+  assert.equal(h.document.activeElement, h.$('canvas'));
+  assert.deepEqual(h.capture(), before);
+});
+
+test('workspace settings persist the selected Help viewer without changing the model', t => {
+  const h = setup(t), before = h.capture();
+  h.ui.open();
+  h.$('workspace-helpViewer').value = 'window';
+  h.submit();
+  assert.equal(h.ui.settings.helpViewer, 'window');
+  const saved = h.dom.window.localStorage.getItem('arkita.workspace.v1');
+  assert.equal(JSON.parse(saved).helpViewer, 'window');
+  assert.equal(setup(t, saved).ui.settings.helpViewer, 'window');
+  assert.deepEqual(h.capture(), before);
+});
+
+test('Help window tutorial handoff returns to the owning command without changing the model', async t => {
+  let request, action, closed;
+  const desktop = { helpOpen(snapshot) { request = snapshot; return Promise.resolve({ status: 'ok' }); },
+    onHelpAction(callback) { action = callback; }, onHelpClosed(callback) { closed = callback; } };
+  const h = setup(t, JSON.stringify({ helpViewer: 'window' }), { desktop }), before = h.capture();
+  h.$('model-search').focus(); h.ui.openHelp('tutorial');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(request.topic, 'tutorial'); assert.equal(request.tutorial.length, 6);
+  action('palette-search'); closed();
+  assert.equal(h.document.activeElement, h.$('palette-search'));
+  assert.deepEqual(h.capture(), before);
+});
+
+test('reopening the Help window updates its article and closing it restores owner focus', async t => {
+  const requests = []; let closed;
+  const desktop = { helpOpen(snapshot) { requests.push(snapshot); return Promise.resolve({ status: 'ok' }); },
+    onHelpClosed(callback) { closed = callback; } };
+  const h = setup(t, JSON.stringify({ helpViewer: 'window' }), { desktop }), before = h.capture();
+  h.$('model-search').focus(); h.ui.openHelp('overview');
+  await new Promise(resolve => setImmediate(resolve));
+  h.ui.openHelp('canvas'); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests.map(item => item.topic), ['overview', 'canvas']);
+  assert.equal(h.$('help-dialog').open, false);
+  closed();
+  assert.equal(h.document.activeElement, h.$('model-search'));
   assert.deepEqual(h.capture(), before);
 });

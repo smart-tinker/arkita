@@ -113,3 +113,12 @@ test('team preference baseline stays below explicit user profile and reset follo
 test('local rounded display preference changes effective route only and explicit drawing styles still win',()=>{
  const settings=structuredClone(PREFERENCE_DEFAULTS),view={view:{},occurrences:[],visualNodes:[],connections:[{id:'a',style:{},routePoints:[{kind:'bend',point:{x:20,y:30}}]},{id:'b',style:{lineStyle:'direct'},routePoints:[]}],visualConnectors:[]},before=structuredClone(view);settings.display.roundedLines=true;const shown=applyPreferenceView(view,settings);assert.equal(shown.connections[0].style.lineStyle,'rounded');assert.equal(shown.connections[1].style.lineStyle,'direct');assert.deepEqual(view,before);const restored=deserializePreferences(serializePreferences(settings));assert.equal(restored.display.roundedLines,true);settings.display.roundedLines=false;assert.deepEqual(applyPreferenceView(view,settings),view);
 });
+
+test('old workspace preferences migrate to the built-in Help viewer without dropping other settings', () => {
+  const settings = structuredClone(PREFERENCE_DEFAULTS);
+  delete settings.workspace.helpViewer;
+  settings.workspace.palette = false;
+  const restored = deserializePreferences(JSON.stringify({ format: 'arkita-preferences', version: 1, settings }));
+  assert.equal(restored.workspace.helpViewer, 'dialog');
+  assert.equal(restored.workspace.palette, false);
+});
