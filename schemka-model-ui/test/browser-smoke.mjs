@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { createProject, createStore } from '../../schemka-model-core/src/index.js';
+import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
 import { deserializeProjectFile, serializeProjectFile } from '../../schemka-model-io/src/index.js';
 import { generateHtmlReport } from '../../schemka-model-io/src/report.js';
 import { readTemplate } from '../../schemka-model-io/src/templates.js';
@@ -1609,6 +1610,91 @@ async function verifyPartialCatalogProperties(browser, url) {
   }
 }
 
+async function verifyGalleryKeyboard(browser, url) {
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(10_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  try {
+    const state = conceptProject(), duplicateName = 'Одинаковое имя галереи';
+    state.views.forEach(entry => { entry.view.name = duplicateName; });
+    const bytes = Buffer.from(serializeProjectFile(state));
+    const viewIds = state.views.map(entry => entry.view.id).sort((a, b) => a.localeCompare(b));
+    assert.equal(viewIds.length, 2, 'synthetic fixture has exactly two same-name views');
+    const [firstId, targetId] = viewIds;
+
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({ name: 'gallery-keyboard.arkita', mimeType: 'application/json', buffer: bytes });
+    await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    await page.locator('#view-tabs [data-view-id="' + firstId + '"]').click();
+    assert.equal(await page.locator('#view-tabs [aria-selected="true"]').getAttribute('data-view-id'), firstId);
+
+    const readState = () => page.evaluate(() => ({
+      dirty: document.querySelector('#file-state').dataset.dirty,
+      history: document.querySelector('#history-state').textContent,
+      undoDisabled: document.querySelector('#undo').disabled,
+      redoDisabled: document.querySelector('#redo').disabled
+    }));
+    const before = await readState();
+    assert.equal(before.dirty, 'false');
+    assert.equal(before.undoDisabled, true);
+    assert.equal(before.redoDisabled, true);
+
+    const viewMenu = page.locator('.app-menu').filter({ has: page.locator('[data-command="zoom-in"]') });
+    await viewMenu.locator(':scope > summary').click();
+    await page.getByRole('button', { name: 'Галерея видов…', exact: true }).click();
+    const dialog = page.locator('#model-gallery-dialog');
+    await dialog.waitFor({ state: 'visible' });
+    const list = page.locator('#model-gallery-list'), cards = list.locator(':scope > li > button');
+    assert.equal(await cards.count(), 2, 'both same-name view cards are shown together');
+    assert.deepEqual(await cards.evaluateAll(items => items.map(item => item.dataset.viewId)), viewIds);
+
+    const first = cards.nth(0), target = cards.nth(1);
+    for (const [card, viewId] of [[first, firstId], [target, targetId]]) {
+      assert.ok((await card.innerText()).includes(duplicateName), 'view name is visible without hover');
+      assert.ok((await card.innerText()).includes(viewId), 'exact view ID is visible without hover');
+      assert.equal(await list.getByRole('button', { name: new RegExp(viewId) }).count(), 1, 'accessible button name distinguishes the exact ID without hover');
+      assert.equal(await card.evaluate(item => item.matches(':hover')), false, 'accessible name does not depend on hover');
+    }
+
+    assert.equal(await page.locator('#model-gallery-folder').evaluate(item => item === document.activeElement), true, 'opening the gallery focuses its folder control');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(await first.evaluate(item => item === document.activeElement), true, 'real Tab reaches the first gallery card');
+    const focusPaint = item => item.evaluate(element => ({
+      focusVisible: element.matches(':focus-visible'),
+      outlineStyle: getComputedStyle(element).outlineStyle,
+      outlineWidth: getComputedStyle(element).outlineWidth
+    }));
+    assert.deepEqual(await focusPaint(first), { focusVisible: true, outlineStyle: 'solid', outlineWidth: '3px' });
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await target.evaluate(item => item === document.activeElement), true, 'real ArrowDown focuses the distinct same-name view');
+    assert.deepEqual(await focusPaint(target), { focusVisible: true, outlineStyle: 'solid', outlineWidth: '3px' });
+    await page.keyboard.press('Enter');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#view-tabs [aria-selected="true"]').getAttribute('data-view-id'), targetId, 'real Enter opens the exact focused view ID');
+    assert.deepEqual(await readState(), before, 'keyboard navigation preserves clean state and history');
+
+    await openFileDialog(page);
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-project').click();
+    const download = await pending;
+    assert.equal(await download.failure(), null);
+    const savedBytes = await readFile(await download.path());
+    await page.locator('#file-dialog [data-close]').click();
+    assert.deepEqual(savedBytes, bytes, 'gallery navigation preserves exact serialized view layout');
+    assert.deepEqual(await readState(), before, 'saving after navigation preserves dirty and undo/redo state');
+    assert.deepEqual(errors, [], 'gallery keyboard navigation reports no renderer errors');
+  } finally {
+    await page.close();
+  }
+}
+
 async function run() {
   let chromium;
   try {
@@ -2560,6 +2646,7 @@ const canvas = canvasFixture();
     assert.deepEqual(await saveThroughBrowser(), ellipseBytes, 'ellipse appearance checks preserve model bytes');
 
     await verifyConnectionDetails(browser, url);
+    await verifyGalleryKeyboard(browser, url);
     await verifyOfflineContextHints(browser, url);
     await verifyTutorialHandoffs(browser, url);
     await verifyCanvasPaneDetach(browser, url);
@@ -2567,7 +2654,7 @@ const canvas = canvasFixture();
     await verifyPartialCatalogProperties(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
-    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, selection-effect and bend-focus visibility in both themes, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes, editable zoom/shortcuts/limits/pointer anchor; partial catalog property scope/cancel/Apply/Undo at narrow width; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
+    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, same-name gallery Tab/ArrowDown/Enter exact-ID focus/accessibility/bytes/history, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, selection-effect and bend-focus visibility in both themes, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes, editable zoom/shortcuts/limits/pointer anchor; partial catalog property scope/cancel/Apply/Undo at narrow width; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
   } finally {
     await browser?.close();
     if (server.exitCode === null) {
