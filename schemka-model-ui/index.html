@@ -336,7 +336,8 @@
       <h2 id="workspace-title">Рабочее пространство</h2>
       <p>Настройки этого устройства. Содержимое модели и история не изменяются.</p>
       <fieldset><legend>Панели</legend>
-        <label for="workspace-helpViewer">Открывать справку</label><select id="workspace-helpViewer"><option value="dialog">Встроенный диалог</option><option value="window">Отдельное окно Arkita</option></select>
+        <label for="workspace-helpViewer">Открывать справку</label><select id="workspace-helpViewer" aria-describedby="workspace-helpViewer-note"><option value="dialog">Встроенный диалог</option><option value="window">Отдельное окно Arkita</option></select>
+        <p id="workspace-helpViewer-note">Отдельное окно доступно только в настольной Arkita. Если оно недоступно, справка откроется во встроенном диалоге; выбранный режим сохранится.</p>
         <label><input id="workspace-catalog" type="checkbox"> Показывать дерево модели</label>
         <label for="workspace-catalogWidth">Ширина дерева, px</label><input id="workspace-catalogWidth" type="number" min="180" max="420" step="1" required>
         <label><input id="workspace-palette" type="checkbox"> Показывать палитру</label>

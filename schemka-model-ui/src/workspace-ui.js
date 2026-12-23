@@ -339,8 +339,10 @@ export function installWorkspace({ document, window, blocked, status, openDialog
     if (!help.open) { helpHandoff = null; helpBookmark ||= focusTarget(document.activeElement); help.showModal(); }
     [...nav.querySelectorAll('button')].find(button => button.dataset.helpTopic === key)?.focus();
   }
-  function fallbackHelp(key) {
-    openDialogHelp(key, 'Отдельное окно справки не открылось. Эта статья открыта здесь. В «Вид → Рабочее пространство» выберите «Встроенный диалог» или попробуйте снова.');
+  function fallbackHelp(key, unavailable = false) {
+    openDialogHelp(key, unavailable
+      ? 'Отдельное окно доступно только в настольной Arkita. Эта статья открыта во встроенном диалоге; выбранный режим сохранён.'
+      : 'Отдельное окно справки не открылось. Эта статья открыта здесь. В «Вид → Рабочее пространство» выберите «Встроенный диалог» или попробуйте снова.');
   }
   function publishHelp(key) {
     const request = ++helpRequest; helpPendingRequest = request;
@@ -350,7 +352,7 @@ export function installWorkspace({ document, window, blocked, status, openDialog
       helpPendingRequest = 0;
     }).catch(() => {
       if (request !== helpRequest) return;
-      helpPendingRequest = 0; helpWindowOpen = false; fallbackHelp(key);
+      helpPendingRequest = 0; helpWindowOpen = false; fallbackHelp(key, typeof desktop?.helpPublish !== 'function');
     });
   }
   function openHelp(key = 'overview') {
@@ -368,7 +370,7 @@ export function installWorkspace({ document, window, blocked, status, openDialog
         helpPendingRequest = 0;
       }).catch(() => {
         if (request !== helpRequest) return;
-        helpPendingRequest = 0; helpWindowOpen = false; fallbackHelp(topic);
+        helpPendingRequest = 0; helpWindowOpen = false; fallbackHelp(topic, typeof desktop?.helpOpen !== 'function');
       });
       return true;
     }

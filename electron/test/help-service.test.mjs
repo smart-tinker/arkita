@@ -21,7 +21,7 @@ function fixture(timeout = 5000) {
     constructor(options) {
       super(); this.options = options; this.dead = false; this.visible = false; windows.push(this);
       this.webContents = new EventEmitter(); this.webContents.mainFrame = { url: HELP_URL }; this.webContents.sent = [];
-      this.webContents.send = (...args) => this.webContents.sent.push(args); this.webContents.setWindowOpenHandler = handler => { this.openHandler = handler; };
+      this.webContents.send = (...args) => this.webContents.sent.push(args); this.webContents.setWindowOpenHandler = handler => { this.webContents.openHandler = handler; };
     }
     loadURL(url) { this.url = url; return Promise.resolve(); }
     isDestroyed() { return this.dead; } isVisible() { return this.visible; } show() { this.visible = true; } focus() {}

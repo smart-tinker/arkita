@@ -361,6 +361,23 @@ test('preferred Help window preserves contextual F1 topic and falls back to the 
   assert.deepEqual(h.capture(), before);
 });
 
+test('browser Help keeps the same article and saved window choice when the desktop bridge is absent', async t => {
+  const h = setup(t, JSON.stringify({ helpViewer: 'window' })), before = h.capture();
+  const viewer = h.$('workspace-helpViewer'), note = h.$('workspace-helpViewer-note');
+  assert.equal(viewer.getAttribute('aria-describedby'), note.id);
+  assert.match(note.textContent, /доступно только в настольной Arkita/);
+  h.ui.openHelp('canvas');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.$('help-dialog').open, true);
+  assert.equal(h.document.querySelector('.help-navigation [aria-pressed="true"]').dataset.helpTopic, 'canvas');
+  assert.equal(h.$('help-viewer-error').getAttribute('role'), 'alert');
+  assert.match(h.$('help-viewer-error').textContent, /Эта статья открыта во встроенном диалоге/);
+  assert.equal(h.ui.settings.helpViewer, 'window');
+  assert.equal(JSON.parse(h.dom.window.localStorage.getItem('arkita.workspace.v1')).helpViewer, 'window');
+  assert.deepEqual(h.writes, []);
+  assert.deepEqual(h.capture(), before);
+});
+
 test('workspace settings persist the selected Help viewer without changing the model', t => {
   const h = setup(t), before = h.capture();
   h.ui.open();
