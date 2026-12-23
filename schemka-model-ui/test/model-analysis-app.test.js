@@ -476,3 +476,71 @@ test(mode + ' analysis dock Add to current view restricts endpoint choices, Canc
   assert.equal(h.$('undo').disabled, true);
   assert.equal(h.$('file-state').dataset.dirty, 'false');
 });
+
+
+test(`${mode} closed quality report invalidates stale same-name actions after replacement in the same store`, async t => {
+  const h = await setup(t), state = conceptProject();
+  state.elements[1].name = state.elements[0].name;
+  state.elements[1].type = state.elements[0].type;
+  const name = state.elements[0].name, type = state.elements[0].type;
+  await h.load(serializeProjectFile(state));
+  h.$('model-analysis-button').click(); h.$('analysis-quality-run').click();
+  const oldId = id('el', 1), survivorId = id('el', 2);
+  const duplicate = h.$('analysis-quality-results').querySelector('[data-analysis-rule="duplicate-names"]');
+  assert.ok(duplicate);
+  const staleAction = [...duplicate.querySelectorAll('button')].find(button => button.textContent.includes(oldId));
+  assert.ok(staleAction, `Initial analysis includes the exact target ${oldId}`);
+
+  h.$('analysis-close').click();
+  assert.equal(h.$('model-analysis-panel').hidden, true);
+  h.$('tree-common').open = true;
+  const row = h.document.querySelector(`.catalog button[data-element-id="${oldId}"]`);
+  assert.ok(row);
+  row.dispatchEvent(new h.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 90, clientY: 220 }));
+  h.$('context-menu').querySelector('[data-context-action="delete-element"]').click();
+  assert.equal(h.$('delete-dialog').open, true);
+  h.$('delete-confirm').click();
+  assert.equal(h.$('delete-dialog').open, false);
+  const create = h.$(`create-${type.toLowerCase()}`); assert.ok(create); create.click();
+  h.$('element-name').value = name;
+  h.$('edit-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(h.$('edit-dialog').open, false, h.$('edit-error').textContent);
+  const replacementId = h.$('canvas').querySelector('.node.selected')?.dataset.renameId;
+  assert.ok(replacementId); assert.notEqual(replacementId, oldId);
+
+  select(h, 'element', 2);
+  const catalogButton = elementId => h.document.querySelector(`.catalog button[data-element-id="${elementId}"]`);
+  const survivor = catalogButton(survivorId), replacement = catalogButton(replacementId);
+  assert.ok(survivor); assert.ok(replacement);
+  const savedBytes = Buffer.from(await h.download());
+  const saved = deserializeProjectFile(savedBytes.toString());
+  assert.equal(saved.elements.some(item => item.id === oldId), false);
+  assert.ok(saved.elements.some(item => item.id === survivorId && item.name === name && item.type === type));
+  assert.ok(saved.elements.some(item => item.id === replacementId && item.name === name && item.type === type));
+  const before = stateOf(h), viewId = h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId;
+  assert.equal(survivor.getAttribute('aria-pressed'), 'true');
+  assert.equal(replacement.getAttribute('aria-pressed'), 'false');
+
+  h.$('model-analysis-button').click();
+  assert.equal(h.$('model-analysis-panel').hidden, false);
+  staleAction.click();
+  assert.equal(catalogButton(survivorId).getAttribute('aria-pressed'), 'true');
+  assert.equal(catalogButton(replacementId).getAttribute('aria-pressed'), 'false');
+  assert.equal(h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId, viewId);
+  assert.deepEqual(stateOf(h), before);
+  assert.deepEqual(await h.download(), savedBytes);
+  assert.ok(!staleAction.isConnected || staleAction.disabled, 'A stale report action is removed or disabled after reopening');
+  assert.match(h.$('analysis-quality-summary').textContent, /Модель изменилась/);
+  assert.ok([...h.$('analysis-quality-results').querySelectorAll('button')].every(button => button.disabled));
+
+  h.$('analysis-quality-run').click();
+  assert.doesNotMatch(h.$('analysis-quality-summary').textContent, /Модель изменилась/);
+  const fresh = h.$('analysis-quality-results').querySelector('[data-analysis-rule="duplicate-names"]'); assert.ok(fresh);
+  const currentAction = [...fresh.querySelectorAll('button')].find(button => button.textContent.includes(replacementId));
+  assert.ok(currentAction); assert.equal(currentAction.disabled, false); currentAction.click();
+  assert.equal(catalogButton(replacementId).getAttribute('aria-pressed'), 'true');
+  assert.equal(catalogButton(survivorId).getAttribute('aria-pressed'), 'false');
+  assert.equal(h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId, viewId);
+  assert.deepEqual(stateOf(h), before);
+  assert.deepEqual(await h.download(), savedBytes);
+});

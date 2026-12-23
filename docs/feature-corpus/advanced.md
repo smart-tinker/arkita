@@ -1648,7 +1648,7 @@
 
 #### A-ADV-086 — Справочник разрешённых отношений Arkita4
 
-**Класс:** Adapt. **Покрытие:** absent.
+**Класс:** Adapt. **Покрытие:** absent в исторической инвентаризации; текущее состояние описано ниже.
 
 **Источник:** Guide5.10 §Relationships in ArchiMate, печатные стр.127.
 
@@ -1659,9 +1659,11 @@
 1. ALLOWED, FORBIDDEN и UNKNOWN различимы; можно выбрать source, target и тип отношения.
 2. Матрица доступна только для чтения и ссылается на конкретную версию доказанных правил.
 
-**Факт по коду:** Проверяемая матрица правил используется внутри diagnostics и выбора отношения, но отдельного справочного read-only UI матрицы с выбором source/target/type нет. Существующий registry и источник правил нужно использовать при добавлении такого представления.
+**Текущее состояние:** На main `711b88f15f2eeba2752604fb1b054200c4e8b92f` есть read-only справочник из меню «Справка». Он позволяет выбрать source, target и тип отношения, вызывает тот же evaluator и показывает раздельные ALLOWED, FORBIDDEN и UNKNOWN вместе с идентификатором и версией профиля, проверенным источником, digest и правилом. Ограниченная историческая инвентаризация остаётся `absent`; текущая запись остаётся `acceptance-pending`.
 
-**Доказательства:** [schemka-model-ui/index.html](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/index.html), [schemka-model-ui/src/profile-ui.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/profile-ui.js), [schemka-model-ui/src/relationship-diagnostics.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/relationship-diagnostics.js), [schemka-model-profiles/src/index.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-profiles/src/index.js), [schemka-model-profiles/src/junction-graph.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-profiles/src/junction-graph.js), [schemka-model-ui/src/typed-actions.js](https://github.com/smart-tinker/arkita/blob/main/schemka-model-ui/src/typed-actions.js).
+**Evidence:** [relationship-reference.js](https://github.com/smart-tinker/arkita/blob/711b88f15f2eeba2752604fb1b054200c4e8b92f/schemka-model-ui/src/relationship-reference.js), [read-only-reference-gallery.test.js](https://github.com/smart-tinker/arkita/blob/711b88f15f2eeba2752604fb1b054200c4e8b92f/schemka-model-ui/test/read-only-reference-gallery.test.js), [reference-gallery-app.test.js](https://github.com/smart-tinker/arkita/blob/711b88f15f2eeba2752604fb1b054200c4e8b92f/schemka-model-ui/test/reference-gallery-app.test.js), [merged PR #422](https://github.com/smart-tinker/arkita/pull/422), [CI](https://github.com/smart-tinker/arkita/actions/runs/51326014213), [CodeQL](https://github.com/smart-tinker/arkita/actions/runs/51326014216), [Dependency Review](https://github.com/smart-tinker/arkita/actions/runs/51326014226).
+
+**Проверка и граница:** Компонентный JSDOM-тест сравнивает отображённые решения с evaluator на явных случаях ALLOWED, FORBIDDEN и UNKNOWN, проверяет provenance и неизменность файлов модели и history. App-level JSDOM-тест открывает справочник через Help, меняет все три параметра при уже изменённой модели, сверяет dirty/history/Undo/Redo во время запросов и сразу после закрытия до Save, затем проверяет точные сохранённые байты и чистое состояние. Это не доказывает полную нормативную полноту ArchiMate/C260. Установленная Windows GUI-приёмка остаётся UNRUN; `closed_criteria` пуст.
 
 ### freeform
 
