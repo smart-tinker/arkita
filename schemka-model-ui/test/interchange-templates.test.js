@@ -711,3 +711,96 @@ test('source identifiers with JavaScript property names remain ordinary per-obje
  h.change('interchange-loss-consent', true, true); assert.equal(h.$('interchange-apply').disabled, false); h.$('interchange-apply').click(); await tick();
  const imported = deserializeProjectFile(h.calls.find(call => call[0] === 'propose')[1].bytes); assert.deepEqual(imported.elements.map(item => item.archiSource.id).sort(), [...names].sort()); assert.deepEqual(h.capture(), before);
 });
+
+test('sketch conversion UI rejects a stale map, previews and cancels without mutation, then applies exact IDs in one Undo', t => {
+  const h = setup(t, 'templates');
+  const sketchId = h.model.execute({ type: 'createView', name: 'Source sketch' }).created.viewId;
+  h.model.execute({ type: 'setViewPresentation', viewId: sketchId, kind: 'sketch' });
+  const existingElementId = h.model.execute({ type: 'createElementInModel', elementType: 'Service', name: 'Reusable concept' }).created.elementId;
+  const sourceNodeId = h.model.execute({ type: 'createVisualNode', viewId: sketchId, kind: 'note', name: 'Source card', text: 'Source card', bounds: { x: 20, y: 20, width: 120, height: 70 } }).created.visualNodeId;
+  const targetNodeId = h.model.execute({ type: 'createVisualNode', viewId: sketchId, kind: 'note', name: 'Process source', text: 'Process source', bounds: { x: 220, y: 20, width: 140, height: 70 } }).created.visualNodeId;
+  const groupId = h.model.execute({ type: 'createVisualNode', viewId: sketchId, kind: 'group', name: 'Non-semantic group', bounds: { x: 20, y: 140, width: 360, height: 100 } }).created.visualNodeId;
+  const relationLineId = h.model.execute({ type: 'createVisualConnector', viewId: sketchId, source: { kind: 'visualNode', id: sourceNodeId }, target: { kind: 'visualNode', id: targetNodeId }, name: 'Mapped relation' }).created.visualConnectorId;
+  const skippedLineId = h.model.execute({ type: 'createVisualConnector', viewId: sketchId, source: { kind: 'visualNode', id: sourceNodeId }, target: { kind: 'visualNode', id: groupId }, name: 'To group' }).created.visualConnectorId;
+  h.model.switchView(sketchId);
+  const sourceSketch = structuredClone(deserializeProjectFile(serializeProjectFile(h.store.snapshot)).views.find(item => item.view.id === sketchId));
+  const beforeStale = h.capture(), sourceViewCount = h.store.snapshot.views.length, sourceRelationshipCount = h.store.snapshot.relationships.length;
+  const conversionSection = [...h.$('templates-dialog').querySelectorAll('details')]
+    .find(item => item.querySelector('summary')?.textContent === 'Преобразовать эскиз в архитектуру');
+  assert.ok(conversionSection);
+  conversionSection.open = true;
+
+  h.$('sketch-prepare').click();
+  const values = id => [...h.$('map-' + id).options].map(option => option.value);
+  assert.ok(values(sourceNodeId).includes('type:Service'));
+  assert.ok(values(sourceNodeId).includes('reuse:' + existingElementId));
+  assert.ok(values(sourceNodeId).includes('skip'));
+  assert.ok(values(relationLineId).includes('Association'));
+  assert.ok(values(relationLineId).includes('skip'));
+  assert.ok(values(skippedLineId).includes('skip'));
+
+  h.model.execute({ type: 'renameProject', name: 'Changed while mapping' });
+  const staleState = h.capture();
+  h.$('sketch-preview').click();
+  assert.match(h.$('templates-feedback').textContent, /Карта устарела/);
+  assert.equal(h.$('template-plan').hidden, true);
+  assert.deepEqual(h.capture(), staleState);
+  h.model.undo();
+  assert.deepEqual(h.store.exportFiles(), beforeStale.files);
+  const beforeConversion = h.capture();
+
+  const chooseMap = () => {
+    h.change('map-' + sourceNodeId, 'reuse:' + existingElementId);
+    h.change('map-' + targetNodeId, 'type:Process');
+    h.change('map-' + relationLineId, 'Association');
+    h.change('map-' + skippedLineId, 'skip');
+  };
+  h.$('sketch-prepare').click();
+  chooseMap();
+  h.$('sketch-preview').click();
+  assert.equal(h.$('template-plan').hidden, false);
+  assert.match(h.$('template-plan-text').textContent, /Линия To group остаётся только на исходной доске/);
+  assert.match(h.$('template-plan-text').textContent, /Группы, ссылки, легенды и изображения остаются в исходном эскизе/);
+  assert.equal(h.$('template-plan-apply').disabled, true);
+  assert.deepEqual(h.capture(), beforeConversion);
+  h.$('templates-close').click();
+  assert.equal(h.$('template-plan').hidden, true);
+  assert.deepEqual(h.capture(), beforeConversion);
+
+  h.ui.open();
+  conversionSection.open = true;
+  h.$('sketch-prepare').click();
+  chooseMap();
+  h.$('sketch-preview').click();
+  assert.deepEqual(h.capture(), beforeConversion);
+  h.change('template-plan-consent', true, true);
+  assert.equal(h.$('template-plan-apply').disabled, false);
+  h.$('template-plan-apply').click();
+
+  const applied = h.store.snapshot;
+  assert.equal(applied.views.length, sourceViewCount + 1);
+  assert.equal(applied.relationships.length, sourceRelationshipCount + 1);
+  assert.deepEqual(applied.views.find(item => item.view.id === sketchId), sourceSketch);
+  const generatedElements = applied.elements.filter(item => item.id !== existingElementId);
+  assert.equal(generatedElements.length, 1);
+  const generatedElement = generatedElements[0];
+  assert.equal(generatedElement.type, 'Process');
+  assert.equal(generatedElement.name, 'Process source');
+  const relationship = applied.relationships.find(item => item.type === 'Association');
+  assert.deepEqual(relationship.source, { kind: 'element', id: existingElementId });
+  assert.deepEqual(relationship.target, { kind: 'element', id: generatedElement.id });
+  const architecture = applied.views.find(item => item.view.id !== sketchId && item.view.name === 'Source sketch — архитектура');
+  assert.ok(architecture);
+  const reusedOccurrence = architecture.occurrences.find(item => item.concept.kind === 'element' && item.concept.id === existingElementId);
+  const generatedOccurrence = architecture.occurrences.find(item => item.concept.kind === 'element' && item.concept.id === generatedElement.id);
+  assert.ok(reusedOccurrence); assert.ok(generatedOccurrence);
+  const connection = architecture.connections.find(item => item.relationshipId === relationship.id);
+  assert.deepEqual(connection.source, { kind: 'occurrence', id: reusedOccurrence.id });
+  assert.deepEqual(connection.target, { kind: 'occurrence', id: generatedOccurrence.id });
+  assert.equal(h.store.history.undo, beforeConversion.history.undo + 1);
+
+  h.model.undo();
+  assert.deepEqual(h.store.exportFiles(), beforeConversion.files);
+  assert.equal(h.store.history.undo, beforeConversion.history.undo);
+});
+
