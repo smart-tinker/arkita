@@ -360,6 +360,70 @@ test('template file validation happens before registration and late read cannot 
  let resolve;const h=setup(t,'templates',{readExternalFiles:()=>new Promise(done=>{resolve=done;})});h.$('template-import').click();h.$('templates-close').click();resolve({status:'opened',files:[{name:'template.arkita-template.json',bytes:serializeTemplate(createTemplate(createProject('Private')))}]});await tick();assert.equal(h.dom.window.localStorage.getItem('arkita.templates.v1'),null);assert.equal(h.store.revision,0);
 });
 
+test('template import reports incompatible versions and read failures without mutation, then recovers', async t => {
+  const template = createTemplate(createProject('Valid external template'), { name: 'Valid external template' });
+  const envelope = JSON.parse(Buffer.from(serializeTemplate(template)).toString('utf8'));
+  envelope.version = 2;
+  const incompatible = Buffer.from(JSON.stringify(envelope) + '\n');
+  const results = [
+    { status: 'opened', files: [{ name: 'future.arkita-template.json', bytes: incompatible }] },
+    new Error('Synthetic file read failure'),
+    { status: 'opened', files: [{ name: 'valid.arkita-template.json', bytes: serializeTemplate(template) }] },
+  ];
+  const readCalls = [];
+  const h = setup(t, 'templates', {
+    readExternalFiles: async (kind, token) => {
+      readCalls.push([kind, token]);
+      const result = results.shift();
+      if (result instanceof Error) throw result;
+      return result;
+    },
+  });
+  h.model.execute({ type: 'renameProject', name: 'Unsaved current model' });
+  const storage = h.dom.window.localStorage;
+  const library = createTemplateLibrary(storage);
+  const existing = createTemplate(createProject('Existing local template'), { name: 'Existing local template' });
+  library.put(existing);
+  h.ui.open();
+  const libraryBefore = storage.getItem('arkita.templates.v1');
+  const before = h.capture();
+  assert.equal(before.dirty, true);
+  assert.ok(before.history.undo > 0);
+
+  const assertRefusalIsAtomic = message => {
+    assert.equal(h.$('templates-dialog').open, true);
+    assert.equal(h.$('templates-feedback').getAttribute('role'), 'status');
+    assert.equal(h.$('templates-feedback').textContent, message);
+    assert.equal(storage.getItem('arkita.templates.v1'), libraryBefore);
+    assert.deepEqual(h.capture(), before);
+    assert.deepEqual(h.calls, []);
+  };
+
+  h.$('template-import').click();
+  await tick();
+  assertRefusalIsAtomic('Эта версия шаблона не поддерживается.');
+
+  h.$('template-import').click();
+  await tick();
+  assertRefusalIsAtomic('Synthetic file read failure');
+
+  h.$('template-import').click();
+  await tick();
+  assert.equal(h.$('templates-feedback').textContent, 'Пакет проверен. Выберите создание модели или явно добавьте его в библиотеку.');
+  assert.equal(h.$('template-choice').value, `external:${template.metadata.id}`);
+  assert.match(h.$('template-description').textContent, /Файл — ещё не в библиотеке/);
+  assert.equal(storage.getItem('arkita.templates.v1'), libraryBefore);
+  assert.deepEqual(h.capture(), before);
+
+  h.$('template-register').click();
+  const registered = library.list().templates;
+  assert.ok(registered.some(item => item.metadata.name === existing.metadata.name));
+  assert.ok(registered.some(item => item.metadata.id === template.metadata.id));
+  assert.deepEqual(h.capture(), before);
+  assert.deepEqual(readCalls.map(([kind]) => kind), ['template', 'template', 'template']);
+});
+
+
 test('sketch conversion requires total explicit map, keeps source and rejects invalid relation without mutation',()=>{
  const initial=createBoardPlan(createProject('Sketch'),{name:'Ideas',kind:'sketch'}),store=createStore(initial.snapshot),viewId=initial.viewId;const a=store.execute({type:'createVisualNode',viewId,kind:'note',name:'A',text:'A',bounds:{x:0,y:0,width:100,height:60}},store.revision).created.visualNodeId,b=store.execute({type:'createVisualNode',viewId,kind:'note',name:'B',text:'B',bounds:{x:200,y:0,width:100,height:60}},store.revision).created.visualNodeId;
  const before=exportFiles(store.snapshot);assert.throws(()=>sketchConversionPlan(store.snapshot,viewId,{name:'Typed',nodes:{[a]:{type:'Service'}},connectors:{}}),/Выберите тип/);assert.deepEqual(exportFiles(store.snapshot),before);
