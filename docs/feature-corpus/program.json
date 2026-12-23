@@ -929,14 +929,14 @@
         "https://github.com/smart-tinker/arkita/pull/94",
         "https://github.com/smart-tinker/arkita/pull/312"
       ],
-      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
+      "remaining": "Current source/test routes are pinned above. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
       "closed_criteria": [
         "Поиск находит совпадения в именах/документации элементов, отношений и представлений согласно включённым полям; палитра типов не подменяет поиск модели.",
         "Результаты сохраняют IDs и путь; пустой запрос, отсутствие совпадений и сброс фильтра имеют различимые состояния."
       ],
       "windows_acceptance": "unrun",
-      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Whole-model typed records include documentation and paths; basic search distinguishes empty/no match and clear. Installed Windows/userVM remains UNRUN.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [model-search.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-core/src/model-search.js) (blob 68d097dc597a9f8a1c63ae1292af61b59c4e8c4a); tests [model-search.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/model-search.test.js) (blob debbb45c39abb6533bf3e0409ea01f9e1d02afec), [model-search-bulk.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-core/test/model-search-bulk.test.js) (blob 206eaf5ccd872391032f39d18b01575f3bf73e43), [advanced-search-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/advanced-search-app.test.js) (blob ef49f9d1ae48d372bc357ae16b94742f64ca2667). The current tests cover whole-model names and documentation, typed identities and paths, and distinct empty-query/no-match states.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Renderer scope remains accepted; installed Windows/userVM acceptance is UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -976,14 +976,14 @@
         "https://github.com/smart-tinker/arkita/pull/312",
         "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/test/advanced-search.test.js#L247-L292"
       ],
-      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
+      "remaining": "Current source/test routes are pinned above. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
       "closed_criteria": [
         "Можно сочетать несколько типов и специализаций с текстом; правило сочетания фильтров показано в интерфейсе.",
         "Список берётся из актуального каталога модели; сброс возвращает все подходящие объекты без потери свёрнутости веток."
       ],
       "windows_acceptance": "unrun",
-      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Combined type/view/profile filters use current model vocabulary; UI states AND across lists, OR within a list. Reset restores unrestricted lists and disclosure. Installed Windows/userVM remains UNRUN. Direct multi-type/profile combination and the visible AND/OR rule are also asserted in schemka-model-ui/test/advanced-search.test.js lines 247–292.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [model-search.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-core/src/model-search.js) (blob 68d097dc597a9f8a1c63ae1292af61b59c4e8c4a), [advanced-search.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/advanced-search.js) (blob 9d89c78d5e5001304b0dd2362c87b00a50fc1244); tests [model-search-bulk.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-core/test/model-search-bulk.test.js) (blob 206eaf5ccd872391032f39d18b01575f3bf73e43), [advanced-search-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/advanced-search-app.test.js) (blob ef49f9d1ae48d372bc357ae16b94742f64ca2667), [advanced-search.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/advanced-search.test.js) (blob 7eb0c24dae570a2fc065f7b94963b957d8fc5f13). Current model vocabulary, combined type/view/profile filters, the visible AND/OR rule and disclosure-preserving reset are covered by core and renderer tests.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Renderer scope remains accepted; installed Windows/userVM acceptance is UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -1021,14 +1021,14 @@
         "https://github.com/smart-tinker/arkita/blob/03b5aab36509b9b38b987e9cb6ec3b60572f9c57/schemka-model-ui/src/advanced-search.js#L93-L96",
         "https://github.com/smart-tinker/arkita/pull/312"
       ],
-      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
+      "remaining": "Current source/test routes are pinned above. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
       "closed_criteria": [
         "Пользователь выбирает один или несколько ключей; повторяющиеся ключи и пустые значения обрабатываются явно.",
         "Совпадение в отключённом поле не выдаётся за результат; после изменения свойства выдача обновляется без перезагрузки модели."
       ],
       "windows_acceptance": "unrun",
-      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Selected property keys, repeated and empty values, disabled fields and explicit refresh after edits are covered. Refresh does not reload the model. Installed Windows/userVM remains UNRUN.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [model-search.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-core/src/model-search.js) (blob 68d097dc597a9f8a1c63ae1292af61b59c4e8c4a), [advanced-search.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/advanced-search.js) (blob 9d89c78d5e5001304b0dd2362c87b00a50fc1244); tests [model-search-bulk.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-core/test/model-search-bulk.test.js) (blob 206eaf5ccd872391032f39d18b01575f3bf73e43), [advanced-search-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/advanced-search-app.test.js) (blob ef49f9d1ae48d372bc357ae16b94742f64ca2667). Current core and renderer tests cover selected keys, repeated keys and empty values, disabled fields, and refresh after property edits without reloading the model.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Renderer scope remains accepted; installed Windows/userVM acceptance is UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -1105,14 +1105,14 @@
         "https://github.com/smart-tinker/arkita/pull/325",
         "https://github.com/smart-tinker/arkita/pull/327"
       ],
-      "remaining": "Source and automated renderer scope accepted. Installed Windows/userVM acceptance remains UNRUN.",
+      "remaining": "Current source/test routes are pinned above. Installed Windows/userVM acceptance remains UNRUN.",
       "issue": 47,
       "closed_criteria": [
         "Отключение поиска возвращает ранее раскрытые ветки; режим всех папок позволяет выбрать папку без совпадений.",
         "Обновление после изменения модели не создаёт дублей или устаревшего выбора; сброс фильтров имеет понятный полный результат."
       ],
       "windows_acceptance": "unrun",
-      "verification": "Source and automated evidence at main 03b5aab36509b9b38b987e9cb6ec3b60572f9c57. Folder disclosure, showing/selecting unmatched folders, full reset, invalidation and explicit refresh preserve exact IDs and history. Explicit navigation remains in effect after clear. Installed Windows/userVM remains UNRUN.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [model-search.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-core/src/model-search.js) (blob 68d097dc597a9f8a1c63ae1292af61b59c4e8c4a), [advanced-search.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/advanced-search.js) (blob 9d89c78d5e5001304b0dd2362c87b00a50fc1244); tests [advanced-search-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/advanced-search-app.test.js) (blob ef49f9d1ae48d372bc357ae16b94742f64ca2667), [model-search-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/model-search-app.test.js) (blob 6461bb7be535580c454c75280f2a3c630a08a6be), [model-search.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/model-search.test.js) (blob debbb45c39abb6533bf3e0409ea01f9e1d02afec). Current app tests cover folder disclosure and unmatched-folder selection, filter reset, refresh/invalidation, stable IDs and the effect of explicit navigation after clearing.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Renderer scope remains accepted; installed Windows/userVM acceptance is UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -1507,11 +1507,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current controller and JSDOM routes are pinned above. Keep acceptance-pending: installed Windows/native gesture acceptance has not been performed; closed_criteria remains empty.",
       "issue": 48,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [controller.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/controller.js) (blob 660a33578a6402455d561d0bfd47b77b4c19fbca), [drawing-selection.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/drawing-selection.js) (blob e59bce0d4c5c12164f270b28962baaa16da92fcf); tests [group-selection.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/group-selection.test.js) (blob 7c17c690e2b629f6efaa5ce0796642b4621e77d8), [group-selection-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/group-selection-app.test.js) (blob 9e1fe213ebd646fcb1437bcee60a075bcd92588d). Controller tests cover typed session-only selection, a controllable anchor and distinct occurrence IDs for a shared concept; app tests cover adding/removing selection, anchor replacement, Delete preview, Escape/outside cancellation and view-switch reset. These are source/JSDOM routes.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Status remains acceptance-pending with no closed criteria; installed Windows/native gesture acceptance is UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -1543,11 +1543,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "The policy function and default UI gesture are tested separately; end-to-end pointer coverage of each selected contain/touch and scope option is absent. Installed Windows/native acceptance is UNRUN; keep acceptance-pending and closed_criteria empty.",
       "issue": 48,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [drawing-selection.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/drawing-selection.js) (blob e59bce0d4c5c12164f270b28962baaa16da92fcf), [gesture-tools.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/gesture-tools.js) (blob e45445d1694da460e11807c98b40da479b3bf1d0), [app.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/app.js) (blob 53db684cf4ba778ede8c2a9c467ff8d6072b40aa), [index.html](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/index.html) (blob a3b4642f57eabd06409ad0c1a27d3cb380a6583a); tests [gesture-tools.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/gesture-tools.test.js) (blob bfd6a38a7773d7cc052fd05e29e20700a2ea432d), [group-selection.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/group-selection.test.js) (blob 7c17c690e2b629f6efaa5ce0796642b4621e77d8), [group-selection-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/group-selection-app.test.js) (blob 9e1fe213ebd646fcb1437bcee60a075bcd92588d). The settings dialog labels contain/touch and node/line/all/associated scopes; app.js passes those choices into marqueeDrawings. Unit tests exercise the modes/scopes, while the app test covers default complete containment, transformed negative coordinates and cancellation outside the canvas.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Status remains acceptance-pending; the app-level tests do not drive every settings choice through the actual pointer gesture, and installed Windows/native acceptance is UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -2685,14 +2685,14 @@
         "https://github.com/smart-tinker/arkita/actions/runs/49732308967",
         "https://github.com/smart-tinker/arkita/actions/runs/49732309015"
       ],
-      "remaining": "Installed Windows/native acceptance remains UNRUN; this update records current-main source and automated-test evidence only.",
+      "remaining": "Current source/test routes are pinned above. Installed Windows/native acceptance remains UNRUN.",
       "issue": 48,
       "closed_criteria": [
         "Каждая из шести команд использует явно выбранную опору и корректные координаты родителя.",
         "Набор с вложенными элементами и линиями не смещается дважды; одно выравнивание имеет один Undo и не меняет опорную фигуру."
       ],
       "windows_acceptance": "unrun",
-      "verification": "Criterion-level source and automated-test evidence reviewed on exact main 26afafab4d4875abd28dddda89a8ba0e550482a4; main CI https://github.com/smart-tinker/arkita/actions/runs/49732308967 and CodeQL https://github.com/smart-tinker/arkita/actions/runs/49732309015 succeeded.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [alignment-ui.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/alignment-ui.js) (blob a76f117a22b4fcc3d68d682a02a0eb33a654ca85), [controller.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/controller.js) (blob 660a33578a6402455d561d0bfd47b77b4c19fbca); tests [alignment-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/alignment-app.test.js) (blob 57d8e49e2a0882390690bf520f51c5fc0a79b762), [alignment.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/alignment.test.js) (blob 07318c0e90f0637434af3fd81949c2e4d836743e). Current app/core tests cover six anchor-based alignment operations, nested drawings and routes, explicit anchor preservation, one Undo/Redo and exact byte restoration.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Renderer scope remains accepted; installed Windows/native acceptance is UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -2725,11 +2725,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#diagram"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current source and automated test routes are pinned above. Keep acceptance-pending: installed Windows/native acceptance remains UNRUN; closed_criteria stays empty.",
       "issue": 48,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [alignment-ui.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/alignment-ui.js) (blob a76f117a22b4fcc3d68d682a02a0eb33a654ca85), [controller.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/controller.js) (blob 660a33578a6402455d561d0bfd47b77b4c19fbca); tests [alignment-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/alignment-app.test.js) (blob 57d8e49e2a0882390690bf520f51c5fc0a79b762), [alignment.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/alignment.test.js) (blob 07318c0e90f0637434af3fd81949c2e4d836743e). Current app/core tests cover width, height and combined sizing, mixed visual/semantic figures, routed connections, nested geometry, no-op history and an invalid whole-group refusal without partial application.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Status remains acceptance-pending; these automated tests are not installed Windows/native acceptance, which is UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -2901,11 +2901,11 @@
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#output"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Current static SVG and renderer routes are pinned above. Keep acceptance-pending: DOM parsing is not an independent SVG-viewer check; that check and installed Windows export acceptance remain UNRUN.",
       "issue": 52,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [svg-export.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/svg-export.js) (blob 03792157a3bef9b79296fbce0e56fa3d769cb7fe); tests [svg-export.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/svg-export.test.js) (blob e023fb6ab191936a782a8854b6dde0ffd03c9800), [svg-export-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/svg-export-app.test.js) (blob b14b958dcc0cde1d7705222b91dc054e3d520b3f). Current SVG generation and renderer tests cover static SVG parsing/safety, line markers and labels, negative/distant bounds, self-links, embedded assets and preservation of model bytes/history. Unsupported styling is rejected with an explicit export error.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Status remains acceptance-pending; independent third-party viewer opening and installed Windows export acceptance are UNRUN.",
       "implementation_prs": [
         29,
         30,
@@ -3384,11 +3384,11 @@
         "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
         "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельное criterion-level подтверждение и применимая native-приёмка не выполнены. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "The current source/JSDOM routes are pinned above; historical report/CI refs are not current acceptance. Keep acceptance-pending because installed Windows/native acceptance is UNRUN; closed_criteria stays empty.",
       "issue": 42,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [where-used-ui.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/where-used-ui.js) (blob e415ff2298d1552837482d4531431fb51b1d38e8); tests [where-used-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/where-used-app.test.js) (blob f19cbb7d4f9fd65e3a02d2664e6219dbc4c86232), [where-used-ui.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/where-used-ui.test.js) (blob b5849260b002cb60c7f84009e09cd74fb1f4f6d6). Current app tests cover exact view/folder/drawing identities, multiple uses, correct selection/focus/camera reveal, hidden-viewpoint explanation, stale/empty/cancel paths and unchanged bytes/history. Earlier report and CI refs in the retained evidence are historical; this source/JSDOM review is pinned to current main.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Status remains acceptance-pending; installed Windows/native acceptance is UNRUN and no closed criteria are added.",
       "implementation_prs": [
         29,
         30,
