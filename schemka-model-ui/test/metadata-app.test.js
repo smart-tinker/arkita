@@ -182,19 +182,19 @@ test(`${production ? 'production' : 'source'} relationship metadata follows shar
   h.$('undo').click(); assert.deepEqual(await h.download(), before);
 
   activate(fixture.viewId);
-  drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`); drawing.dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`); h.pointer(drawing, 'pointerdown', 400, 200); h.pointer(h.$('canvas'), 'pointerup', 400, 200);
   h.$('inspector-button').click();
   const sharedDocumentation = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
   assert.ok(sharedDocumentation); sharedDocumentation.click();
   assert.ok(h.$('documentation-reference').textContent.includes(shared.id));
-  const sharedText = 'Shared relationship purpose\r\nretained on both drawings';
+  const sharedText = 'Shared relationship purpose\nretained on both drawings';
   h.$('documentation-value').value = sharedText;
   h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
   h.$('documentation-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
   if (h.$('inspector-panel').open) h.$('inspector-close').click();
   activate(fixture.otherViewId);
   drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`);
-  assert.ok(drawing); drawing.dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, cancelable: true })); h.$('inspector-button').click();
+  assert.ok(drawing); h.pointer(drawing, 'pointerdown', 400, 200); h.pointer(h.$('canvas'), 'pointerup', 400, 200); h.$('inspector-button').click();
   const sharedInOtherView = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
   assert.ok(sharedInOtherView); sharedInOtherView.click();
   assert.ok(h.$('documentation-reference').textContent.includes(shared.id));
@@ -277,7 +277,7 @@ test(`${production ? 'production' : 'source'} view metadata binds tree and tab e
 
   tree(fixture.otherViewId).click(); assert.equal(active(), fixture.otherViewId);
   const reference = h.$('canvas').querySelector(`[data-kind="visualNode"][data-id="${viewReferenceId}"]`);
-  assert.ok(reference); assert.match(reference.textContent, /Renamed target view/);
+  assert.ok(reference); assert.match(reference.textContent, /Target view link/); assert.doesNotMatch(reference.textContent, /Renamed target view/);
   key(h, reference, 'Enter'); assert.equal(active(), fixture.viewId);
 
   const afterRename = Buffer.from(await h.download()), history = h.$('history-state').textContent;

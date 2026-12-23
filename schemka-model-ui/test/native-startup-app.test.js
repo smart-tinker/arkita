@@ -63,13 +63,17 @@ test('model properties expose an unsaved path read-only and cancelled Save As pr
  name.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
  const history = h.$('history-state').textContent;
  assert.equal(h.$('file-state').dataset.dirty, 'true'); assert.match(history, /2 действий/);
- const beforeCancel = Buffer.from(await h.download());
  h.$('file-button').click(); h.$('save-project').click();
  for (let index = 0; index < 40 && !h.$('file-feedback').textContent.includes('Сохранение отменено.'); index++) await new Promise(resolve => setImmediate(resolve));
  assert.equal(saves.length, 1); assert.match(h.$('file-feedback').textContent, /Сохранение отменено/);
+ const beforeCancel = Buffer.from(saves[0]);
  const cancelled = deserializeProjectFile(saves[0]);
  assert.equal(cancelled.project.name, 'Модель маршрутов'); assert.equal(cancelled.project.documentation, purpose); assert.equal(cancelled.project.id, projectId);
- assert.equal(h.$('file-state').dataset.dirty, 'true'); assert.equal(h.$('history-state').textContent, history); assert.deepEqual(await h.download(), beforeCancel);
+ assert.equal(h.$('file-state').dataset.dirty, 'true'); assert.equal(h.$('history-state').textContent, history);
+ h.$('save-project').click();
+ for (let index = 0; index < 40 && saves.length < 2; index++) await new Promise(resolve => setImmediate(resolve));
+ assert.equal(saves.length, 2); assert.deepEqual(saves[1], beforeCancel);
+ assert.equal(h.$('file-state').dataset.dirty, 'true'); assert.equal(h.$('history-state').textContent, history);
  h.$('file-dialog').querySelector('[data-close]').click();
  h.$('project-metadata').click(); await new Promise(resolve => setImmediate(resolve));
  assert.equal(h.$('metadata-location').value, 'Файл ещё не выбран'); assert.equal(h.$('metadata-location').readOnly, true);
@@ -77,7 +81,7 @@ test('model properties expose an unsaved path read-only and cancelled Save As pr
 
  outcome = 'saved'; h.$('file-button').click(); h.$('save-project').click();
  for (let index = 0; index < 40 && !h.$('file-feedback').textContent.includes('записана на диск'); index++) await new Promise(resolve => setImmediate(resolve));
- assert.equal(saves.length, 2); assert.deepEqual(saves[1], saves[0]);
+ assert.equal(saves.length, 3); assert.deepEqual(saves[2], beforeCancel);
  assert.equal(h.$('history-state').textContent, history); assert.equal(h.$('file-state').dataset.dirty, 'false');
  h.$('file-dialog').querySelector('[data-close]').click();
  h.$('project-metadata').click(); await new Promise(resolve => setImmediate(resolve));
