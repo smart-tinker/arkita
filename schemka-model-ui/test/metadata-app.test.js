@@ -182,7 +182,7 @@ test(`${production ? 'production' : 'source'} relationship metadata follows shar
   h.$('undo').click(); assert.deepEqual(await h.download(), before);
 
   activate(fixture.viewId);
-  drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`); drawing.click();
+  drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`); drawing.dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, cancelable: true }));
   h.$('inspector-button').click();
   const sharedDocumentation = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
   assert.ok(sharedDocumentation); sharedDocumentation.click();
@@ -194,7 +194,7 @@ test(`${production ? 'production' : 'source'} relationship metadata follows shar
   if (h.$('inspector-panel').open) h.$('inspector-close').click();
   activate(fixture.otherViewId);
   drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`);
-  assert.ok(drawing); drawing.click(); h.$('inspector-button').click();
+  assert.ok(drawing); drawing.dispatchEvent(new h.window.MouseEvent('click', { bubbles: true, cancelable: true })); h.$('inspector-button').click();
   const sharedInOtherView = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
   assert.ok(sharedInOtherView); sharedInOtherView.click();
   assert.ok(h.$('documentation-reference').textContent.includes(shared.id));
@@ -257,7 +257,7 @@ test(`${production ? 'production' : 'source'} view metadata binds tree and tab e
   }, store.revision).created.visualNodeId;
   const state = store.snapshot, before = Buffer.from(serializeProjectFile(state)), h = await setup(t); await h.load(before);
   const tree = id => h.document.querySelector(`.catalog [data-view-scope="tree"][data-view-id="${id}"]`);
-  const tab = id => h.$(`tab-${id}`);
+  const tab = id => h.document.querySelector(`#view-tabs [data-view-id="${id}"]`);
   const active = () => h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId;
   const openViewProperties = () => {
     assert.equal(h.$('metadata-dialog').open, true);
@@ -305,7 +305,7 @@ test(`${production ? 'production' : 'source'} view metadata binds tree and tab e
   const savedText = 'Saved only on the view, not its selected element';
   h.$('documentation-value').value = savedText;
   h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
-  h.$('documentation-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  const apply = h.$('documentation-apply'); assert.equal(apply.textContent.trim(), 'Применить'); apply.click();
   const savedBytes = Buffer.from(await h.download()), saved = deserializeProjectFile(savedBytes);
   assert.equal(saved.views.find(entry => entry.view.id === fixture.viewId).view.documentation, savedText);
   assert.equal(saved.views.find(entry => entry.view.id === fixture.viewId).view.name, 'Renamed target view');
