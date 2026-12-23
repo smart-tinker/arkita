@@ -79,9 +79,12 @@ test('actual SVG crossing export preserves line order and endpoint guards', asyn
     { kind: 'bend', point: { x: 200, y: 80 } },
     { kind: 'bend', point: { x: 200, y: -200 } },
   ];
-  intoJunction.routePoints = [{ kind: 'bend', point: { x: 580, y: 216 } }];
+  intoJunction.routePoints = [
+    { kind: 'bend', point: { x: 580, y: 216 } },
+    { kind: 'anchor', id: fixture.anchors.T, point: { x: 616, y: 216 } },
+  ];
   fromJunction.routePoints = [
-    { kind: 'anchor', id: fixture.anchors.V, point: { x: 600, y: 216 } },
+    { kind: 'anchor', id: fixture.anchors.V, point: { x: 616, y: 216 } },
     { kind: 'bend', point: { x: 500, y: 300 } },
   ];
   flow.style = { ...flow.style, crossing: 'jump' };
