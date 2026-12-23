@@ -38,17 +38,17 @@ test('loaded sketch note properties and inline editing describe text rather than
   figure().dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   const properties = h.document.querySelector('[data-command="inspector-button"]');
   assert.ok(properties); assert.equal(properties.textContent, 'Свойства объекта…');
-  properties.closest('.app-menu').open = true; properties.click();
-  const edit = [...h.$('inspector-content').querySelectorAll('button')].find(button => button.textContent === 'Изменить…');
-  assert.equal(h.$('inspector-panel').open, true); assert.ok(edit);
-  edit.click();
+  const menu = properties.closest('.app-menu');
+  menu.querySelector('summary').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(menu.open, true, 'The visible properties menu is open');
+  properties.click();
   assert.equal(h.$('visual-dialog').open, true);
   assert.equal(h.$('visual-name').value, noteName);
   assert.equal(h.$('visual-text').value, originalText);
   h.$('visual-text').value = 'Черновик отменён';
   h.$('visual-cancel').click();
   assert.equal(h.$('visual-dialog').open, false);
-  h.$('inspector-close').click();
 
   const startInline = () => {
     figure().dispatchEvent(new h.window.MouseEvent('dblclick', { bubbles: true, cancelable: true }));
