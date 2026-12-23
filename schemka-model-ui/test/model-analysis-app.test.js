@@ -553,8 +553,8 @@ test(mode + ' viewpoint-hidden quality findings navigate to exact off-camera tar
   hiddenDrawing.bounds = { x: 50000, y: 40000, width: 120, height: 60 };
   const bytes = Buffer.from(serializeProjectFile(fixture.state));
   await h.load(bytes);
-  const unboundTab = h.$('view-tabs').querySelector('[data-view-id="' + unbound.view.id + '"]');
-  assert.ok(unboundTab); unboundTab.click();
+  const unboundTreeItem = h.$('views').querySelector('[data-view-scope="tree"][data-view-id="' + unbound.view.id + '"]');
+  assert.ok(unboundTreeItem); unboundTreeItem.click();
   assert.equal(h.$('view-tabs').querySelector('[aria-selected="true"]').dataset.viewId, unbound.view.id);
   const before = stateOf(h);
 
