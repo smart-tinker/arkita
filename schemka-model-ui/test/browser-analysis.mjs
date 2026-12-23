@@ -127,6 +127,11 @@ try {
     const paths = [...canvas.querySelectorAll('path[data-analysis-edge]')], routes = paths.map(path => ({
       id: path.dataset.analysisEdge, side: path.dataset.analysisSide, d: path.getAttribute('d') }));
     const routeKeys = routes.map(route => route.id + ':' + route.side).sort();
+    const labelGeometry = nodeElements.map(node => ({ id: key(node.dataset.analysisKind, node.dataset.analysisId),
+      boxes: [...node.querySelectorAll('text')].map(text => { const bounds = box(text); return [bounds.left, bounds.top, bounds.right, bounds.bottom].map(value => Math.round(value * 1000) / 1000); }) }));
+    const labelErrors = nodeElements.flatMap(node => { const bounds = box(node.querySelector('rect'));
+      return [...node.querySelectorAll('text')].filter(text => { const item = box(text); return item.left < bounds.left || item.top < bounds.top || item.right > bounds.right || item.bottom > bounds.bottom; })
+        .map(() => key(node.dataset.analysisKind, node.dataset.analysisId)); });
     const expectedRouteKeys = relationships.flatMap(item => {
       const edge = key('relationship', item.id), source = key(item.source.kind, item.source.id), target = key(item.target.kind, item.target.id);
       return nodeByKey.has(edge) && nodeByKey.has(source) && nodeByKey.has(target) ? [item.id + ':source', item.id + ':target'] : [];
@@ -155,9 +160,19 @@ try {
       rendered: [rendered.width, rendered.height],
       nodes: nodeElements.map(node => ({ id: key(node.dataset.analysisKind, node.dataset.analysisId), title: node.querySelector('title').textContent })),
       routes, labels: [...canvas.querySelectorAll('text')].map(node => node.textContent),
-      routeKeys, expectedRouteKeys, endpointErrors, shapeErrors, accessErrors, loop };
+      routeKeys, expectedRouteKeys, endpointErrors, shapeErrors, accessErrors, labelGeometry, labelErrors, loop };
   }, { relationships: state.relationships.map(({ id: relationshipId, source, target }) => ({ id: relationshipId, source, target })),
     loopId: id('rel', 10), loopLabelText: 'Связь-петля №10', orthogonal });
+  const assertScaleGeometry = (graph, scale) => {
+    assert.equal(Math.round(graph.rendered[0]), Math.ceil(graph.viewBox[2] * scale), JSON.stringify(graph));
+    assert.equal(Math.round(graph.rendered[1]), Math.ceil(graph.viewBox[3] * scale), JSON.stringify(graph));
+    assert.deepEqual(graph.routeKeys, graph.expectedRouteKeys); assert.deepEqual(graph.endpointErrors, []);
+    assert.deepEqual(graph.shapeErrors, []); assert.deepEqual(graph.accessErrors, []); assert.deepEqual(graph.labelErrors, []);
+    assert.ok(graph.labels.length > 0); assert.equal(graph.loop?.overlaps, false);
+  };
+  const geometrySignature = graph => ({ viewBox: graph.viewBox, nodes: graph.nodes.map(({ id: nodeId }) => nodeId).sort(),
+    routes: graph.routes.map(({ id: relationshipId, side, d }) => [relationshipId, side, d]), labelGeometry: graph.labelGeometry,
+    loop: graph.loop && { d: graph.loop.d, overlaps: graph.loop.overlaps } });
   const rebuildBefore = await page.locator('#analysis-graph').evaluate(canvas => canvas.outerHTML);
   assert.equal(await page.locator('#analysis-layout').isVisible(), true); assert.equal(await page.locator('#analysis-layout').isEnabled(), true);
   await page.locator('#analysis-layout').click(); await graphReady();
@@ -185,6 +200,7 @@ try {
   }
   report.checks.push('depth-cycles-orthogonal-rows-real-text-metrics-theme-refresh');
   await page.locator('#analysis-fit').click();
+  const fitGraph = await inspectGraph(true); assertScaleGeometry(fitGraph, fitScale);
   const zoomMetrics = async () => page.evaluate(() => {
     const canvas = document.getElementById('analysis-graph'), scroll = document.getElementById('analysis-graph-scroll'), view = canvas.viewBox.baseVal;
     return { percent: Number(document.getElementById('analysis-zoom-value').textContent.replace('%', '')), width: Number(canvas.getAttribute('width')),
@@ -214,21 +230,25 @@ try {
   for (; zoomInSteps < 32 && !(await zoomIn.isDisabled()); zoomInSteps++) {
     expectedScale = Math.min(4, expectedScale * 1.25);
     await zoomIn.click(); metrics = await assertZoom(expectedScale);
-    if (!(await zoomIn.isDisabled())) assert.equal(await zoomIn.evaluate(node => node === document.activeElement), true);
+    assert.equal(await zoomIn.evaluate(node => node === document.activeElement), true, 'Zoom-in focus must remain after every step, including the maximum.');
   }
   assert.equal(expectedScale, 4); assert.equal(await zoomIn.isDisabled(), true); assert.equal(zoomInSteps, expectedZoomInSteps);
-  const maximumWidth = metrics.width;
+  const maximumWidth = metrics.width, maximumGraph = await inspectGraph(true);
+  assertScaleGeometry(maximumGraph, 4); assert.deepEqual(geometrySignature(maximumGraph), geometrySignature(fitGraph));
   expectedScale = 4; const expectedZoomOutSteps = stepsToBound(expectedScale, .02, scale => Math.max(.02, scale / 1.25));
   let zoomOutSteps = 0; await zoomOut.focus();
   for (; zoomOutSteps < 32 && !(await zoomOut.isDisabled()); zoomOutSteps++) {
     expectedScale = Math.max(.02, expectedScale / 1.25);
     await zoomOut.click(); metrics = await assertZoom(expectedScale);
-    if (!(await zoomOut.isDisabled())) assert.equal(await zoomOut.evaluate(node => node === document.activeElement), true);
+    assert.equal(await zoomOut.evaluate(node => node === document.activeElement), true, 'Zoom-out focus must remain after every step, including the minimum.');
   }
   assert.equal(expectedScale, .02); assert.equal(await zoomOut.isDisabled(), true); assert.equal(zoomOutSteps, expectedZoomOutSteps);
+  const minimumGraph = await inspectGraph(true); assertScaleGeometry(minimumGraph, .02);
+  assert.deepEqual(geometrySignature(minimumGraph), geometrySignature(fitGraph));
   assert.ok(maximumWidth > fittedWidth && metrics.width < maximumWidth, JSON.stringify({ fittedWidth, maximumWidth, minimumWidth: metrics.width }));
   report.zoom = { fitScale, min: expectedScale, max: 4, zoomInSteps, expectedZoomInSteps, zoomOutSteps, expectedZoomOutSteps, fittedWidth, maximumWidth, minimumWidth: metrics.width };
-  report.checks.push('stepwise-zoom-matches-unrounded-fit-and-canvas-geometry-at-both-bounds-with-focus-retained-while-enabled');
+  report.zoom.geometry = { fit: fitGraph.rendered, maximum: maximumGraph.rendered, minimum: minimumGraph.rendered, labelCount: fitGraph.labels.length };
+  report.checks.push('zoom-retains-focus-through-final-disable-and-preserves-route-label-geometry-at-fit-maximum-and-2-percent');
   await page.locator('#analysis-fit').click();
   for (let i = 0; i < 8; i++) {
     const overflow = await page.evaluate(() => { const canvas = document.getElementById('analysis-graph'), scroll = document.getElementById('analysis-graph-scroll');
