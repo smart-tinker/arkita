@@ -614,8 +614,10 @@ test(`${mode} selected drawing concepts preview viewpoint exclusions, Cancel pre
     occurrence.bounds = { x: 40 + index * 220, y: 40, width: 120, height: 60 };
   }
   const excludedDrawingId = id('occ', 99);
-  sourceView.occurrences.push({ id: excludedDrawingId, concept: { kind: 'element', id: selectedIds[2] },
-    bounds: { x: 480, y: 40, width: 120, height: 60 }, parentOccurrenceId: null, zIndex: 5 });
+  const templateOccurrence = sourceView.occurrences.find(item => item.concept.kind === 'element' && item.concept.id === selectedIds[0]);
+  assert.ok(templateOccurrence);
+  sourceView.occurrences.push({ ...structuredClone(templateOccurrence), id: excludedDrawingId,
+    concept: { kind: 'element', id: selectedIds[2] }, bounds: { x: 480, y: 40, width: 120, height: 60 }, zIndex: 5 });
   const viewpoint = { elementTypes: ['Grouping', 'ApplicationComponent'], junctionTypes: [], relationshipTypes: ['Association'] };
   state.viewpoints = [{ id: viewpointId, ...viewpointDefinition(viewpoint) }];
   const bytes = Buffer.from(serializeProjectFile(state));
