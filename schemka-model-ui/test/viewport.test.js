@@ -26,13 +26,13 @@ test('zoom outside the manual range stays monotonic and preserves the anchor wit
 });
 
 test('camera survives rerenders per view; reset, new file and a blocked draft behave independently', () => {
-  const dom = new JSDOM('<svg id="canvas" viewBox="0 0 900 640"></svg><button id="zoom-in"></button><button id="zoom-out"></button><button id="zoom-value"></button>');
+  const dom = new JSDOM('<svg id="canvas" viewBox="0 0 900 640"></svg><button id="zoom-in"></button><button id="zoom-out"></button><input id="zoom-percent" type="number" value="100"><button id="zoom-value"></button>');
   const { document } = dom.window, canvas = document.getElementById('canvas');
   let view = 'first', blocked = false;
   const viewport = installViewport({ document, window: dom.window, canvas, viewId: () => view, blocked: () => blocked, beforeChange() {}, status() {} });
   const box = () => canvas.getAttribute('viewBox');
   document.getElementById('zoom-in').click(); const first = box();
-  assert.equal(document.getElementById('zoom-value').textContent, '125%');
+  assert.equal(document.getElementById('zoom-percent').value, '125');
   canvas.setAttribute('viewBox', '0 0 900 640'); viewport.restore(); assert.equal(box(), first);
   blocked = true; document.getElementById('zoom-out').click(); assert.equal(box(), first);
   blocked = false; view = 'second'; canvas.setAttribute('viewBox', '0 0 900 640'); viewport.restore(); assert.equal(box(), '0 0 900 640');
@@ -45,7 +45,7 @@ test('camera survives rerenders per view; reset, new file and a blocked draft be
 });
 
 function panSetup(t) {
-  const dom = new JSDOM('<svg id="canvas" viewBox="0 0 900 640"></svg><button id="zoom-in"></button><button id="zoom-out"></button><button id="zoom-value"></button>');
+  const dom = new JSDOM('<svg id="canvas" viewBox="0 0 900 640"></svg><button id="zoom-in"></button><button id="zoom-out"></button><input id="zoom-percent" type="number" value="100"><button id="zoom-value"></button>');
   t.after(() => dom.window.close());
   const { document } = dom.window, canvas = document.getElementById('canvas'), captured = new Set();
   canvas.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse() { return this; } });
@@ -114,7 +114,7 @@ test('visible camera inverts the clipped client area including SVG letterboxes, 
 });
 
 test('external camera gestures own a token, bypass their own blocked state and reject revision/view changes', t => {
-  const dom = new JSDOM('<svg id="canvas" viewBox="0 0 900 640"></svg><svg id="map"></svg><button id="zoom-in"></button><button id="zoom-out"></button><button id="zoom-value"></button>');
+  const dom = new JSDOM('<svg id="canvas" viewBox="0 0 900 640"></svg><svg id="map"></svg><button id="zoom-in"></button><button id="zoom-out"></button><input id="zoom-percent" type="number" value="100"><button id="zoom-value"></button>');
   t.after(() => dom.window.close());
   const { document } = dom.window, canvas = document.getElementById('canvas'), map = document.getElementById('map');
   let view = 'first', revision = 0, changes = 0, captured;
@@ -140,5 +140,5 @@ test('external camera gestures own a token, bypass their own blocked state and r
 
 
 test('local reveal margin is honored in negative coordinates and zero margin retains a positive camera',t=>{
- const dom=new JSDOM('<svg id="canvas" viewBox="0 0 100 80"></svg><button id="zoom-in"></button><button id="zoom-out"></button><button id="zoom-value"></button>');t.after(()=>dom.window.close());const {document}=dom.window,canvas=document.getElementById('canvas');let margin=40;const viewport=installViewport({document,window:dom.window,canvas,readMargin:()=>margin,viewId:()=> 'view',blocked:()=>false,beforeChange(){},status(){}}),bounds={x:-200,y:-180,width:120,height:90};viewport.reveal(bounds);let box=viewport.camera;assert.ok(box.x<=bounds.x-margin&&box.y<=bounds.y-margin);assert.ok(box.x+box.width>=bounds.x+bounds.width+margin);assert.ok(box.y+box.height>=bounds.y+bounds.height+margin);margin=0;canvas.setAttribute('viewBox','0 0 100 80');viewport.reveal(bounds);box=viewport.camera;assert.ok(box.width>0&&box.height>0);assert.ok(box.x<=bounds.x&&box.x+box.width>=bounds.x+bounds.width);
+ const dom=new JSDOM('<svg id="canvas" viewBox="0 0 100 80"></svg><button id="zoom-in"></button><button id="zoom-out"></button><input id="zoom-percent" type="number" value="100"><button id="zoom-value"></button>');t.after(()=>dom.window.close());const {document}=dom.window,canvas=document.getElementById('canvas');let margin=40;const viewport=installViewport({document,window:dom.window,canvas,readMargin:()=>margin,viewId:()=> 'view',blocked:()=>false,beforeChange(){},status(){}}),bounds={x:-200,y:-180,width:120,height:90};viewport.reveal(bounds);let box=viewport.camera;assert.ok(box.x<=bounds.x-margin&&box.y<=bounds.y-margin);assert.ok(box.x+box.width>=bounds.x+bounds.width+margin);assert.ok(box.y+box.height>=bounds.y+bounds.height+margin);margin=0;canvas.setAttribute('viewBox','0 0 100 80');viewport.reveal(bounds);box=viewport.camera;assert.ok(box.width>0&&box.height>0);assert.ok(box.x<=bounds.x&&box.x+box.width>=bounds.x+bounds.width);
 });
