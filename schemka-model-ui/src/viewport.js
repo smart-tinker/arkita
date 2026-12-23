@@ -29,11 +29,11 @@ export function zoomBox(box, factor, center = { x: box.x + box.width / 2, y: box
 /** The camera belongs to the view session, never to model geometry or history. */
 export function installViewport({ document, window, readZoomAtPointer = () => true, readMargin = () => 24, canvas, viewId, revision = () => 0, blocked, beforeChange, status }) {
   const cameras = new Map(), listeners = new Set();
-  let pan = null, space = false;
+  let pan = null, space = false, zoomPercentPending = false;
   const read = () => { const [x, y, width, height] = canvas.getAttribute('viewBox').split(/\s+/).map(Number); return { x, y, width, height }; };
   const zoomPercent = document.getElementById('zoom-percent');
   const shownPercent = box => String(Number((90000 / box.width).toPrecision(5)));
-  const syncZoomPercent = force => { if (force || document.activeElement !== zoomPercent) zoomPercent.value = shownPercent(read()); };
+  const syncZoomPercent = force => { if (force || !zoomPercentPending) zoomPercent.value = shownPercent(read()); };
   const notify = () => { for (const listener of listeners) listener(); };
   function paint(box, remember = true) {
     canvas.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`);
@@ -48,14 +48,15 @@ export function installViewport({ document, window, readZoomAtPointer = () => tr
   function applyZoomPercent() {
     const value = Number(zoomPercent.value), box = read(), factor = box.width * value / 90000;
     if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(factor) || factor <= 0) {
-      syncZoomPercent(true); status('Введите конечный масштаб больше 0%.'); return;
+      zoomPercentPending = false; syncZoomPercent(true); status('Введите конечный масштаб больше 0%.'); return;
     }
-    if (!viewId() || blocked() || value === Number(shownPercent(box))) { syncZoomPercent(true); return; }
-    beforeChange(); paint(zoomBox(box, factor)); syncZoomPercent(true);
+    if (!viewId() || blocked() || value === Number(shownPercent(box))) { zoomPercentPending = false; syncZoomPercent(true); return; }
+    zoomPercentPending = false; beforeChange(); paint(zoomBox(box, factor)); syncZoomPercent(true);
   }
+  zoomPercent.addEventListener('input', () => { zoomPercentPending = true; });
   zoomPercent.addEventListener('change', applyZoomPercent);
   zoomPercent.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { event.preventDefault(); syncZoomPercent(true); }
+    if (event.key === 'Escape') { event.preventDefault(); zoomPercentPending = false; syncZoomPercent(true); }
     if (event.key === 'Enter') { event.preventDefault(); applyZoomPercent(); }
   });
   function finish(cancelled = false) {
