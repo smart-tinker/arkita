@@ -31,14 +31,14 @@
     "docs/feature-corpus/README.md": "1662e6f9c8f7030315108809c43754a8e091634bbc12053ac5794cda50108c7c",
     "docs/feature-corpus/ROADMAP.md": "ed7fb3f8d681ba19509dce9b2a575c205a708e7c4eddf3055e31aa69d0391f9c",
     "docs/feature-corpus/WINDOWS-ACCEPTANCE.md": "88c7a5c23039f7d562c31bf7e19feca8cecf5402e877f7dd3e92dc24145190f6",
-    "docs/feature-corpus/advanced.md": "ddb29d4ea30ef87f83fbee6e03732c7628e1e6acaf38ac0714ca166f7361fdc9",
+    "docs/feature-corpus/advanced.md": "4c38d247e067094f1e45ebce9aa070b6fee5182e9d7dbb3fe1601f17a29afc68",
     "docs/feature-corpus/coverage.json": "b685ecd17a0e087f1954fd1b6c4620555aad42ede65afc7ab70ba2a475800227",
     "docs/feature-corpus/editor.md": "e60e7b59e8d933caabff62d4a7ffac3e1be26bf2378e9f27677d7ffdad58d2cd",
     "docs/feature-corpus/extensions.md": "84fad63db3b616a7447e4bfc88785c78e9e8f9c3b2d2efac34caecea45b12390",
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "8836ce974b7d25ec1f9aaae6ecdfc270a8e8ccf5af3110f0eefc6b70bae29d9e",
+    "docs/feature-corpus/program.json": "8d86dddd4571dd892924ac89327bb6d84d4ca5f98b26dc8951f9a3465f632cbc",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
     "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "7288810313863ea66941ce16d939ba31a7cbe7781025033998c1ba572d8b252a"
   },
@@ -248,5 +248,22 @@
     "issue_221": "open",
     "scope": "Current-main source/test reconciliation for A-ADV-057 only. The immutable 0.5.1 baseline and historical_status=absent are retained; no closed criterion or acceptance status is promoted.",
     "remaining": "Exact-package installed Windows/native-file acceptance remains UNRUN; large-model performance is unmeasured."
+  },
+  "issue383_a_adv_086_update": {
+    "updated_at": "2026-12-23",
+    "issue": 383,
+    "record": "A-ADV-086",
+    "source_sha": "711b88f15f2eeba2752604fb1b054200c4e8b92f",
+    "tested_pr": "https://github.com/smart-tinker/arkita/pull/422",
+    "tested_pr_head": "b31057d16cab2d129759f5f6ae9ec7f1fcf40553",
+    "tested_pr_base": "dbb55b4e8f8710980e258b7113c0a8c30bfaf9a0",
+    "merge_commit": "711b88f15f2eeba2752604fb1b054200c4e8b92f",
+    "tested_merge_tree": "7193ea9a11fc5bc76e5cfc668c6ff57b3014e492",
+    "ci_run": "https://github.com/smart-tinker/arkita/actions/runs/51326014213",
+    "codeql_run": "https://github.com/smart-tinker/arkita/actions/runs/51326014216",
+    "dependency_review_run": "https://github.com/smart-tinker/arkita/actions/runs/51326014226",
+    "independent_review": "Model/Data scoped source PASS on exact PR head.",
+    "result": "Current read-only source and JSDOM evidence reconciled. Historical baseline remains absent; current_status remains acceptance-pending; closed_criteria remains empty; installed Windows GUI/native acceptance remains UNRUN; no full normative ArchiMate/C260 claim.",
+    "scope": "Only A-ADV-086 current description/evidence. Preserve all 339 ordered IDs, all 338 neighbor records, all other statuses, closed_criteria and Windows fields. Refresh only advanced.md and program.json digests in the existing 13-path manifest."
   }
 }
