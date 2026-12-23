@@ -1529,6 +1529,8 @@ async function verifyPartialCatalogProperties(browser, url) {
     await page.locator('#project-file').setInputFiles({ name: 'partial-properties.arkita', mimeType: 'application/json', buffer: inputBytes });
     await page.locator('#load-project').click();
     await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    await page.locator('.mobile-tabs button[data-panel="catalog"]').click();
+    assert.equal(await page.evaluate(() => document.body.dataset.mobilePanel), 'catalog', 'reopen the narrow catalogue after loading the project');
     await page.locator('.catalog details').evaluateAll(items => items.forEach(item => { item.open = true; }));
     await row(alpha.elementId).waitFor({ state: 'visible' });
     const initialHistory = await page.locator('#history-state').textContent();
