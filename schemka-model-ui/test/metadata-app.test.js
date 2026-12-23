@@ -30,6 +30,16 @@ function key(h, target, value) {
   target.dispatchEvent(event); return event;
 }
 
+async function menuCommand(h, command) {
+  const item = h.document.querySelector(`.app-menu [data-command="${command}"]`);
+  assert.ok(item, `Visible menu command: ${command}`);
+  const menu = item.closest('.app-menu');
+  menu.querySelector('summary').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(menu.open, true); assert.equal(item.disabled, false);
+  item.click();
+}
+
 test(`${production ? 'production' : 'source'} metadata app: project, view and shared relationship documents/properties edit their exact owners and undo once`, async t => {
   const h = await setup(t), state = importFiles(metadataV3Fixture().files), initial = serializeProjectFile(state);
   await h.load(initial);
@@ -183,18 +193,18 @@ test(`${production ? 'production' : 'source'} relationship metadata follows shar
 
   activate(fixture.viewId);
   drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`); h.pointer(drawing, 'pointerdown', 400, 200); h.pointer(h.$('canvas'), 'pointerup', 400, 200);
-  h.$('inspector-button').click();
+  await menuCommand(h, 'inspector-button');
   const sharedDocumentation = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
   assert.ok(sharedDocumentation); sharedDocumentation.click();
   assert.ok(h.$('documentation-reference').textContent.includes(shared.id));
   const sharedText = 'Shared relationship purpose\nretained on both drawings';
   h.$('documentation-value').value = sharedText;
   h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
-  h.$('documentation-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  h.$('documentation-apply').click();
   if (h.$('inspector-panel').open) h.$('inspector-close').click();
   activate(fixture.otherViewId);
   drawing = h.$('canvas').querySelector(`[data-kind="connection"][data-rename-id="${shared.id}"]`);
-  assert.ok(drawing); h.pointer(drawing, 'pointerdown', 400, 200); h.pointer(h.$('canvas'), 'pointerup', 400, 200); h.$('inspector-button').click();
+  assert.ok(drawing); h.pointer(drawing, 'pointerdown', 400, 200); h.pointer(h.$('canvas'), 'pointerup', 400, 200); await menuCommand(h, 'inspector-button');
   const sharedInOtherView = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
   assert.ok(sharedInOtherView); sharedInOtherView.click();
   assert.ok(h.$('documentation-reference').textContent.includes(shared.id));
@@ -217,7 +227,7 @@ test(`${production ? 'production' : 'source'} relationship metadata follows shar
   const undrawnText = 'Documentation on a relationship without any drawing';
   h.$('documentation-value').value = undrawnText;
   h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
-  h.$('documentation-form').dispatchEvent(new h.window.Event('submit', { bubbles: true, cancelable: true }));
+  h.$('documentation-apply').click();
   if (h.$('inspector-panel').open) h.$('inspector-close').click();
   const hiddenSaved = deserializeProjectFile(await h.download());
   assert.equal(hiddenSaved.relationships.find(item => item.id === undrawn.id).documentation, undrawnText);
@@ -265,9 +275,10 @@ test(`${production ? 'production' : 'source'} view metadata binds tree and tab e
   };
 
   contextAction(h, tree(fixture.viewId), 'properties'); openViewProperties(); h.$('metadata-close').click();
-  tree(fixture.viewId).click();
-  tab(fixture.viewId).click(); assert.equal(active(), fixture.viewId);
-  h.$('view-metadata').click(); openViewProperties(); h.$('metadata-close').click();
+  tree(fixture.viewId).click(); assert.equal(active(), fixture.viewId);
+  tree(fixture.otherViewId).click(); assert.notEqual(active(), fixture.viewId);
+  const targetTab = tab(fixture.viewId); assert.ok(targetTab); targetTab.click(); assert.equal(active(), fixture.viewId);
+  await menuCommand(h, 'view-metadata'); openViewProperties(); h.$('metadata-close').click();
 
   tab(fixture.viewId).focus(); key(h, tab(fixture.viewId), 'F2');
   const rename = h.document.querySelector('.inline-editor input'); assert.ok(rename);
@@ -284,7 +295,7 @@ test(`${production ? 'production' : 'source'} view metadata binds tree and tab e
   const afterRename = Buffer.from(await h.download()), history = h.$('history-state').textContent;
   const occurrence = h.$('canvas').querySelector(`[data-kind="occurrence"][data-id="${fixture.a.occurrenceId}"]`);
   assert.ok(occurrence); occurrence.click(); assert.equal(occurrence.getAttribute('aria-pressed'), 'true');
-  h.$('view-metadata').click(); openViewProperties(); h.$('metadata-documentation').click();
+  await menuCommand(h, 'view-metadata'); openViewProperties(); h.$('metadata-documentation').click();
   const draft = 'View-only draft must not move to the selected element';
   h.$('documentation-value').value = draft;
   h.$('documentation-value').dispatchEvent(new h.window.Event('input', { bubbles: true }));
@@ -292,7 +303,7 @@ test(`${production ? 'production' : 'source'} view metadata binds tree and tab e
   assert.deepEqual(await h.download(), afterRename);
   assert.equal(h.$('history-state').textContent, history); assert.equal(h.$('file-state').dataset.dirty, 'false');
 
-  h.$('inspector-button').click();
+  await menuCommand(h, 'inspector-button');
   const elementDocumentation = h.$('inspector-content').querySelector('[data-inspector-action="documentation"]');
   assert.ok(elementDocumentation); elementDocumentation.click();
   assert.ok(h.$('documentation-reference').textContent.includes(fixture.a.elementId));
