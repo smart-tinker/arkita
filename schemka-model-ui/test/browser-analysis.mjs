@@ -219,7 +219,8 @@ try {
   assert.equal(await fresh.locator('input[data-analysis-rule][value="relationships"]').isChecked(), false);
   await fresh.locator('#model-analysis-button').click(); await fresh.locator('#analysis-quality > summary').click(); await fresh.locator('#analysis-quality-reset').click();
   await fresh.reload(); await fresh.locator('#canvas .node').first().waitFor();
-  assert.equal(await fresh.locator('input[data-analysis-rule]:checked').count(), 5);
+  assert.deepEqual(await fresh.locator('input[data-analysis-rule]:checked').evaluateAll(items => items.map(item => item.value).sort()),
+    ['duplicate-names', 'empty-views', 'nesting-review', 'relationships', 'unused-concepts', 'viewpoint-hidden']);
   assert.equal(await page.locator('#history-state').textContent(), historyBeforePreferences);
   await fresh.close(); report.checks.push('real-fresh-session-rule-preferences-and-default-reset');
   assert.deepEqual(report.errors, []); assert.deepEqual(report.consoleErrors, []); assert.deepEqual(report.requests, []); report.browser = context.browser().version(); report.ok = true;
