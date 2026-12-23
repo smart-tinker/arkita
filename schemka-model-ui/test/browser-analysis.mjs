@@ -26,7 +26,7 @@ try {
     server.on('error', reject); server.on('exit', code => reject(Error(`Server exited: ${code}`)));
   });
   context = await chromium.launchPersistentContext(profile, { executablePath: process.env.CHROMIUM_PATH || undefined, headless: true,
-    chromiumSandbox: process.env.ARKITA_CHROMIUM_SANDBOX !== '0' && !(process.env.ARKITA_CHROMIUM_SANDBOX === undefined && process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux'), viewport: { width: 1440, height: 960 }, acceptDownloads: true,
+    ...(process.env.ARKITA_CHROMIUM_SANDBOX === undefined && process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux' ? {} : { chromiumSandbox: process.env.ARKITA_CHROMIUM_SANDBOX !== '0' }), viewport: { width: 1440, height: 960 }, acceptDownloads: true,
     args: ['--disable-background-networking', '--disable-component-update', '--disable-sync'] });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
   // Enforce the Desktop asset policy in Chrome, remapping only its local protocol/path.
@@ -132,9 +132,9 @@ try {
   const exportedGraph = await page.evaluate(svgText => {
     const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
     if (parsed.querySelector('parsererror')) throw Error('Exported SVG is not parseable.');
-    const svg = document.importNode(parsed.documentElement, true); svg.setAttribute('style', 'position:fixed;left:-20000px;top:0'); document.body.append(svg);
+    const svg = document.importNode(parsed.documentElement, true); svg.setAttribute('visibility', 'hidden'); document.body.append(svg);
     try {
-      const view = svg.viewBox.baseVal, inverse = svg.getCTM().inverse(), outside = [];
+      const contentBox = svg.getBBox(), view = svg.viewBox.baseVal, inverse = svg.getCTM().inverse(), outside = [];
       const measure = (element, type, label) => {
         const box = element.getBBox(), matrix = inverse.multiply(element.getCTM());
         const points = [[box.x, box.y], [box.x + box.width, box.y], [box.x, box.y + box.height], [box.x + box.width, box.y + box.height]];
@@ -147,11 +147,12 @@ try {
       nodes.forEach(item => measure(item, 'node', item.querySelector('title').textContent));
       routes.forEach(item => measure(item, 'route', item.getAttribute('d')));
       labels.forEach(item => measure(item, 'label', item.textContent));
-      return { viewBox: [view.x, view.y, view.width, view.height], nodeTitles: nodes.map(item => item.querySelector('title').textContent),
+      return { viewBox: [view.x, view.y, view.width, view.height], contentBox: [contentBox.x, contentBox.y, contentBox.width, contentBox.height], nodeTitles: nodes.map(item => item.querySelector('title').textContent),
         routes: routes.map(item => item.getAttribute('d')), labels: labels.map(item => item.textContent), outside };
     } finally { svg.remove(); }
   }, svg);
   assert.deepEqual(exportedGraph.viewBox, graph.viewBox);
+  assert.ok(exportedGraph.contentBox[2] > 0 && exportedGraph.contentBox[3] > 0, JSON.stringify(exportedGraph.contentBox));
   assert.deepEqual(exportedGraph.nodeTitles.sort(), graph.nodes.map(item => item.title).sort());
   assert.deepEqual(exportedGraph.routes.sort(), graph.routes.map(item => item.d).sort());
   assert.deepEqual(exportedGraph.labels.sort(), graph.labels.sort());
@@ -190,11 +191,11 @@ try {
   await page.setViewportSize({ width: 1440, height: 960 }); await select('relationship', 11); await page.locator('#analysis-pin').click(); await page.locator('#analysis-depth').selectOption('0'); await graphReady();
   await page.locator('#analysis-generate').click(); await page.locator('#analysis-generation-relationships').selectOption('selected'); assert.equal(await page.locator('#analysis-generation-details li').count(), 3);
   await page.locator('#analysis-generation-name').fill('Generated cyclic relation view'); await page.locator('#analysis-generation-submit').click(); await page.locator('#analysis-generation-dialog').waitFor({ state: 'hidden' });
-  assert.equal(await page.locator('#views > button').count(), 3); assert.equal(await page.locator('#canvas g.connection').count(), 2);
+  assert.equal(await page.locator('#view-tabs > button').count(), 3); assert.equal(await page.locator('#canvas g.connection').count(), 2);
   await menu('Файл', 'file-button'); const modelDownloadPromise = page.waitForEvent('download'); await page.locator('#save-project').click(); const modelDownload = await modelDownloadPromise;
   await modelDownload.saveAs(path.join(output, 'generated.arkita')); const saved = deserializeProjectFile(await readFile(path.join(output, 'generated.arkita'), 'utf8'));
   const generated = saved.views.find(entry => entry.view.name === 'Generated cyclic relation view'); assert.equal(generated.connections.length, 2); assert.equal(generated.occurrences.length, 2); assert.equal(saved.relationships.length, state.relationships.length);
-  await page.locator('#file-dialog [data-close]').click(); await page.locator('#undo').click(); assert.equal(await page.locator('#views > button').count(), 2); await page.locator('#redo').click(); assert.equal(await page.locator('#views > button').count(), 3);
+  await page.locator('#file-dialog [data-close]').click(); await page.locator('#undo').click(); assert.equal(await page.locator('#view-tabs > button').count(), 2); await page.locator('#redo').click(); assert.equal(await page.locator('#view-tabs > button').count(), 3);
   report.checks.push('real-generation-preview-native-roundtrip-one-undo-redo');
   const historyBeforePreferences = await page.locator('#history-state').textContent();
   await page.locator('#analysis-quality > summary').click(); await page.locator('input[data-analysis-rule][value="relationships"]').uncheck();
