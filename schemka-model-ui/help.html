@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Справка Arkita</title><link rel="stylesheet" href="style.css"></head>
+<body class="help-window">
+  <header class="help-window-header"><h1>Справка Arkita</h1><button id="help-window-close" type="button">Закрыть</button></header>
+  <div class="help-window-layout">
+    <nav id="help-window-nav" aria-label="Разделы справки"></nav>
+    <main><h2 id="help-window-heading"></h2><p id="help-window-content" aria-live="polite"></p>
+      <section id="help-window-tutorial" hidden></section><p id="help-window-status" role="status" aria-live="polite"></p></main>
+  </div>
+  <script type="module" src="src/help-window.js"></script>
+</body>
+</html>

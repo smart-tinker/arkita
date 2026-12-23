@@ -19,7 +19,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
 
 test('bundled custom protocol exposes only exact local assets with restrictive CSP', async () => {
   const handle = await createAssetHandler(root);
-  for (const asset of ['schemka-model-ui/index.html', 'schemka-model-ui/src/app.js', 'schemka-model-ui/src/model-analysis-worker.js', 'schemka-model-core/src/index.js']) {
+  for (const asset of ['schemka-model-ui/index.html', 'schemka-model-ui/help.html', 'schemka-model-ui/src/app.js', 'schemka-model-ui/src/model-analysis-worker.js', 'schemka-model-core/src/index.js']) {
     const response = handle({ url: `schemka://app/${asset}`, method: 'GET' }); assert.equal(response.status, 200);
     assert.match(response.headers.get('content-security-policy'), /connect-src 'none'/); assert.match(response.headers.get('content-security-policy'), /frame-src 'none'/);
     assert.equal(response.headers.get('content-security-policy').split(';').find(rule => rule.trim().startsWith('worker-src')).trim(), 'worker-src schemka://app/schemka-model-ui/src/model-analysis-worker.js schemka://app/schemka-model-ui/src/model-search-worker.js schemka://app/schemka-model-core/src/');
@@ -82,7 +82,7 @@ test('preload exposes only fixed promise methods and never the IPC event or raw 
     assert.equal(name, 'electron'); return { contextBridge: { exposeInMainWorld: (name, value) => { assert.equal(name, 'schemkaDesktop'); exposed = value; } },
       ipcRenderer: { invoke: async (...args) => { calls.push(args); return { status: 'cancelled' }; }, on: (name, callback) => listeners.set(name, callback), removeListener: name => listeners.delete(name) } };
   } });
-  assert.deepEqual(Object.keys(exposed), ['extensionsList', 'extensionsPreview', 'extensionsInstall', 'extensionsRemove', 'onExtensionsChanged', 'catalogOpen', 'catalogPublish', 'catalogDock', 'onCatalogAction', 'onCatalogDocked', 'paletteOpen', 'palettePublish', 'paletteDock', 'paletteResolveDrop', 'onPaletteCommand', 'onPaletteDocked', 'clipboardWriteFragment', 'clipboardReadFragment', 'clipboardAcknowledgeCut', 'clipboardClaimCut', 'clipboardCompleteCut', 'clipboardWriteImage', 'onClipboardCutDelivered', 'printView', 'savePdf', 'openExternalLink', 'openCredentialManager', 'outlineText', 'validateExchangeXml', 'readExternalFiles', 'saveExternalFiles', 'documentPreferences', 'setDocumentPreferences', 'openRecent', 'recoverBackup', 'newDocument', 'documentReady', 'openDroppedFile', 'closeDocument', 'finishSaveClose', 'setDocumentTitle', 'onSaveAndClose', 'readTeamProfile', 'documentLocation', 'getAppInfo', 'openProject', 'saveProject', 'saveCurrentProject', 'openDirectory', 'saveDirectory', 'documentChanged', 'saveBoundDirectory', 'recoverDirectory', 'saveMermaid', 'saveSvg',
+  assert.deepEqual(Object.keys(exposed), ['extensionsList', 'extensionsPreview', 'extensionsInstall', 'extensionsRemove', 'onExtensionsChanged', 'catalogOpen', 'catalogPublish', 'catalogDock', 'onCatalogAction', 'onCatalogDocked', 'helpOpen', 'helpPublish', 'helpClose', 'onHelpClosed', 'onHelpAction', 'onHelpTopic', 'paletteOpen', 'palettePublish', 'paletteDock', 'paletteResolveDrop', 'onPaletteCommand', 'onPaletteDocked', 'clipboardWriteFragment', 'clipboardReadFragment', 'clipboardAcknowledgeCut', 'clipboardClaimCut', 'clipboardCompleteCut', 'clipboardWriteImage', 'onClipboardCutDelivered', 'printView', 'savePdf', 'openExternalLink', 'openCredentialManager', 'outlineText', 'validateExchangeXml', 'readExternalFiles', 'saveExternalFiles', 'documentPreferences', 'setDocumentPreferences', 'openRecent', 'recoverBackup', 'newDocument', 'documentReady', 'openDroppedFile', 'closeDocument', 'finishSaveClose', 'setDocumentTitle', 'onSaveAndClose', 'readTeamProfile', 'documentLocation', 'getAppInfo', 'openProject', 'saveProject', 'saveCurrentProject', 'openDirectory', 'saveDirectory', 'documentChanged', 'saveBoundDirectory', 'recoverDirectory', 'saveMermaid', 'saveSvg',
     'gitNetworkPolicy', 'gitSetNetworkPolicy', 'gitStatus', 'gitConnect', 'gitOpen', 'gitAdopt', 'gitCommit', 'gitPush', 'gitReceive', 'gitApply', 'gitInspect', 'gitRestore', 'gitCreateBranch', 'gitPrepareBranch', 'gitSwitchBranch', 'gitCreateMilestone', 'gitPublishMilestone', 'gitDeleteMilestone', 'gitDisconnect']); assert.equal(Object.isFrozen(exposed), true);
   await exposed.extensionsList('ignored'); await exposed.extensionsPreview('/ignored/path');
   await exposed.extensionsInstall('preview-token', 'ignored'); await exposed.extensionsRemove('guide', 'revision', 'ignored');
@@ -100,6 +100,20 @@ test('preload exposes only fixed promise methods and never the IPC event or raw 
   const unsubscribe = exposed.onCatalogAction((...args) => delivered.push(args));
   listeners.get('schemka:catalog-command')({ privileged: true }, snapshot);
   assert.deepEqual(delivered, [[snapshot]]); unsubscribe(); assert.equal(listeners.has('schemka:catalog-command'), false);
+  const helpSnapshot = { topic: 'canvas', theme: 'light', topics: [], tutorial: [] };
+  await exposed.helpOpen(helpSnapshot); await exposed.helpPublish(helpSnapshot); await exposed.helpClose();
+  assert.deepEqual(calls, [['schemka:help-open', helpSnapshot], ['schemka:help-publish', helpSnapshot], ['schemka:help-close']]); calls.length = 0;
+  for (const name of ['onHelpClosed', 'onHelpAction', 'onHelpTopic']) assert.throws(() => exposed[name](null), /Expected callback/);
+  const helpEvents = [];
+  const offHelpClosed = exposed.onHelpClosed(() => helpEvents.push(['closed']));
+  const offHelpAction = exposed.onHelpAction(target => helpEvents.push(['action', target]));
+  const offHelpTopic = exposed.onHelpTopic(topic => helpEvents.push(['topic', topic]));
+  listeners.get('schemka:help-closed')({ privileged: true });
+  listeners.get('schemka:help-action')({ privileged: true }, 'undo');
+  listeners.get('schemka:help-topic')({ privileged: true }, 'canvas');
+  assert.deepEqual(helpEvents, [['closed'], ['action', 'undo'], ['topic', 'canvas']]);
+  offHelpClosed(); offHelpAction(); offHelpTopic();
+  for (const name of ['schemka:help-closed', 'schemka:help-action', 'schemka:help-topic']) assert.equal(listeners.has(name), false);
   await exposed.clipboardClaimCut('cut-id', 'document-token', 'ignored');
   assert.deepEqual(calls, [['schemka:clipboard-claim-cut', 'cut-id', 'document-token']]); calls.length = 0;
   await exposed.readTeamProfile('/caller/path');
