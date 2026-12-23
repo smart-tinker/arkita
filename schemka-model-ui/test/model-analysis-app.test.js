@@ -606,7 +606,7 @@ test(mode + ' viewpoint-hidden quality findings navigate to exact off-camera tar
 test(`${mode} selected drawing concepts preview viewpoint exclusions, Cancel preserves history and one Undo restores exact bytes`, async t => {
   const h = await setup(t), state = conceptProject();
   const selectedIds = [id('el', 1), id('el', 2), id('el', 3)];
-  state.elements.push({ id: selectedIds[2], type: 'Device', name: 'Device 3', documentation: 'Synthetic exclusion', properties: {} });
+  state.elements.push({ id: selectedIds[2], type: 'Device', name: 'Device 3', documentation: 'Synthetic exclusion', properties: [] });
   const sourceView = state.views[0];
   for (const [index, conceptId] of selectedIds.slice(0, 2).entries()) {
     const occurrence = sourceView.occurrences.find(item => item.concept.kind === 'element' && item.concept.id === conceptId);
