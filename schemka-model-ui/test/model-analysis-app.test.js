@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, production } from './app-test-fixture.js';
 import { conceptProject } from '../../schemka-model-core/fixtures/concept-project.js';
+import { createProject, createStore } from '../../schemka-model-core/src/index.js';
 import { viewpointDefinition, viewpointId, viewpointGraph } from '../../schemka-model-core/fixtures/viewpoint-project.js';
 import { fixtureId as id } from '../../schemka-model-core/fixtures/relationship-project.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
@@ -603,23 +604,26 @@ test(mode + ' viewpoint-hidden quality findings navigate to exact off-camera tar
   assert.deepEqual(saved.viewpoints, fixture.state.viewpoints);
 });
 
-test(`${mode} selected drawing concepts preview viewpoint exclusions, Cancel preserves history and one Undo restores exact bytes`, async t => {
-  const h = await setup(t), state = conceptProject();
-  const selectedIds = [id('el', 1), id('el', 2), id('el', 3)];
-  state.elements.push({ id: selectedIds[2], type: 'Device', name: 'Device 3', documentation: 'Synthetic exclusion', properties: [] });
-  const sourceView = state.views[0];
-  for (const [index, conceptId] of selectedIds.slice(0, 2).entries()) {
-    const occurrence = sourceView.occurrences.find(item => item.concept.kind === 'element' && item.concept.id === conceptId);
-    assert.ok(occurrence);
-    occurrence.bounds = { x: 40 + index * 220, y: 40, width: 120, height: 60 };
-  }
-  const excludedDrawingId = id('occ', 99);
-  const templateOccurrence = sourceView.occurrences.find(item => item.concept.kind === 'element' && item.concept.id === selectedIds[0]);
-  assert.ok(templateOccurrence);
-  sourceView.occurrences.push({ ...structuredClone(templateOccurrence), id: excludedDrawingId,
-    concept: { kind: 'element', id: selectedIds[2] }, bounds: { x: 480, y: 40, width: 120, height: 60 }, zIndex: 5 });
-  const viewpoint = { elementTypes: ['Grouping', 'ApplicationComponent'], junctionTypes: [], relationshipTypes: ['Association'] };
-  state.viewpoints = [{ id: viewpointId, ...viewpointDefinition(viewpoint) }];
+test(mode + ' selected drawing concepts preview viewpoint exclusions, Cancel preserves history and one Undo restores exact bytes', async t => {
+  const h = await setup(t), store = createStore(createProject('Selected concepts'));
+  const run = command => store.execute(command, store.revision).created;
+  const viewId = run({ type: 'createView', name: 'Source view' }).viewId;
+  const drawings = [
+    { elementType: 'ApplicationComponent', name: 'Application 1', x: 40 },
+    { elementType: 'ApplicationComponent', name: 'Application 2', x: 260 },
+    { elementType: 'Device', name: 'Device 3', x: 480 },
+  ].map(({ elementType, name, x }) => run({
+    type: 'createElementAndOccurrence', viewId, elementType, name, bounds: { x, y: 40, width: 120, height: 60 },
+  }));
+  const selectedIds = drawings.map(item => item.elementId);
+  const relationshipId = run({
+    type: 'createRelationshipAndConnection', viewId, relationshipType: 'Association', label: 'Selected association',
+    source: { kind: 'occurrence', id: drawings[0].occurrenceId },
+    target: { kind: 'occurrence', id: drawings[1].occurrenceId },
+  }).relationshipId;
+  const viewpoint = { elementTypes: ['ApplicationComponent'], junctionTypes: [], relationshipTypes: ['Association'] };
+  const viewpointId = run({ type: 'createViewpoint', definition: viewpointDefinition(viewpoint) }).viewpointId;
+  const state = store.snapshot, sourceView = state.views.find(item => item.view.id === viewId);
   const bytes = Buffer.from(serializeProjectFile(state));
   await h.load(bytes);
   const initial = stateOf(h);
@@ -634,14 +638,14 @@ test(`${mode} selected drawing concepts preview viewpoint exclusions, Cancel pre
   };
   for (const [index, conceptId] of selectedIds.entries()) {
     const occurrence = sourceView.occurrences.find(item => item.concept.kind === 'element' && item.concept.id === conceptId);
-    const drawing = h.$('canvas').querySelector(`[data-kind="occurrence"][data-id="${occurrence.id}"]`);
+    const drawing = h.$('canvas').querySelector('[data-kind="occurrence"][data-id="' + occurrence.id + '"]');
     assert.ok(drawing);
     clickDrawing(drawing, occurrence.bounds.x + 20, occurrence.bounds.y + 20, index > 0);
   }
   assert.match(h.$('selection-summary').textContent, /Выбрано: 3/);
   assert.deepEqual(selectedIds.map(conceptId => {
     const occurrence = sourceView.occurrences.find(item => item.concept.id === conceptId);
-    return h.$('canvas').querySelector(`[data-kind="occurrence"][data-id="${occurrence.id}"]`).getAttribute('aria-pressed');
+    return h.$('canvas').querySelector('[data-kind="occurrence"][data-id="' + occurrence.id + '"]').getAttribute('aria-pressed');
   }), ['true', 'true', 'true']);
   assert.deepEqual(stateOf(h), initial);
 
@@ -649,6 +653,7 @@ test(`${mode} selected drawing concepts preview viewpoint exclusions, Cancel pre
   const cancelState = stateOf(h);
   h.$('analysis-generation-selection').click();
   assert.equal(h.$('analysis-generation-source').value, 'selection');
+  assert.equal(h.$('analysis-generation-relationships').value, 'between');
   h.change('analysis-generation-viewpoint', viewpointId);
   assert.match(h.$('analysis-generation-summary').textContent, /2 экземпляров · 1 соединений/);
   const excludedLine = [...h.$('analysis-generation-details').children].find(item => item.textContent.includes(selectedIds[2]));
@@ -677,7 +682,7 @@ test(`${mode} selected drawing concepts preview viewpoint exclusions, Cancel pre
   assert.ok(generated);
   assert.equal(generated.view.viewpointId, viewpointId);
   assert.deepEqual(generated.occurrences.map(item => item.concept.id).sort(), selectedIds.slice(0, 2).sort());
-  assert.deepEqual(generated.connections.map(item => item.relationshipId), [id('rel', 1)]);
+  assert.deepEqual(generated.connections.map(item => item.relationshipId), [relationshipId]);
   assert.equal(generated.occurrences.some(item => item.concept.id === selectedIds[2]), false);
   const priorOccurrenceIds = new Set(original.views.flatMap(entry => entry.occurrences.map(item => item.id)));
   const priorConnectionIds = new Set(original.views.flatMap(entry => entry.connections.map(item => item.id)));
