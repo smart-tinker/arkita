@@ -324,7 +324,7 @@ try {
     await zoomIn.click();
     metrics = await assertZoomAfterFocus(expectedScale, 'pointer click zoom-in ' + (zoomInSteps + 1) + '/' + expectedZoomInSteps, 'analysis-zoom-in', start);
   }
-  assert.equal(expectedScale, 4); assert.equal(await zoomIn.isDisabled(), false);
+  assert.equal(expectedScale, 4); assert.equal(await zoomIn.evaluate(button => button.disabled), false); assert.equal(await zoomIn.isDisabled(), true);
   assert.equal(await zoomIn.getAttribute('aria-disabled'), 'true');
   assert.deepEqual(await zoomIn.evaluate(button => ({ opacity: getComputedStyle(button).opacity, cursor: getComputedStyle(button).cursor })), { opacity: '0.43', cursor: 'default' });
   assert.equal(zoomInSteps, expectedZoomInSteps);
@@ -339,7 +339,7 @@ try {
     await zoomOut.click();
     metrics = await assertZoomAfterFocus(expectedScale, 'pointer click zoom-out ' + (zoomOutSteps + 1) + '/' + expectedZoomOutSteps, 'analysis-zoom-out', start);
   }
-  assert.equal(expectedScale, .02); assert.equal(await zoomOut.isDisabled(), false);
+  assert.equal(expectedScale, .02); assert.equal(await zoomOut.evaluate(button => button.disabled), false); assert.equal(await zoomOut.isDisabled(), true);
   assert.equal(await zoomOut.getAttribute('aria-disabled'), 'true');
   assert.deepEqual(await zoomOut.evaluate(button => ({ opacity: getComputedStyle(button).opacity, cursor: getComputedStyle(button).cursor })), { opacity: '0.43', cursor: 'default' });
   assert.equal(zoomOutSteps, expectedZoomOutSteps);
@@ -361,12 +361,12 @@ try {
     await page.keyboard.press('Enter');
     metrics = await assertZoomAfterFocus(expectedScale, 'Enter zoom-in ' + step + '/' + keyboardZoomInSteps, 'analysis-zoom-in', keyboardTrace);
   }
-  assert.equal(expectedScale, 4); assert.equal(await zoomIn.isDisabled(), false);
+  assert.equal(expectedScale, 4); assert.equal(await zoomIn.evaluate(button => button.disabled), false); assert.equal(await zoomIn.isDisabled(), true);
   assert.equal(await zoomIn.getAttribute('aria-disabled'), 'true');
   keyboardTrace = await traceIndex();
   await page.keyboard.press('Enter');
   metrics = await assertZoomAfterFocus(4, 'Enter again at maximum', 'analysis-zoom-in', keyboardTrace);
-  assert.equal(await zoomIn.isDisabled(), false); assert.equal(await zoomIn.getAttribute('aria-disabled'), 'true');
+  assert.equal(await zoomIn.evaluate(button => button.disabled), false); assert.equal(await zoomIn.isDisabled(), true); assert.equal(await zoomIn.getAttribute('aria-disabled'), 'true');
 
   await page.locator('#analysis-fit').click();
   expectedScale = fitScale; metrics = await assertZoom(expectedScale);
@@ -389,12 +389,12 @@ try {
     await page.keyboard.press('Enter');
     metrics = await assertZoomAfterFocus(expectedScale, 'Enter zoom-out ' + step + '/' + keyboardZoomOutSteps, 'analysis-zoom-out', keyboardTrace);
   }
-  assert.equal(expectedScale, .02); assert.equal(await zoomOut.isDisabled(), false);
+  assert.equal(expectedScale, .02); assert.equal(await zoomOut.evaluate(button => button.disabled), false); assert.equal(await zoomOut.isDisabled(), true);
   assert.equal(await zoomOut.getAttribute('aria-disabled'), 'true');
   keyboardTrace = await traceIndex();
   await page.keyboard.press('Enter');
   metrics = await assertZoomAfterFocus(.02, 'Enter again at minimum', 'analysis-zoom-out', keyboardTrace);
-  assert.equal(await zoomOut.isDisabled(), false); assert.equal(await zoomOut.getAttribute('aria-disabled'), 'true');
+  assert.equal(await zoomOut.evaluate(button => button.disabled), false); assert.equal(await zoomOut.isDisabled(), true); assert.equal(await zoomOut.getAttribute('aria-disabled'), 'true');
   const failedTransitions = zoomFocusFailures.map(failure => ({
     failure, transition: zoomFocusChecks.find(check => check.action === failure.action),
   }));
