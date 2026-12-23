@@ -137,13 +137,20 @@ try {
     const endpointErrors = [], shapeErrors = [];
     for (const path of paths) {
       const routeKey = path.dataset.analysisEdge + ':' + path.dataset.analysisSide, relationship = relationshipsById.get(path.dataset.analysisEdge);
-      if (!relationship) { endpointErrors.push(routeKey); continue; }
+      const d = path.getAttribute('d');
+      if (!relationship) { endpointErrors.push({ routeKey, d, reason: 'relationship-missing' }); continue; }
       const from = path.dataset.analysisSide === 'source' ? relationship.source : { kind: 'relationship', id: relationship.id };
       const to = path.dataset.analysisSide === 'source' ? { kind: 'relationship', id: relationship.id } : relationship.target;
-      const fromNode = nodeByKey.get(key(from.kind, from.id)), toNode = nodeByKey.get(key(to.kind, to.id));
-      if (!fromNode || !toNode || !onBorder(new DOMPoint(path.getPointAtLength(0).x, path.getPointAtLength(0).y).matrixTransform(canvas.getCTM().inverse().multiply(path.getCTM())), box(fromNode)) ||
-          !onBorder(new DOMPoint(path.getPointAtLength(path.getTotalLength()).x, path.getPointAtLength(path.getTotalLength()).y).matrixTransform(canvas.getCTM().inverse().multiply(path.getCTM())), box(toNode))) endpointErrors.push(routeKey);
-      const selfLoop = key(from.kind, from.id) === key(to.kind, to.id), d = path.getAttribute('d');
+      const fromRect = nodeByKey.get(key(from.kind, from.id))?.querySelector('rect');
+      const toRect = nodeByKey.get(key(to.kind, to.id))?.querySelector('rect');
+      const canvasPath = canvas.getCTM().inverse().multiply(path.getCTM());
+      const start = new DOMPoint(path.getPointAtLength(0).x, path.getPointAtLength(0).y).matrixTransform(canvasPath);
+      const end = new DOMPoint(path.getPointAtLength(path.getTotalLength()).x, path.getPointAtLength(path.getTotalLength()).y).matrixTransform(canvasPath);
+      const fromBounds = fromRect && box(fromRect), toBounds = toRect && box(toRect);
+      if (!fromBounds || !toBounds || !onBorder(start, fromBounds) || !onBorder(end, toBounds)) {
+        endpointErrors.push({ routeKey, d, start: { x: start.x, y: start.y, bounds: fromBounds }, end: { x: end.x, y: end.y, bounds: toBounds } });
+      }
+      const selfLoop = key(from.kind, from.id) === key(to.kind, to.id);
       if (selfLoop ? !d.includes('C') : orthogonal ? !/[HV]/.test(d) || d.includes('L') : !d.includes('L') || /[HV]/.test(d)) shapeErrors.push(routeKey);
     }
     const accessErrors = nodeElements.filter(node => node.getAttribute('role') !== 'button' || node.getAttribute('tabindex') !== '0' ||
