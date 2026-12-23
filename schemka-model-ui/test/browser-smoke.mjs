@@ -563,7 +563,7 @@ async function verifyCatalogCategoryVisibility(browser, url) {
     execute({ type: 'createJunctionAndOccurrence', viewId, junctionType: 'AndJunction', name: 'Common junction visibility marker', bounds: { x: 280, y: 200, width: 40, height: 40 } });
     const junctionId = store.snapshot.junctions[0].id;
     const relationshipId = execute({
-      type: 'createRelationshipAndConnection', viewId, relationshipType: 'Association', label: 'Hidden relationship marker',
+      type: 'createRelationshipAndConnection', viewId, relationshipType: 'Access', label: 'Hidden relationship marker',
       source: { kind: 'occurrence', id: application.occurrenceId }, target: { kind: 'occurrence', id: applicationTarget.occurrenceId }
     }).relationshipId;
     const bytes = Buffer.from(serializeProjectFile(store.snapshot));
@@ -577,6 +577,18 @@ async function verifyCatalogCategoryVisibility(browser, url) {
       await openFileDialog(page); const pending = page.waitForEvent('download'); await page.locator('#save-project').click();
       const download = await pending, saved = await readFile(await download.path());
       await page.locator('#file-dialog [data-close]').click(); return saved;
+    };
+    const openRelationshipQuality = async () => {
+      await page.locator('#model-analysis-button').click();
+      await page.locator('#analysis-quality > summary').click();
+    };
+    const relationshipFinding = async label => {
+      await page.locator('#analysis-quality-run').click();
+      const rows = page.locator('#analysis-quality-results li[data-analysis-rule="relationships"]').filter({ hasText: relationshipId });
+      assert.equal(await rows.count(), 1, label + ' keeps one diagnostic for the exact relationship');
+      assert.match(await rows.locator('strong').textContent(), /^Нарушение целостности · FORBIDDEN/, label + ' keeps the FORBIDDEN diagnosis');
+      assert.ok((await rows.textContent()).includes(relationshipId), label + ' keeps the exact relationship ID');
+      return { id: relationshipId, outcome: 'FORBIDDEN' };
     };
     const viewMenu = page.locator('.app-menu').filter({ has: page.locator('[data-command="workspace-button"]') });
     const applyHidden = async hidden => {
@@ -600,6 +612,9 @@ async function verifyCatalogCategoryVisibility(browser, url) {
     const history=await page.locator('#history-state').textContent(), dirty=await page.locator('#file-state').getAttribute('data-dirty');
     assert.equal(dirty,'false'); assert.deepEqual(await save(),bytes,'renderer opens and saves exact synthetic catalog fixture');
 
+    await openRelationshipQuality();
+    const expectedFinding = await relationshipFinding('before hiding');
+
     await applyHidden(['elements']);
     await expectMember('element',business.elementId,false,'business-layer element');
     await expectMember('element',application.elementId,false,'application-layer element');
@@ -620,6 +635,7 @@ async function verifyCatalogCategoryVisibility(browser, url) {
     await expectMember('element',common.elementId,false,'common element');
     await expectMember('junction',junctionId,false,'junction in Common');
     await expectMember('relationship',relationshipId,false,'relationship category');
+    assert.deepEqual(await relationshipFinding('while hidden'), expectedFinding, 'hidden filtering preserves the exact integrity finding');
 
     await page.locator('#model-search').fill(relationshipId);
     const result=page.locator('#model-search-results [data-search-kind="relationship"][data-search-id="' + relationshipId + '"]');
@@ -648,6 +664,8 @@ async function verifyCatalogCategoryVisibility(browser, url) {
     await expectMember('element',common.elementId,true,'restored common element');
     await expectMember('junction',junctionId,true,'restored junction in Common');
     await expectMember('relationship',relationshipId,true,'restored relationship');
+    await openRelationshipQuality();
+    assert.deepEqual(await relationshipFinding('after Show all'), expectedFinding, 'restoring categories preserves the exact integrity finding');
     assert.equal(await page.locator('#workspace-filter-note').isVisible(),false,'restoring categories clears filter note');
     assert.equal(await page.locator('#history-state').textContent(),history,'category recovery preserves history');
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'),dirty,'category recovery preserves dirty state');
