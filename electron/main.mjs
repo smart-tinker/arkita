@@ -12,6 +12,7 @@ import { createGitService } from './git-service.mjs';
 import { visibleWindowBounds, watchWindowBounds } from './window-bounds.mjs';
 import { createPaletteService } from './palette-service.mjs';
 import { createCatalogService } from './catalog-service.mjs';
+import { createHelpService } from './help-service.mjs';
 import { createPrintService } from './print-service.mjs';
 import { createClipboardService } from './clipboard-service.mjs';
 import { createDocumentPreferences } from './document-preferences.mjs';
@@ -71,6 +72,7 @@ const extensions = createExtensionRegistry({
 });
 const palettes = createPaletteService({ BrowserWindow, screen, session: local, root, loadBounds: preferences.windowBounds, saveBounds: preferences.setWindowBounds });
 const catalogs = createCatalogService({ BrowserWindow, screen, session: local, root, loadBounds: preferences.windowBounds, saveBounds: preferences.setWindowBounds });
+const helpWindows = createHelpService({ BrowserWindow, screen, session: local, root });
 async function createDocument(initial = { kind: 'new' }) {
   let savedBounds; try { savedBounds = await preferences.windowBounds('main'); } catch { /* Defaults preserve startup if local settings cannot be read. */ }
   try { canvasPaneBounds = await preferences.windowBounds('canvas-pane'); } catch { canvasPaneBounds = null; }
@@ -102,7 +104,7 @@ async function createDocument(initial = { kind: 'new' }) {
     child.once('closed', () => canvasPaneWindows.delete(child));
   });
   next.on('focus', () => { window = next; });
-  next.once('closed', () => { clip.closed(record); palettes.closed(record); catalogs.closed(record); if (window === next) window = documents.records.at(-1)?.window; });
+  next.once('closed', () => { clip.closed(record); palettes.closed(record); catalogs.closed(record); helpWindows.closed(record); if (window === next) window = documents.records.at(-1)?.window; });
   installWindowGuards(next, dialog, {
     get busy() { return record.files.busy || record.git.busy || record.openBusy; },
     get hasDirectoryIssue() { return record.files.hasDirectoryIssue; },
@@ -152,6 +154,7 @@ handle('extensions-remove', (record, _event, id, revision) => extensionAction(()
 async function clipboardAction(action) { try { return await action(); } catch (error) { return { status: 'error', code: error.code || 'CLIPBOARD_IO', message: error.message }; } }
 async function paletteAction(action) { try { return await action(); } catch (error) { return { status: 'error', code: error.code || 'PALETTE_IO', message: error.message }; } }
 async function catalogAction(action) { try { return await action(); } catch (error) { return { status: 'error', code: error.code || 'CATALOG_IO', message: error.message }; } }
+async function helpAction(action) { try { return await action(); } catch (error) { return { status: 'error', code: error.code || 'HELP_IO', message: 'Не удалось открыть отдельное окно справки.' }; } }
 handle('palette-open', (record, _event, snapshot) => paletteAction(() => palettes.open(record, snapshot)));
 handle('palette-publish', (record, _event, snapshot) => paletteAction(() => palettes.publish(record, snapshot)));
 handle('palette-dock', record => paletteAction(() => palettes.dock(record)));
@@ -160,6 +163,11 @@ for (const [name, method] of [['palette-ready', 'ready'], ['palette-activate', '
 handle('catalog-open', (record, _event, snapshot) => catalogAction(() => catalogs.open(record, snapshot)));
 handle('catalog-publish', (record, _event, snapshot) => catalogAction(() => catalogs.publish(record, snapshot)));
 handle('catalog-dock', record => catalogAction(() => catalogs.dock(record)));
+handle('help-open', (record, _event, snapshot) => helpAction(() => helpWindows.open(record, snapshot)));
+handle('help-publish', (record, _event, snapshot) => helpAction(() => helpWindows.publish(record, snapshot)));
+handle('help-close', record => helpAction(() => helpWindows.close(record)));
+for (const [name, method] of [['help-ready', 'ready'], ['help-displayed', 'displayed'], ['help-select', 'select'], ['help-child-action', 'action'], ['help-child-close', 'closeChild']])
+  ipcMain.handle('schemka:' + name, (event, data) => helpAction(() => helpWindows[method](event, data)));
 for (const [name, method] of [['catalog-ready', 'ready'], ['catalog-activate', 'activate'], ['catalog-child-dock', 'childDock']]) ipcMain.handle(`schemka:${name}`, (event, data) => catalogAction(() => catalogs[method](event, data)));
 handle('clipboard-write-fragment', (record, _event, options) => clipboardAction(() => clip.write(record, options)));
 handle('clipboard-read-fragment', () => clipboardAction(() => clip.read()));
