@@ -55,6 +55,73 @@ test('actual app canvas SVG snapshot retains only active projection, junctions, 
   }
 });
 
+test('actual SVG crossing export preserves line order and endpoint guards', async t => {
+  const fixture = svgExportProject(), view = fixture.state.views[0];
+  const positions = {
+    A: { x: 0, y: 0, width: 100, height: 80 },
+    B: { x: 300, y: 0, width: 100, height: 80 },
+    D: { x: 300, y: -300, width: 100, height: 80 },
+    J: { x: 600, y: 0, width: 32, height: 32 },
+    K: { x: 300, y: 200, width: 32, height: 32 },
+  };
+  for (const [symbol, bounds] of Object.entries(positions)) {
+    const item = view.occurrences.find(entry => entry.id === fixture.draws[symbol]);
+    assert.ok(item, `fixture occurrence ${symbol} exists`); item.bounds = bounds;
+  }
+  const connection = symbol => {
+    const item = view.connections.find(entry => entry.id === fixture.draws[symbol]);
+    assert.ok(item, `fixture connection ${symbol} exists`); return item;
+  };
+  const flow = connection('R'), crossed = connection('S'), intoJunction = connection('T'), fromJunction = connection('V');
+  flow.routePoints = [{ kind: 'anchor', id: fixture.anchors.R, point: { x: 240, y: 40 } }];
+  crossed.routePoints = [
+    { kind: 'anchor', id: fixture.anchors.S, point: { x: 150, y: 40 } },
+    { kind: 'bend', point: { x: 200, y: 80 } },
+    { kind: 'bend', point: { x: 200, y: -200 } },
+  ];
+  intoJunction.routePoints = [{ kind: 'bend', point: { x: 500, y: 16 } }];
+  fromJunction.routePoints = [
+    { kind: 'anchor', id: fixture.anchors.V, point: { x: 600, y: 16 } },
+    { kind: 'bend', point: { x: 500, y: 100 } },
+  ];
+  flow.style = { ...flow.style, crossing: 'jump' };
+  crossed.style = { ...crossed.style, crossing: 'none' };
+  intoJunction.style = { ...intoJunction.style, crossing: 'jump' };
+  fromJunction.style = { ...fromJunction.style, crossing: 'jump' };
+  const bytes = Buffer.from(serializeProjectFile(fixture.state));
+  const h = await setup(t); loadStyle(h); await h.load(bytes);
+  const history = h.$('history-state').textContent;
+  const path = symbol => h.$('canvas').querySelector(`.connection[data-kind="connection"][data-id="${fixture.draws[symbol]}"] .line`)?.getAttribute('d');
+  const paths = { flow: path('R'), crossed: path('S'), intoJunction: path('T'), fromJunction: path('V') };
+  for (const [key, value] of Object.entries(paths)) assert.ok(value, `${key} line is rendered`);
+  assert.match(paths.flow, /^M 100 40 /); assert.match(paths.crossed, /^M 100 40 /);
+  assert.equal((paths.flow.match(/ C /g) ?? []).length, 1, 'only the true interior crossing receives a bridge; the shared source and relationship-anchor endpoints do not');
+  assert.doesNotMatch(paths.crossed, / C /);
+  assert.doesNotMatch(paths.intoJunction, / C /); assert.doesNotMatch(paths.fromJunction, / C /);
+  const finalPoint = value => /(-?[\d.]+) (-?[\d.]+)$/.exec(value)?.slice(1);
+  const firstPoint = value => /^M (-?[\d.]+) (-?[\d.]+)/.exec(value)?.slice(1);
+  assert.deepEqual(finalPoint(paths.intoJunction), firstPoint(paths.fromJunction), 'the two jump-enabled lines share one junction endpoint without a bridge');
+  const groups = [...h.$('canvas').querySelectorAll('.connection[data-kind="connection"]')]
+    .filter(group => group.style.display !== 'none' && group.querySelector('.line'));
+  const titles = groups.map(group => group.querySelector('title')?.textContent ?? '');
+  const canvasPaths = groups.map(group => group.querySelector('.line').getAttribute('d'));
+  assert.equal(new Set(titles).size, titles.length, 'the synthetic connection titles identify each line');
+  const first = await h.download('download-svg'), svg = svgDocument(h, first.toString());
+  assert.equal(svg.querySelector('parsererror'), null); assert.equal(assertSvgExport(first.toString()), first.toString());
+  const exportedGroups = [...svg.documentElement.children]
+    .filter(item => item.localName === 'g' && titles.includes(item.querySelector('title')?.textContent));
+  assert.deepEqual(exportedGroups.map(group => group.querySelector('title')?.textContent), titles);
+  const exportedPaths = exportedGroups.map((group, index) => {
+    const matching = [...group.querySelectorAll('path[d]')].filter(item => item.getAttribute('d') === canvasPaths[index]);
+    assert.equal(matching.length, 1, `export retains only the visible line path for ${titles[index]}`);
+    return matching[0].getAttribute('d');
+  });
+  assert.deepEqual(exportedPaths, canvasPaths, 'actual SVG export preserves visible canvas line order and bridge geometry');
+  const second = await h.download('download-svg'); assert.deepEqual(second, first, 'repeated actual exports are byte-deterministic');
+  assert.deepEqual(await h.download(), bytes); assert.equal(h.$('file-state').dataset.dirty, 'false');
+  assert.equal(h.$('history-state').textContent, history);
+});
+
 test('actual SVG file control exports a dirty selected diagram twice without clearing edits, redo or selection', async t => {
   const h = await setup(t), fixture = svgExportProject(); loadStyle(h); await h.load(serializeProjectFile(fixture.state));
   h.$('project-name').click(); let input = h.document.querySelector('.inline-editor input'); input.value = 'First unsaved'; input.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
