@@ -3,7 +3,7 @@
   "scope": "All applicable recorded Archi → Arkita requirements before final local Windows acceptance; no new exclusions by implementation difficulty.",
   "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
   "historical_baseline": "d075e67c7ca6e7720f537102e245a59f53808b32",
-  "updated_at": "2026-12-19",
+  "updated_at": "2026-12-23",
   "record_count": 339,
   "method": "Current release preparation separates source implementation from acceptance. previous_inventory preserves the prior eb643c46-era current_status/evidence/remaining/verification without rewriting coverage.json/cards. acceptance-pending does not mean implemented or accepted; follow implementation_ledger for current routes, tests and limits. closed_criteria still requires criterion-level exact-source checks and reviewed/merged PR evidence.",
   "issues": {
@@ -7242,14 +7242,19 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "schemka-model-ui/src/relationship-reference.js",
+        "schemka-model-ui/test/read-only-reference-gallery.test.js",
+        "schemka-model-ui/test/reference-gallery-app.test.js",
+        "https://github.com/smart-tinker/arkita/pull/422",
+        "https://github.com/smart-tinker/arkita/actions/runs/51326014213",
+        "https://github.com/smart-tinker/arkita/actions/runs/51326014216",
+        "https://github.com/smart-tinker/arkita/actions/runs/51326014226"
       ],
-      "remaining": "Не доказывает нормативную полноту ArchiMate. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Source and JSDOM evidence now cover the read-only dialog, three outcomes, query controls and preservation of dirty/history/bytes. Installed Windows GUI acceptance is UNRUN, and the evidence does not establish complete normative ArchiMate/C260 coverage; keep acceptance-pending.",
       "issue": 42,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Reviewed on exact merged main 711b88f15f2eeba2752604fb1b054200c4e8b92f. PR #422 head b31057d16cab2d129759f5f6ae9ec7f1fcf40553, base dbb55b4e8f8710980e258b7113c0a8c30bfaf9a0; independent Model/Data source review PASS. The component and app-level JSDOM tests cover the evaluator outcomes, provenance, source/target/type queries and preservation of model files, history, dirty state, Undo/Redo and exact saved bytes. Exact CI 51326014213, CodeQL 51326014216 and Dependency Review 51326014226 passed. Both runners checked out merge cedfbadfec22511b9a737561ef00fdb3305d3170 with tree 7193ea9a11fc5bc76e5cfc668c6ff57b3014e492, equal to the tested head tree. Focused subtest 1114 passed on both; Ubuntu Chromium smoke passed, Windows renderer was skipped, and Windows NSIS verify/install-launch passed. Installed Windows GUI/native acceptance remains UNRUN. Historical inventory remains absent; current status is acceptance-pending and closed_criteria remains empty.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
