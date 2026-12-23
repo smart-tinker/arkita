@@ -59,10 +59,10 @@ test('actual SVG crossing export preserves line order and endpoint guards', asyn
   const fixture = svgExportProject(), view = fixture.state.views[0];
   const positions = {
     A: { x: 0, y: 0, width: 100, height: 80 },
-    B: { x: 300, y: 0, width: 100, height: 80 },
+    B: { x: 1000, y: 0, width: 100, height: 80 },
     D: { x: 300, y: -300, width: 100, height: 80 },
-    J: { x: 600, y: 0, width: 32, height: 32 },
-    K: { x: 300, y: 200, width: 32, height: 32 },
+    J: { x: 600, y: 200, width: 32, height: 32 },
+    K: { x: 300, y: 400, width: 32, height: 32 },
   };
   for (const [symbol, bounds] of Object.entries(positions)) {
     const item = view.occurrences.find(entry => entry.id === fixture.draws[symbol]);
@@ -79,10 +79,10 @@ test('actual SVG crossing export preserves line order and endpoint guards', asyn
     { kind: 'bend', point: { x: 200, y: 80 } },
     { kind: 'bend', point: { x: 200, y: -200 } },
   ];
-  intoJunction.routePoints = [{ kind: 'bend', point: { x: 580, y: 16 } }];
+  intoJunction.routePoints = [{ kind: 'bend', point: { x: 580, y: 216 } }];
   fromJunction.routePoints = [
-    { kind: 'anchor', id: fixture.anchors.V, point: { x: 600, y: 16 } },
-    { kind: 'bend', point: { x: 500, y: 100 } },
+    { kind: 'anchor', id: fixture.anchors.V, point: { x: 600, y: 216 } },
+    { kind: 'bend', point: { x: 500, y: 300 } },
   ];
   flow.style = { ...flow.style, crossing: 'jump' };
   crossed.style = { ...crossed.style, crossing: 'none' };
@@ -96,6 +96,7 @@ test('actual SVG crossing export preserves line order and endpoint guards', asyn
   for (const [key, value] of Object.entries(paths)) assert.ok(value, `${key} line is rendered`);
   assert.match(paths.flow, /^M 100 40 /); assert.match(paths.crossed, /^M 100 40 /);
   assert.equal((paths.flow.match(/ C /g) ?? []).length, 1, 'only the true interior crossing receives a bridge; the shared source and relationship-anchor endpoints do not');
+  assert.match(paths.flow, /L 194 40 C 198 46, 202 46, 206 40/, 'the bridge is centered on the interior crossing at (200, 40)');
   assert.doesNotMatch(paths.crossed, / C /);
   assert.doesNotMatch(paths.intoJunction, / C /); assert.doesNotMatch(paths.fromJunction, / C /);
   const finalPoint = value => /(-?[\d.]+) (-?[\d.]+)$/.exec(value)?.slice(1);
