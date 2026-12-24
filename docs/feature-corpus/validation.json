@@ -38,7 +38,7 @@
     "docs/feature-corpus/section-map.json": "282a029f7477976459e17244dace5120979e5433e76e8d46e8e0f8356bada903",
     "docs/feature-corpus/sources.md": "1b6be511b3b36e09f2373394fcd9bb24924ea6d4755668cb9e205802a59dbba9",
     "docs/feature-corpus/PROGRAM.md": "de016da8d86e38308f3fdfdb8339d14660fcf3cf651e1dcf40620a3325dcf622",
-    "docs/feature-corpus/program.json": "8d86dddd4571dd892924ac89327bb6d84d4ca5f98b26dc8951f9a3465f632cbc",
+    "docs/feature-corpus/program.json": "f323dc6425dfdf290453fe664c4e0ecde04eff6cbf9d37510a112b840579b521",
     "docs/feature-corpus/ISSUE-14-CRITERION-REVIEW-2026-11-25.md": "4999a8f805949a2ae03c5bcb38083cd399988ca55f595ef0f22283a0d0262139",
     "docs/feature-corpus/GROUP-46-CRITERION-REVIEW.md": "7288810313863ea66941ce16d939ba31a7cbe7781025033998c1ba572d8b252a"
   },
@@ -265,5 +265,70 @@
     "independent_review": "Model/Data scoped source PASS on exact PR head.",
     "result": "Current read-only source and JSDOM evidence reconciled. Historical baseline remains absent; current_status remains acceptance-pending; closed_criteria remains empty; installed Windows GUI/native acceptance remains UNRUN; no full normative ArchiMate/C260 claim.",
     "scope": "Only A-ADV-086 current description/evidence. Preserve all 339 ordered IDs, all 338 neighbor records, all other statuses, closed_criteria and Windows fields. Refresh only advanced.md and program.json digests in the existing 13-path manifest."
+  },
+  "issue9_group9_update": {
+    "updated_at": "2026-12-24",
+    "issue": 9,
+    "group": 9,
+    "review_base": "eba5fb1842d22b41376139d48794f16d602f5686",
+    "review_tree": "a410bd21005bd3fc4dbb602904827338d2305ab4",
+    "scope": "Criterion-level exact-source and automated evidence update for the 32 issue #9/group 9 records only. Accept only complete verbatim clauses; preserve historical_status, previous_inventory, unrelated records, ID order, Windows fields, exclusions and aliases.",
+    "candidate_records": 32,
+    "accepted_records": 29,
+    "accepted_clauses": 57,
+    "pending_records": 3,
+    "pending_clauses": 6,
+    "accepted_ids": [
+      "A-EDITOR-025",
+      "A-EDITOR-092",
+      "A-EDITOR-094",
+      "A-EDITOR-096",
+      "A-EDITOR-100",
+      "A-EDITOR-102",
+      "A-EDITOR-103",
+      "A-EDITOR-122",
+      "A-ADV-001",
+      "A-ADV-002",
+      "A-ADV-003",
+      "A-ADV-004",
+      "A-ADV-005",
+      "A-ADV-006",
+      "A-ADV-007",
+      "A-ADV-008",
+      "A-ADV-009",
+      "A-ADV-010",
+      "A-ADV-011",
+      "A-ADV-012",
+      "A-ADV-013",
+      "A-ADV-016",
+      "A-ADV-017",
+      "A-ADV-019",
+      "A-ADV-025",
+      "A-ADV-027",
+      "A-ADV-029",
+      "A-ADV-033",
+      "A-EXT-003"
+    ],
+    "pending_ids": [
+      "A-EDITOR-009",
+      "A-ADV-034",
+      "A-ADV-086"
+    ],
+    "pending_reasons": {
+      "A-EDITOR-009": "Examples and semantic hints are sampled; the full Arkita4 versus ArchiMate 3.2 wording boundary is not established.",
+      "A-ADV-034": "Local storage tests do not establish real process restart; no direct invalid-required-data/failed-safe-write case with advice disabled.",
+      "A-ADV-086": "Displayed profile version/provenance does not establish a distinct version binding for each proven rule."
+    },
+    "records": 339,
+    "unchanged_neighbor_records": 307,
+    "windows_fields": "All 339 windows_acceptance values preserved; all 32 candidate records remain unrun.",
+    "global_windows": {
+      "pass": 26,
+      "unrun": 313
+    },
+    "main_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+    "main_codeql_run": "https://github.com/smart-tinker/arkita/actions/runs/51477288081",
+    "result": "29 records close 57 full literal clauses at current source/test scope. Three records remain acceptance-pending with closed_criteria empty. Exact main CI and CodeQL passed. Ubuntu Chromium renderer smoke passed; Windows renderer was skipped. Windows CI NSIS verification/install-launch passed but is not installed native GUI acceptance. No userVM acceptance is claimed.",
+    "manifest_scope": "Preserve all 13 manifest paths/order and the historical checked_at/result. Only the program.json SHA-256 entry changes for this update; validation.json remains excluded from its own manifest."
   }
 }
