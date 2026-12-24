@@ -86,6 +86,8 @@ test('style details show effective values and sources, and clearing one override
   const inheritedSummary = h.$('visual-effective-style').textContent;
   assert.equal(h.$('visual-effective-style').getAttribute('role'), 'status');
   assert.equal(h.$('visual-effective-style').getAttribute('aria-live'), 'polite');
+  assert.match(inheritedSummary, /без временной подсветки выбора/);
+  assert.doesNotMatch(inheritedSummary, /маршрут/);
   assert.match(h.$('visual-reference').textContent, /только к опорному/);
   for (const value of values(inheritedPaint)) assert.ok(inheritedSummary.includes(value), `summary includes effective ${value}`);
   assert.match(inheritedSummary, /обозначения или темы/);
@@ -353,7 +355,7 @@ test('human legend filters and colors, instruction editing, bounded resource pag
 });
 
 test('line label binding and image-off controls apply to the selected drawing with one exact Undo',t=>{
- const h=fixture(t),a=h.add('note'),b=h.add('group'),id=h.model.execute({type:'createVisualConnector',viewId:h.model.viewId,source:a,target:b,routePoints:[]}).created.visualConnectorId;h.model.select({kind:'visualConnector',id});h.ui.refresh();const before=h.store.exportFiles();h.$('visual-style').click();h.$('visual-labelAnchor').value='target';h.submit();assert.equal(h.$('visual-dialog').open,false,h.$('visual-error').textContent);assert.equal(h.store.snapshot.views.find(item=>item.view.id===h.model.viewId).visualConnectors.find(item=>item.id===id).style.labelAnchor,'target');h.model.undo();assert.deepEqual(h.store.exportFiles(),before);h.model.select(a);h.ui.refresh();h.$('visual-style').click();h.$('visual-imageVisible').value='false';h.submit();assert.equal(h.store.snapshot.views.find(item=>item.view.id===h.model.viewId).visualNodes.find(item=>item.id===a.id).style.imageVisible,false);
+ const h=fixture(t),a=h.add('note'),b=h.add('group'),id=h.model.execute({type:'createVisualConnector',viewId:h.model.viewId,source:a,target:b,routePoints:[]}).created.visualConnectorId;h.model.select({kind:'visualConnector',id});h.ui.refresh();const before=h.store.exportFiles();h.$('visual-style').click();assert.match(h.$('visual-effective-style').textContent,/маршрут/);h.$('visual-labelAnchor').value='target';h.submit();assert.equal(h.$('visual-dialog').open,false,h.$('visual-error').textContent);assert.equal(h.store.snapshot.views.find(item=>item.view.id===h.model.viewId).visualConnectors.find(item=>item.id===id).style.labelAnchor,'target');h.model.undo();assert.deepEqual(h.store.exportFiles(),before);h.model.select(a);h.ui.refresh();h.$('visual-style').click();h.$('visual-imageVisible').value='false';h.submit();assert.equal(h.store.snapshot.views.find(item=>item.view.id===h.model.viewId).visualNodes.find(item=>item.id===a.id).style.imageVisible,false);
 });
 
 test('line label editor diagnoses unknown fields and malformed syntax with a source-name fallback',t=>{

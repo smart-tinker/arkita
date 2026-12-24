@@ -205,26 +205,36 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     const group = [...canvas.querySelectorAll('[data-kind][data-id]')].find(candidate =>
       candidate.dataset.kind === ref.kind && candidate.dataset.id === ref.id &&
       (line ? candidate.querySelector('.line') : candidate.querySelector('.custom-drawing-shape,.node-box,.junction-core,.drawing-image')));
-    const shape = group && [...group.querySelectorAll(line ? '.line' : '.custom-drawing-shape,.node-box,.junction-core')]
-      .find(candidate => candidate.style.display !== 'none' && !candidate.closest('.legend-type-symbol'));
-    const label = group?.querySelector('.visual-caption-text,.relationship-label,.node-title,.junction-caption');
-    const view = canvas.ownerDocument.defaultView, paint = shape && view.getComputedStyle(shape), caption = label && view.getComputedStyle(label);
+    let paint, caption;
+    if (group) {
+      const probe = group.cloneNode(true), host = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      probe.classList.remove('selected'); probe.removeAttribute('aria-pressed'); probe.removeAttribute('data-id');
+      host.style.display = 'none'; host.setAttribute('aria-hidden', 'true'); host.append(probe); canvas.append(host);
+      try {
+        const shape = [...probe.querySelectorAll(line ? '.line' : '.custom-drawing-shape,.node-box,.junction-core')]
+          .find(candidate => candidate.style.display !== 'none' && !candidate.closest('.legend-type-symbol'));
+        const label = probe.querySelector('.visual-caption-text,.relationship-label,.node-title,.junction-caption');
+        const view = canvas.ownerDocument.defaultView;
+        paint = shape && view.getComputedStyle(shape); caption = label && view.getComputedStyle(label);
+      } finally { host.remove(); }
+    }
     const source = key => Object.hasOwn(style, key) ? 'оформления рисунка' : Object.hasOwn(displayed?.style ?? {}, key) ? 'настройки диаграммы' : 'обозначения или темы';
     const effectiveStyle = displayed?.style ?? style;
     const fill = line ? 'не применяется' : effectiveStyle.gradient
       ? `градиент ${effectiveStyle.fill ?? '#ffffff'} → ${effectiveStyle.gradient.color} (${source('gradient')})`
       : `${paint?.fill || 'недоступно'} (${source('fill')})`;
     const strokeSource = effectiveStyle.strokeFromFill ? `из заливки (${source('strokeFromFill')})` : source('stroke');
+    const route = line ? `; маршрут ${effectiveStyle.lineStyle ?? 'по умолчанию'} (${source('lineStyle')})` : '';
     const textSource = Object.hasOwn(style, 'textColor') ? 'оформления рисунка' : label?.style.fill ? 'автоматического контраста' : source('textColor');
     const effective = node('p', undefined, 'inspector-note');
     effective.id = 'visual-effective-style'; effective.setAttribute('role', 'status'); effective.setAttribute('aria-live', 'polite');
     effective.textContent = [
-      `Фактическая заливка на полотне: ${fill}`,
-      `${line ? 'Линия' : 'Контур'}: ${paint?.stroke || 'недоступно'} (${strokeSource}); толщина ${paint?.strokeWidth || 'недоступно'} (${source('strokeWidth')}); штрих ${paint?.strokeDasharray || 'недоступно'} (${ref.kind === 'connection' ? 'типа отношения' : source('strokeDash')}); маршрут ${effectiveStyle.lineStyle ?? 'по умолчанию'} (${source('lineStyle')})`,
+      `Эффективная заливка: ${fill}`,
+      `${line ? 'Линия' : 'Контур'}: ${paint?.stroke || 'недоступно'} (${strokeSource}); толщина ${paint?.strokeWidth || 'недоступно'} (${source('strokeWidth')}); штрих ${paint?.strokeDasharray || 'недоступно'} (${ref.kind === 'connection' ? 'типа отношения' : source('strokeDash')})${route}`,
       caption
         ? `Подпись: ${caption.fontFamily || 'недоступно'} (${source('fontFamily')}), ${caption.fontSize || 'недоступно'} (${source('fontSize')}), ${caption.fontWeight || 'недоступно'} (${source('fontWeight')}), цвет ${caption.fill || 'недоступно'} (${textSource})`
         : 'Подпись на рисунке отсутствует.',
-      'После применения изменений откройте диалог снова, чтобы увидеть унаследованные значения.'
+      'Показаны значения рисунка без временной подсветки выбора. После применения изменений откройте диалог снова, чтобы увидеть унаследованные значения.'
     ].join('. ');
     fields.append(effective);
     const extra = node('div', undefined, 'visual-inline-actions'); extra.append(button('visual-style-reset', 'Сбросить оформление', () => commit(request, run => run({ type: 'resetDrawingStyle', viewId: request.viewId, drawing: ref }), 'Оформление сброшено · можно отменить.')),
