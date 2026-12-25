@@ -9,7 +9,7 @@ const fixture = () => { const store = createStore(createProject('Отчёт <scr
 test('real report exclusion precedes all data, follows folder/relationship/drawing closure and leaves source exact', () => {
   const f = fixture(), before = f.store.exportFiles(), out = prepareReportProject(f.store.snapshot, { excludeIds: [f.folder.folderId], excludeProperties: ['secret'], documentation: false });
   assert.equal(out.snapshot.elements.length, 1); assert.equal(out.snapshot.relationships.length, 0); assert.equal(out.snapshot.views[0].occurrences.length, 1); assert.equal(out.snapshot.elements[0].documentation, ''); assert.deepEqual(out.snapshot.elements[0].properties, [{ key: 'owner', value: 'Team' }, { key: 'owner', value: 'Other' }]);
-  const html = generateHtmlReport(out.snapshot, { revision: f.store.revision, generatedAt: '2026-01-01T00:00:00Z' }); for (const privateText of ['PrivateSecretEntity', 'PrivateSecretValue', 'PrivateSecretRelation', f.a.elementId, f.folder.folderId]) assert.ok(!html.includes(privateText)); assert.deepEqual(f.store.exportFiles(), before);
+  const html = generateHtmlReport(out.snapshot, { revision: f.store.revision, generatedAt: '2026-01-01T00:00:00Z' }), compact = generateHtmlReport(out.snapshot, { revision: f.store.revision, template: { ...DEFAULT_REPORT_TEMPLATE, style: 'compact' }, generatedAt: '2026-01-01T00:00:00Z' }); for (const privateText of ['PrivateSecretEntity', 'PrivateSecretValue', 'PrivateSecretRelation', f.a.elementId, f.folder.folderId]) { assert.ok(!html.includes(privateText)); assert.ok(!compact.includes(privateText)); } assert.deepEqual(f.store.exportFiles(), before);
   assert.throws(() => prepareReportProject(f.store.snapshot, { excludeIds: [f.store.snapshot.project.id] }));
 });
 
@@ -65,6 +65,41 @@ test('actually excluded report data is absent from the offline query as well as 
     document.getElementById('query-form').dispatchEvent(new Event('submit', { cancelable: true }));
     assert.equal(document.querySelectorAll('#query-result a').length, 0); assert.match(document.getElementById('query-status').textContent, /^0 \/ /);
   } finally { dom.window.close(); }
+});
+
+test('legacy and built-in report styles share content and print behavior', () => {
+  const f = fixture(), before = f.store.exportFiles(), generatedAt = '2026-01-01T00:00:00Z';
+  const legacy = structuredClone(DEFAULT_REPORT_TEMPLATE), explicitStandard = { ...legacy, style: 'standard' }, compactTemplate = { ...legacy, style: 'compact' };
+  assert.deepEqual(readReportTemplate(JSON.stringify(legacy)), legacy);
+  assert.deepEqual(readReportTemplate(JSON.stringify(compactTemplate)), compactTemplate);
+  const standard = generateHtmlReport(f.store.snapshot, { revision: f.store.revision, generatedAt, template: legacy });
+  const standardExplicit = generateHtmlReport(f.store.snapshot, { revision: f.store.revision, generatedAt, template: explicitStandard });
+  const compact = generateHtmlReport(f.store.snapshot, { revision: f.store.revision, generatedAt, template: compactTemplate });
+  assert.equal(standard, standardExplicit);
+  const pageRule = '@page{margin:12mm;@bottom-center{content:counter(page)';
+  for (const html of [standard, compact]) assert.ok(html.includes(pageRule));
+  assert.ok(standard.includes('data-report-style="standard"'));
+  assert.ok(compact.includes('data-report-style="compact"'));
+  assert.ok(compact.includes('body[data-report-style="compact"] section{margin:20px 0}'));
+  assert.ok(!standard.includes('body[data-report-style="compact"]'));
+  for (const style of ['unsupported', '', null, {}]) assert.throws(() => readReportTemplate(JSON.stringify({ ...legacy, style })));
+  assert.throws(() => readReportTemplate(JSON.stringify({ ...legacy, css: 'body{display:none}' })));
+  const standardDom = new JSDOM(standard), compactDom = new JSDOM(compact);
+  try {
+    const a = standardDom.window.document, b = compactDom.window.document;
+    assert.equal(a.body.dataset.reportStyle, 'standard');
+    assert.equal(b.body.dataset.reportStyle, 'compact');
+    assert.equal(a.querySelector('title').textContent, b.querySelector('title').textContent);
+    assert.equal(a.querySelector('header').innerHTML, b.querySelector('header').innerHTML);
+    assert.equal(a.querySelector('main').innerHTML, b.querySelector('main').innerHTML);
+    assert.equal(a.querySelector('footer').innerHTML, b.querySelector('footer').innerHTML);
+    assert.deepEqual([...a.querySelectorAll('main > section')].map(item => item.id), [...b.querySelectorAll('main > section')].map(item => item.id));
+    assert.equal(a.getElementById('report-data').textContent, b.getElementById('report-data').textContent);
+  } finally {
+    standardDom.window.close();
+    compactDom.window.close();
+  }
+  assert.deepEqual(f.store.exportFiles(), before);
 });
 
 test('report templates are closed data with sections and locale; malformed/active templates fail before export', () => {
