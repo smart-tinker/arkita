@@ -3,7 +3,7 @@
   "scope": "All applicable recorded Archi → Arkita requirements before final local Windows acceptance; no new exclusions by implementation difficulty.",
   "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
   "historical_baseline": "d075e67c7ca6e7720f537102e245a59f53808b32",
-  "updated_at": "2026-12-23",
+  "updated_at": "2026-12-24",
   "record_count": 339,
   "method": "Current release preparation separates source implementation from acceptance. previous_inventory preserves the prior eb643c46-era current_status/evidence/remaining/verification without rewriting coverage.json/cards. acceptance-pending does not mean implemented or accepted; follow implementation_ledger for current routes, tests and limits. closed_criteria still requires criterion-level exact-source checks and reviewed/merged PR evidence.",
   "issues": {
@@ -294,14 +294,20 @@
       "historical_status": "partial",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#workspace",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L110",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L111",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/workspace-ui.test.js#L102-L162",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/workspace-ui.test.js#L345-L390",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/src/workspace-ui.js#L358-L390",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/src/workspace-ui.js#L447",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Полнота справочного материала с владельцем не сверялась; выбор backend — отдельный A-ADV-166. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "The contextual/offline route is tested, but examples and semantic hints are only sampled. No exhaustive evidence establishes that every example identifies Arkita4 and never presents ArchiMate 3.2 text as a version-4 rule; both clauses remain pending.",
       "issue": 43,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Current-main tests cover contextual F1 routing, offline local article content, focus restoration and preferred-window fallback. They exercise non-3.2 wording in sampled articles, not a comprehensive guarantee for every example and semantic hint. Keep both clauses pending. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -891,16 +897,22 @@
       "title": "Скрытие крупных категорий дерева",
       "family": "workspace",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#workspace",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L254",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L255",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/browser-smoke.mjs#L553-L676",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельное criterion-level подтверждение и применимая native-приёмка не выполнены. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 43,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Настройка сохраняется между сессиями и имеет команду показать все категории.",
+        "Скрытие раздела отношений не удаляет данные, не исключает их из целостности модели и не делает поиск ошибочно полным."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Chromium hides exact catalog categories including relationships, confirms the same relationship ID remains in integrity diagnostics and global search, reloads with hidden preferences, then Show all restores records; model bytes, dirty state and history stay unchanged. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3079,16 +3091,23 @@
       "title": "Имя, назначение и путь файла модели",
       "family": "metadata",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#metadata",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L857",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L858",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/metadata-app.test.js#L44-L70",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/native-startup-app.test.js#L26-L107",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Отдельного поля purpose в модели нет: его роль выполняет project documentation. Обновление пути после native Save As не подтверждено. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above. Native file-picker acceptance is also UNRUN.",
       "issue": 40,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Имя и назначение сохраняются в модели; показанный путь соответствует текущему файлу и обновляется после Save As.",
+        "Путь доступен для чтения/копирования, но не меняется произвольной правкой поля; несохранённая модель явно не имеет сохранённого адреса."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App tests bind name and purpose to the project owner, verify the saved path is read-only and updated after Save As, and verify the unsaved/cancel flow preserves model data, bytes and history. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3136,16 +3155,22 @@
       "title": "Документация и специализация отношения",
       "family": "metadata",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#metadata",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L875",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L876",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/metadata-app.test.js#L161-L261",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Нужна UI-регрессия специализации именно отношения с сохранением и повторным открытием. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 40,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Имя и документация видны во всех изображениях relation ID; инспектор работает также у отношения, пока не показанного в view.",
+        "Профиль соответствует типу отношения; отмена и смена типа не оставляют несовместимую специализацию."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App-level test edits shared relationship metadata by relationship ID, reaches an undrawn relationship from the catalogue, and verifies specialization compatibility, cancellation and one Undo. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3193,16 +3218,22 @@
       "title": "Метаданные представления",
       "family": "metadata",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#metadata",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L893",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L894",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/metadata-app.test.js#L263-L332",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельное criterion-level подтверждение и применимая native-приёмка не выполнены. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 40,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Обе точки входа меняют один view ID; имя обновляется во вкладках и ссылках без нарушения маршрутизации.",
+        "Документация view поддерживает тот же процесс отмены/сохранения, что другие объекты; смена выбранного элемента не переносит текст на него."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App-level test reaches metadata through both tree and tab routes, checks the same view ID, and keeps documentation with its owner across cancel, selection change and Save. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3322,16 +3353,24 @@
       "title": "Редактор и просмотр Markdown-документации",
       "family": "metadata",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#metadata",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L929",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L930",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/documentation-markdown-app.test.js#L8-L14",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/documentation-markdown-app.test.js#L96-L109",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/documentation-markdown-app.test.js#L112-L164",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельное criterion-level подтверждение и применимая native-приёмка не выполнены. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 40,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Переключение Edit/View не меняет исходную строку; заголовки, списки и ссылки отображаются, пустой текст имеет понятное состояние.",
+        "Вставленный HTML не исполняет скрипты или команды; поведение Markdown в label и экспорте объявлено отдельно, а не зависит случайно от компонента браузера."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Tests cover exact Markdown source/no-op/Undo, inert HTML, headings, lists, empty state and parsed-link behavior. The export/report test declares documentation inclusion separately from plain labels and diagram export. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3379,16 +3418,23 @@
       "title": "Список всех использований концепта в представлениях",
       "family": "analysis",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L947",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L948",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/where-used-app.test.js#L29-L80",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/where-used-ui.test.js#L93-L99",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "The current source/JSDOM routes are pinned above; historical report/CI refs are not current acceptance. Keep acceptance-pending because installed Windows/native acceptance is UNRUN; closed_criteria stays empty.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Список различает view ID, путь папки и несколько occurrence IDs внутри одного view; одноимённые концепты не смешиваются.",
+        "Переход открывает view, выбирает нужное изображение и раскрывает его камерой; скрытие viewpoint объясняется, dirty и Undo не изменяются."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Current source/test evidence is pinned to exact main 1a8fe425af4e7eba9ef3044c3653a93a14741c46: source [where-used-ui.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/src/where-used-ui.js) (blob e415ff2298d1552837482d4531431fb51b1d38e8); tests [where-used-app.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/where-used-app.test.js) (blob f19cbb7d4f9fd65e3a02d2664e6219dbc4c86232), [where-used-ui.test.js](https://github.com/smart-tinker/arkita/blob/1a8fe425af4e7eba9ef3044c3653a93a14741c46/schemka-model-ui/test/where-used-ui.test.js) (blob b5849260b002cb60c7f84009e09cd74fb1f4f6d6). Current app tests cover exact view/folder/drawing identities, multiple uses, correct selection/focus/camera reveal, hidden-viewpoint explanation, stale/empty/cancel paths and unchanged bytes/history. Earlier report and CI refs in the retained evidence are historical; this source/JSDOM review is pinned to current main.  The retained implementation_prs values [29, 30, 33, 34, 35, 36, 37] are historical provenance only, not current criterion evidence. Status remains acceptance-pending; installed Windows/native acceptance is UNRUN and no closed criteria are added.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App and UI tests use duplicate names and multiple occurrences, expose exact view/folder/drawing IDs without hover, reveal/focus the exact drawing, and preserve dirty/history when the viewpoint hides it. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "implementation_prs": [
         29,
         30,
@@ -3416,16 +3462,24 @@
       "title": "Просмотр входящих и исходящих отношений объекта",
       "family": "analysis",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L956",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L957",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L90-L129",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L272-L316",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/relationship-diagnostics.test.js#L139-L149",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Source/DOM тесты есть; нативный UI не проверен. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Список верно различает вход/выход и самосвязи, показывает реальные IDs и работает для объекта без изображений.",
+        "Переход выбирает конкретное отношение; неподдерживаемые endpoint-конструкции не предлагаются как допустимые по аналогии с Archi 3.2."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Directed graph and app tests distinguish incoming/outgoing/self and relation-to-relation edges by exact ID, navigate to the selected relation and preserve bytes/history. Unsupported endpoint queries remain UNKNOWN rather than being offered as ALLOWED. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3949,16 +4003,28 @@
       "title": "Пользовательские свойства всех видов объектов",
       "family": "metadata",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#metadata",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L1127",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/editor.md#L1128",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/object-properties-app.test.js#L97-L156",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/object-properties-app.test.js#L275-L304",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/object-properties-app.test.js#L328-L336",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/metadata-app.test.js#L44-L70",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/metadata-app.test.js#L161-L261",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/metadata-app.test.js#L263-L332",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/context-properties-app.test.js#L20-L66",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Core проверяет все восемь; app-level UI matrix отдельно не связывает folder, visualNode и visualConnector. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 40,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Свободный текст, пустые значения и повторяющиеся имена сохраняются по объявленной схеме; если схема Arkita ограничивает повторы, переход требует явного решения, а не потери значений.",
+        "Удаляется выбранная запись выбранного объекта, а не одноимённые свойства всей модели; scope поля виден в инспекторе."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App tests cover owner scope across project/view/folder/semantic/drawing owners, duplicate and empty property rows, removal of one selected row, cancel and exact Undo/serialization. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4149,16 +4215,24 @@
       "title": "Навигатор связей всей модели",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L50",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L51",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L24-L55",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L90-L129",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L35-L83",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Это не отдельное окно Navigator; UX-эквивалентность ещё не подтверждена. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Концепты и связи вне текущего view также находятся; одинаковые имена различаются по ID.",
+        "Цикл и связь со связью не приводят к бесконечному раскрытию; направление и тип читаются без угадывания."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Whole-model graph and app tests cover objects beyond the active view, duplicate labels with exact IDs, directed edges, cycles, self-links and relation-to-relation links. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4180,16 +4254,22 @@
       "title": "Переход к соседу, назад и к исходному концепту",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L67",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L68",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L19-L34",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Back восстанавливает предыдущий корень и положение; Home возвращает к исходному.",
+        "Переходы не меняют модель, dirty и историю редактирования."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App test verifies Back restores the previous analysis root and camera, Home returns to the original root, and navigation leaves model bytes and edit history unchanged. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4211,16 +4291,23 @@
       "title": "Закрепление корня навигации",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L86",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L87",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L19-L34",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L320-L373",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "При pin смена выделения не меняет корень; снятие pin восстанавливает понятное следование.",
+        "Удаление закреплённого объекта показывает пустое состояние, без обращения к старому ID."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App tests verify pin/follow/unpin behavior and deleting a pinned root clears stale actions; one Undo restores exact serialized bytes. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4242,16 +4329,23 @@
       "title": "Добавление найденного концепта в представление",
       "family": "analysis",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L105",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L106",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L375-L481",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L149-L188",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Это preview/create-view, а не Navigator drag; подтвердить эквивалентность UX. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Создаются новые drawing ID, существующий concept ID сохраняется.",
+        "Связь добавляется только с разрешённым набором видимых концов; отмена не оставляет частичных рисунков."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App/core tests verify a new drawing reuses the existing concept ID, relationship creation is restricted to valid visible endpoints, cancellation is inert, and one Undo restores exact bytes. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4276,16 +4370,24 @@
       "title": "Граф окрестности выбранного концепта",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L124",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L125",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L24-L56",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L132-L141",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L35-L83",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Элемент, отношение и циклические структуры отображаются по устойчивым ID без дубликатов.",
+        "Перестройка аналитического графа не меняет сохранённые layout и Undo модели."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Core and app tests cover stable exact IDs for concepts, relations, junctions and cycles, with no duplicates; rebuilding/filtering the graph does not change saved layout or Undo history. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4311,16 +4413,23 @@
       "title": "Глубина графа окрестности",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L143",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L144",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L33-L80",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L177-L200",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Не заявлять производительность сверх установленного bounds. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Глубина 1 включает только непосредственных соседей; увеличение не теряет уже найденные.",
+        "Циклы, большие графы и отмена построения завершаются предсказуемо."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Core/app tests verify depth 1 and monotonic expansion, deterministic 256-item cap/truncation, cycle termination and worker cancellation preserving the previous completed graph. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4346,16 +4455,23 @@
       "title": "Фильтр окрестности по viewpoint",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L162",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L163",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L49-L83",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L132-L141",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Правила берутся из текущего профиля Arkita4, а не из списка типов3.2.",
+        "Сброс показывает полный граф; фильтр не удаляет данные и явно отмечает скрытие корня."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App/core tests derive viewpoint filtering from the active Arkita profile, show a hidden root, and restore the exact full result without model mutation. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4381,16 +4497,22 @@
       "title": "Фильтр окрестности по типам элементов",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L181",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L182",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L49-L83",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Фильтр работает по type ID и не смешивает подписи с одинаковыми именами.",
+        "Режим «Все» восстанавливает результат без редактирования модели."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App test filters by exact element type ID when labels collide and verifies All restores the exact result set without edits. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4416,16 +4538,23 @@
       "title": "Фильтр окрестности по типам отношений",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L200",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L201",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L132-L141",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L35-L83",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Отображаются только выбранные отношения и нужные им концы.",
+        "Смена фильтра сохраняет понятный корень; пустой результат объясняется."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Core/app tests restrict results to selected relationship types and dependent endpoints, explain hidden roots and restore the result on reset without model mutation. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4451,16 +4580,23 @@
       "title": "Входящие, исходящие или все отношения в графе",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L219",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L220",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L90-L129",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L35-L48",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Incoming и Outgoing проверяются на ориентированном тестовом графе, Both даёт их объединение.",
+        "Самоссылки и отношения к отношениям не пропадают."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Core/app tests assert exact Incoming and Outgoing sets on a directed graph and Both as their union, including self and relation-to-relation edges. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4486,16 +4622,23 @@
       "title": "Ортогональная маршрутизация аналитического графа",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L238",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L239",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/browser-analysis.mjs#L112-L208",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/browser-analysis.mjs#L216-L403",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Windows renderer alignment не проверен. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Переключение не меняет модельные концы и направления.",
+        "Маршруты и подписи остаются различимыми после масштабирования."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Renderer tests compare direct and orthogonal routes with exact relationship IDs, direction, endpoint geometry, label/accessibility state and self-loop. Fit, 400% and 2% snapshots check route identity and scale geometry; readable-text bounds are only required at readable scales. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4521,16 +4664,23 @@
       "title": "Повторная автоматическая раскладка окрестности",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L257",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L258",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/browser-analysis.mjs#L90-L110",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/browser-analysis.mjs#L183-L200",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Все узлы остаются доступны; повторный расчёт не меняет концепты.",
+        "При отмене расчёта сохраняется предыдущий законченный результат."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Browser tests exercise explicit layout and worker rebuild/cancel paths; completed graph/layout is retained on cancellation and model state remains unchanged. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4556,16 +4706,22 @@
       "title": "Экспорт аналитического графа в изображение",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L276",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L277",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/browser-analysis.mjs#L419-L474",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Native save dialog на установленном Windows build не проверен. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above. Native file-picker acceptance is also UNRUN.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Результат включает полный граф без обрезки и читаемую кириллицу.",
+        "Отмена выбора файла и ошибка записи не меняют модель."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Ubuntu Chromium renderer smoke checks a real SVG download for complete nodes/routes/labels inside the viewBox and Cyrillic text, plus cancelled and failed bridge writes with exact model bytes/history preserved. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4661,16 +4817,24 @@
       "title": "Контекстная справка о типе, объекте и viewpoint",
       "family": "analysis",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L335",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L336",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/context-hints-app.test.js#L17-L33",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/context-hints-app.test.js#L63-L75",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/src/context-hints-ui.js#L89-L124",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Справка согласована с выбранным type/profile ID и версией правил.",
+        "Недоказанное правило не выдаётся за нормативное; текст доступен с клавиатуры."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Context-hint tests cover catalogue types, object/tool/viewpoint content, profile/version and UNKNOWN wording, keyboard access and inert model state. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4694,16 +4858,23 @@
       "title": "Закрепление контекстной справки",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L352",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L353",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/context-hints-app.test.js#L35-L49",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/src/context-hints-ui.js#L109-L124",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Смена выделения не заменяет закреплённый текст.",
+        "Состояние pin видно; снятие закрепления снова следует текущему выбору."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Context-hint tests show pinned text remains unchanged across selection changes, expose pin state, then follow the latest selection after unpin without model mutation. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4757,16 +4928,23 @@
       "title": "Создание представления из выбранных элементов",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L390",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L391",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L607-L696",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L149-L188",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Концепты переиспользуются, рисунки получают новые ID; viewpoint применяет правила Arkita4.",
+        "Preview показывает исключения; создание и Undo охватывают всё новое view одним действием."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). The complete current app test at lines 607–696 previews viewpoint exclusions, checks Cancel preserves bytes/history, creates a view reusing concept IDs with fresh drawing IDs, and verifies one Undo restores exact bytes. The file has 697 lines; the test closes at line 696 (not 698). Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -4967,16 +5145,23 @@
       "title": "Запуск проверки и панель результатов",
       "family": "analysis",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L500",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L501",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L119-L143",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/src/model-analysis-ui.js#L368-L384",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Результат относится к конкретной ревизии; изменение модели помечает его устаревшим.",
+        "Ноль замечаний означает успех только запущенных правил, без заявления полной нормативной совместимости."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App/source tests bind quality results to the exact revision, mark them stale after a model change and disable stale actions; zero findings is described as success of the selected checks only, not normative completeness. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5030,16 +5215,26 @@
       "title": "Проверка допустимости отношений",
       "family": "analysis",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L536",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L537",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-profiles/src/index.js#L113-L137",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-profiles/src/index.js#L190-L205",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-profiles/test/concept-junction.test.js#L24-L102",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/relationship-diagnostics.test.js#L139-L177",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-quality-classes-app.test.js#L27-L63",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Текущий registry ограничен; нормативная полнота ArchiMate 4 остаётся UNKNOWN. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above. The tested permission registry is bounded; no full normative ArchiMate completeness is claimed.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Импортированные, циклические и relation-to-relation случаи проверяются одинаково.",
+        "UNKNOWN не становится разрешением; источник и версия каждого нормативного вывода доступны."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). The current registry and evaluator use a bounded verified profile. Tests cover 6,448 independently reviewed queries, 38 graph fixtures/89 scoped checks, cycles, relation endpoints, UNKNOWN and read-only assessment. This is bounded-profile evidence, not a claim of complete ArchiMate normative coverage. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5101,16 +5296,23 @@
       "title": "Поиск концептов и отношений без использований",
       "family": "analysis",
       "historical_status": "absent",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L580",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L581",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/src/model-graph.js#L211-L230",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/test/model-graph.test.js#L195-L209",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Счёт охватывает все view; невидимость из-за фильтра не считается отсутствием использования.",
+        "Результат является советом: удаление требует отдельного действия."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Core source/tests count concept use across every view, including viewpoint-hidden drawings, assert exact IDs and keep deletion as a separate user action. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5229,16 +5431,24 @@
       "title": "Объяснение замечания",
       "family": "analysis",
       "historical_status": "implemented-in-code",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L656",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L657",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-quality-classes-app.test.js#L27-L63",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/src/model-analysis-ui.js#L324-L365",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/relationship-diagnostics.test.js#L139-L177",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "Рекомендации по качеству отделены от нарушений целостности и недоказанной нотации.",
+        "Объяснение доступно с клавиатуры и не зависит от открытия отдельной панели."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App/UI tests separate quality recommendations from FORBIDDEN integrity findings and UNKNOWN notation; accessible actions navigate to exact target IDs without needing a separate panel. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5262,14 +5472,20 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L675",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L676",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/model-analysis-app.test.js#L133-L143",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/browser-analysis.mjs#L504-L514",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/src/model-analysis-ui.js#L368-L384",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-core/src/model-graph.js#L203-L205",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Local storage tests do not establish real process restart. The source keeps mandatory validation active, but no test combines advice disabled with invalid required data or a failed safe write. Both clauses remain pending.",
       "issue": 42,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). Tests show local preference persistence/reset and that the result reflects selected rules; source keeps mandatory validation before rule analysis. A real process restart and a direct failed-save case with advice disabled are not established. Keep pending. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -7242,19 +7458,19 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "schemka-model-ui/src/relationship-reference.js",
-        "schemka-model-ui/test/read-only-reference-gallery.test.js",
-        "schemka-model-ui/test/reference-gallery-app.test.js",
-        "https://github.com/smart-tinker/arkita/pull/422",
-        "https://github.com/smart-tinker/arkita/actions/runs/51326014213",
-        "https://github.com/smart-tinker/arkita/actions/runs/51326014216",
-        "https://github.com/smart-tinker/arkita/actions/runs/51326014226"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L1659",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/advanced.md#L1660",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/src/relationship-reference.js#L5-L25",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/read-only-reference-gallery.test.js#L13-L25",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/reference-gallery-app.test.js#L13-L24",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Source and JSDOM evidence now cover the read-only dialog, three outcomes, query controls and preservation of dirty/history/bytes. Installed Windows GUI acceptance is UNRUN, and the evidence does not establish complete normative ArchiMate/C260 coverage; keep acceptance-pending.",
+      "remaining": "The gallery shows the profile ID/version and provenance, but evidence does not bind each proven rule to a distinct ruleset version. Both clauses remain pending.",
       "issue": 42,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Reviewed on exact merged main 711b88f15f2eeba2752604fb1b054200c4e8b92f. PR #422 head b31057d16cab2d129759f5f6ae9ec7f1fcf40553, base dbb55b4e8f8710980e258b7113c0a8c30bfaf9a0; independent Model/Data source review PASS. The component and app-level JSDOM tests cover the evaluator outcomes, provenance, source/target/type queries and preservation of model files, history, dirty state, Undo/Redo and exact saved bytes. Exact CI 51326014213, CodeQL 51326014216 and Dependency Review 51326014226 passed. Both runners checked out merge cedfbadfec22511b9a737561ef00fdb3305d3170 with tree 7193ea9a11fc5bc76e5cfc668c6ff57b3014e492, equal to the tested head tree. Focused subtest 1114 passed on both; Ubuntu Chromium smoke passed, Windows renderer was skipped, and Windows NSIS verify/install-launch passed. Installed Windows GUI/native acceptance remains UNRUN. Historical inventory remains absent; current status is acceptance-pending and closed_criteria remains empty.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). The read-only gallery shares the current evaluator, lets the user choose source/target/relation, distinguishes ALLOWED/FORBIDDEN/UNKNOWN and exposes profile provenance. It does not establish a distinct version identifier for the proven rules themselves. Keep pending. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10083,16 +10299,21 @@
       "title": "Контекст результата «где используется»",
       "family": "analysis",
       "historical_status": "partial",
-      "current_status": "acceptance-pending",
+      "current_status": "accepted",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#analysis",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/docs/feature-corpus/extensions.md#L23",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/where-used-app.test.js#L29-L81",
+        "https://github.com/smart-tinker/arkita/blob/eba5fb1842d22b41376139d48794f16d602f5686/schemka-model-ui/test/where-used-ui.test.js#L93-L99",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+        "https://github.com/smart-tinker/arkita/actions/runs/51477288081"
       ],
-      "remaining": "Автоматический результат на exact SHA записан в отчёте; отдельная привязка assertion к критерию остаётся открытой. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed Windows GUI/native acceptance remains UNRUN; the Windows CI renderer step was skipped. Acceptance is limited to the exact-source and automated evidence above.",
       "issue": 42,
-      "closed_criteria": [],
+      "closed_criteria": [
+        "В совпадающих названиях видов показывать родительский путь, доступный и без hover. Переход ведёт к конкретному вхождению правильного concept ID; несколько вхождений в одном виде различимы. Переименование папки обновляет путь, не меняя идентичности модели."
+      ],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "Exact current-main source/test review at eba5fb1842d22b41376139d48794f16d602f5686 (tree a410bd21005bd3fc4dbb602904827338d2305ab4). App/UI tests show parent path without hover for same-name views, navigate to the exact occurrence ID, distinguish repeated occurrences, and preserve identity when a folder is renamed. Required CI 51477288014 succeeded on Ubuntu and Windows; Ubuntu Chromium renderer smoke passed, Windows renderer smoke was skipped, and Windows NSIS verification/install-launch passed. CodeQL 51477288081 succeeded.",
       "source": "docs/feature-corpus/extensions.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -11415,5 +11636,69 @@
     "alias": "A-EDITOR-126 remains alias of A-ADV-020",
     "pr_324_merge": "f1fe30b85d760fa2dd56cbf42fce95907fc7e3df",
     "pr_327_merge": "03b5aab36509b9b38b987e9cb6ec3b60572f9c57"
+  },
+  "issue9_group9_update": {
+    "updated_at": "2026-12-24",
+    "issue": 9,
+    "group": 9,
+    "review_base": "eba5fb1842d22b41376139d48794f16d602f5686",
+    "review_tree": "a410bd21005bd3fc4dbb602904827338d2305ab4",
+    "scope": "Criterion-level exact-source and automated evidence update for the 32 issue #9/group 9 records only. Accept only complete verbatim clauses; preserve historical_status, previous_inventory, unrelated records, ID order, Windows fields, exclusions and aliases.",
+    "candidate_records": 32,
+    "accepted_records": 29,
+    "accepted_clauses": 57,
+    "pending_records": 3,
+    "pending_clauses": 6,
+    "accepted_ids": [
+      "A-EDITOR-025",
+      "A-EDITOR-092",
+      "A-EDITOR-094",
+      "A-EDITOR-096",
+      "A-EDITOR-100",
+      "A-EDITOR-102",
+      "A-EDITOR-103",
+      "A-EDITOR-122",
+      "A-ADV-001",
+      "A-ADV-002",
+      "A-ADV-003",
+      "A-ADV-004",
+      "A-ADV-005",
+      "A-ADV-006",
+      "A-ADV-007",
+      "A-ADV-008",
+      "A-ADV-009",
+      "A-ADV-010",
+      "A-ADV-011",
+      "A-ADV-012",
+      "A-ADV-013",
+      "A-ADV-016",
+      "A-ADV-017",
+      "A-ADV-019",
+      "A-ADV-025",
+      "A-ADV-027",
+      "A-ADV-029",
+      "A-ADV-033",
+      "A-EXT-003"
+    ],
+    "pending_ids": [
+      "A-EDITOR-009",
+      "A-ADV-034",
+      "A-ADV-086"
+    ],
+    "pending_reasons": {
+      "A-EDITOR-009": "Examples and semantic hints are sampled; the full Arkita4 versus ArchiMate 3.2 wording boundary is not established.",
+      "A-ADV-034": "Local storage tests do not establish real process restart; no direct invalid-required-data/failed-safe-write case with advice disabled.",
+      "A-ADV-086": "Displayed profile version/provenance does not establish a distinct version binding for each proven rule."
+    },
+    "records": 339,
+    "unchanged_neighbor_records": 307,
+    "windows_fields": "All 339 windows_acceptance values preserved; all 32 candidate records remain unrun.",
+    "global_windows": {
+      "pass": 26,
+      "unrun": 313
+    },
+    "main_ci_run": "https://github.com/smart-tinker/arkita/actions/runs/51477288014",
+    "main_codeql_run": "https://github.com/smart-tinker/arkita/actions/runs/51477288081",
+    "result": "29 records close 57 full literal clauses at current source/test scope. Three records remain acceptance-pending with closed_criteria empty. Exact main CI and CodeQL passed. Ubuntu Chromium renderer smoke passed; Windows renderer was skipped. Windows CI NSIS verification/install-launch passed but is not installed native GUI acceptance. No userVM acceptance is claimed."
   }
 }
