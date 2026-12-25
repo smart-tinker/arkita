@@ -205,7 +205,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     const group = [...canvas.querySelectorAll('[data-kind][data-id]')].find(candidate =>
       candidate.dataset.kind === ref.kind && candidate.dataset.id === ref.id &&
       (line ? candidate.querySelector('.line') : candidate.querySelector('.custom-drawing-shape,.node-box,.junction-core,.drawing-image')));
-    let paint, caption;
+    let paint, caption, label;
     if (group) {
       const probe = group.cloneNode(true), host = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       probe.classList.remove('selected'); probe.removeAttribute('aria-pressed'); probe.removeAttribute('data-id');
@@ -213,7 +213,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
       try {
         const shape = [...probe.querySelectorAll(line ? '.line' : '.custom-drawing-shape,.node-box,.junction-core')]
           .find(candidate => candidate.style.display !== 'none' && !candidate.closest('.legend-type-symbol'));
-        const label = probe.querySelector('.visual-caption-text,.relationship-label,.node-title,.junction-caption');
+        label = probe.querySelector('.visual-caption-text,.relationship-label,.node-title,.junction-caption');
         const view = canvas.ownerDocument.defaultView;
         paint = shape && view.getComputedStyle(shape); caption = label && view.getComputedStyle(label);
       } finally { host.remove(); }
