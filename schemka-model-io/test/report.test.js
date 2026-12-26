@@ -81,6 +81,7 @@ test('legacy and built-in report styles share content and print behavior', () =>
   assert.ok(standard.includes('data-report-style="standard"'));
   assert.ok(compact.includes('data-report-style="compact"'));
   assert.ok(compact.includes('body[data-report-style="compact"] section{margin:20px 0}'));
+  assert.ok(compact.includes('@media print{body[data-report-style="compact"] header,body[data-report-style="compact"] main,body[data-report-style="compact"] footer{padding:0}}'));
   assert.ok(!standard.includes('body[data-report-style="compact"]'));
   for (const style of ['unsupported', '', null, {}]) assert.throws(() => readReportTemplate(JSON.stringify({ ...legacy, style })));
   assert.throws(() => readReportTemplate(JSON.stringify({ ...legacy, css: 'body{display:none}' })));
