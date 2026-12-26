@@ -454,7 +454,7 @@ async function verifyClipboardImageScale(browser,url) {
       assert.equal(await highDpi.locator('#undo').isDisabled(),true,'high-DPI copy creates no model history');
       assert.equal(await highDpi.locator('#file-state').getAttribute('data-dirty'),'false','high-DPI copy leaves the model clean');
     } finally { await highDpi.close(); }
-    console.log('PASS: Chromium diagram clipboard scale · logical 100%, 150%, 200% preview equals actual clipboard PNG IHDR and PNG export files at 100%/200%, with 150% clipboard and DPR 1/2; model bytes and history unchanged');
+    console.log('PASS: Chromium diagram clipboard scale · logical 100%, 150%, 200% preview equals actual clipboard PNG IHDR and PNG export files at 100%/200%, with 150% clipboard and DPR 1/2; model remains clean and history unchanged');
   } finally { await page.close(); }
 }
 
