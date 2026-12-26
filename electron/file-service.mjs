@@ -9,7 +9,7 @@ import { updateNativeDirectory, recoverNativeDirectory } from './directory-updat
 import { projectFileName, readProjectFile, serializeProjectFile } from '../schemka-model-io/src/project-file.js';
 import { outlineTextRuns } from './text-outline-service.mjs';
 import { validateExchangeXml } from './xml-validator.mjs';
-import { readExternalFiles, saveExternalFiles } from './external-files.mjs';
+import { readExternalFiles, saveExternalFiles, inspectExternalTarget, writeExternalFile, validateExternalName } from './external-files.mjs';
 import { assertSvgExport } from '../schemka-model-ui/src/svg-export.js';
 
 const tokenOK = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
@@ -58,7 +58,7 @@ export function createFileService({ window, dialog, read = readProject, write = 
   hostActions,
   readDirectory = readNativeDirectory, writeDirectory = createNativeDirectory,
   updateDirectory = updateNativeDirectory, recoverDirectory = recoverNativeDirectory }) {
-  let busy = false, documentToken = null, binding = null, fileBinding = null, candidate = null, directoryGeneration = 0;
+  let busy = false, documentToken = null, binding = null, fileBinding = null, candidate = null, directoryGeneration = 0, reportPlan = null, reportGeneration = 0;
   const issues = new Map();
   const summary = () => ({ generation: directoryGeneration, binding: binding ? { id: binding.id, name: path.basename(binding.snapshot.guard.root), documentToken: binding.documentToken, blocked: issues.has(binding.snapshot.guard.root), requiresSaveAs: binding.sourceVersion < FORMAT_VERSION } : null,
     file: fileBinding ? { id: fileBinding.id, name: path.basename(fileBinding.snapshot.path), documentToken: fileBinding.documentToken, blocked: fileBinding.blocked, requiresSaveAs: fileBinding.sourceVersion < FORMAT_VERSION } : null,
@@ -228,7 +228,155 @@ export function createFileService({ window, dialog, read = readProject, write = 
     return { ...metadata, name: opened.name, bytes: opened.bytes,
       ...(token === undefined ? {} : { candidate: propose(opened.snapshot, token, 'open', 'file') }) };
   }
+  function reportCurrent(token, generation = reportGeneration) {
+    if (typeof window.isDestroyed === 'function' && window.isDestroyed()) fail('DOCUMENT_STALE', 'Окно модели уже закрыто.');
+    adopt(token);
+    if (generation !== reportGeneration) fail('DOCUMENT_STALE', 'Модель изменилась во время подготовки отчёта.');
+  }
+  function reportMessage(error) {
+    const messages = {
+      EXTERNAL_EXISTS: 'Файл появился после выбора. Arkita его не перезаписала. Повторите экспорт с другим именем.',
+      EXTERNAL_NAME: 'Имя файла отчёта недопустимо.', EXTERNAL_SIZE: 'Размер отчёта превышает допустимый предел.',
+      DIRECTORY_CHANGED: 'Каталог назначения изменился. Повторите экспорт в другом месте.',
+      DIRECTORY_TYPE: 'Выберите обычный каталог без ссылок.', FILE_OWNED: 'Назначение принадлежит открытой модели. Выберите отдельный файл.',
+      DIRECTORY_OWNED: 'Назначение принадлежит открытой модели. Выберите отдельный файл.',
+      DOCUMENT_STALE: 'Модель изменилась. Подготовьте отчёт заново.', FILE_SESSION: 'Модель изменилась. Подготовьте отчёт заново.',
+      PRINT_UNAVAILABLE: 'Экспорт PDF сейчас недоступен.', PRINT_CANCELLED: 'Создание PDF отменено.',
+      REPORT_PLAN: 'План экспорта больше не действует. Подготовьте отчёт заново.',
+    };
+    return messages[error?.code] || 'Не удалось подготовить или записать отчёт. Проверьте доступность выбранного места.';
+  }
+  async function reportTargetKey(target) {
+    const resolved = path.join(await fs.realpath(path.dirname(target)), path.basename(target));
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  }
+  async function reportRetry(token, generation, message) {
+    const result = await dialog.showMessageBox(window, { type: 'warning', title: 'Экспорт отчёта', message,
+      detail: 'Выберите другое имя или отмените подготовку.',
+      buttons: ['Выбрать другое имя', 'Отменить экспорт'], defaultId: 0, cancelId: 1, noLink: true });
+    reportCurrent(token, generation);
+    return result.response === 0;
+  }
+  async function protectReportTarget(target, token, generation) {
+    reportCurrent(token, generation);
+    await assertDestination(target); reportCurrent(token, generation);
+    rescueTarget(target);
+    const currentBinding = binding, currentFile = fileBinding;
+    if (currentBinding) await exportTarget(target, currentBinding.snapshot.guard.root);
+    else if (issues.size) await exportTarget(target);
+    reportCurrent(token, generation);
+    await protectModelFile(target, currentFile?.snapshot); reportCurrent(token, generation);
+    if (currentBinding?.sourceVersion < FORMAT_VERSION) {
+      await protectSourceDirectory(target, currentBinding.snapshot); reportCurrent(token, generation);
+    }
+    if (binding !== currentBinding || fileBinding !== currentFile) fail('FILE_SESSION', 'Модель изменилась во время подготовки отчёта.');
+  }
+  function reportSuggestedName(value, format) {
+    if (typeof value !== 'string' || !value.trim()) fail('EXTERNAL_NAME', 'Имя файла отчёта недопустимо.');
+    const withExtension = value.toLowerCase().endsWith(`.${format}`) ? value : `${value}.${format}`;
+    return validateExternalName(withExtension, format);
+  }
+  function prepareReportExport(event, targets, suggestedNames, token) {
+    if (trustedSender(event, window)) reportPlan = null;
+    return run(event, async () => {
+      const generation = reportGeneration;
+      try {
+        reportCurrent(token, generation);
+        if (!Array.isArray(targets) || !targets.length || targets.length > 2 || targets.some(format => !['html', 'pdf'].includes(format)) || new Set(targets).size !== targets.length) fail('REPORT_FORMAT', 'Выберите HTML, PDF или оба формата.');
+        if (!suggestedNames || typeof suggestedNames !== 'object' || Array.isArray(suggestedNames) || Object.keys(suggestedNames).some(format => !['html', 'pdf'].includes(format))) fail('REPORT_NAME', 'Некорректные имена отчёта.');
+        const selected = [], used = new Set();
+        for (const format of targets) {
+          const defaultPath = reportSuggestedName(suggestedNames[format], format);
+          let destination = null;
+          while (!destination) {
+            const result = await dialog.showSaveDialog(window, { title: format === 'html' ? 'Сохранить HTML-отчёт' : 'Сохранить PDF-отчёт',
+              defaultPath, filters: [{ name: format === 'html' ? 'HTML-отчёт' : 'PDF-документ', extensions: [format] }], properties: ['dontAddToRecent'] });
+            reportCurrent(token, generation);
+            if (result.canceled || !result.filePath) return { status: 'cancelled', format };
+            if (!path.isAbsolute(result.filePath)) fail('REPORT_TARGET', 'Выберите файл через системное окно сохранения.');
+            let inspected;
+            try { inspected = await inspectExternalTarget(result.filePath, format); }
+            catch (error) {
+              if (error.code !== 'EXTERNAL_NAME') throw error;
+              if (!await reportRetry(token, generation, 'Имя файла недопустимо для выбранного формата. Выберите другое имя или отмените экспорт.')) return { status: 'cancelled', format };
+              continue;
+            }
+            reportCurrent(token, generation);
+            if (inspected.exists) {
+              if (!await reportRetry(token, generation, 'Файл с таким именем уже существует. Выберите другое имя или отмените экспорт.')) return { status: 'cancelled', format };
+              continue;
+            }
+            const key = await reportTargetKey(inspected.target); reportCurrent(token, generation);
+            if (used.has(key)) {
+              if (!await reportRetry(token, generation, 'Это назначение уже выбрано для другого формата. Выберите другое имя или отмените экспорт.')) return { status: 'cancelled', format };
+              continue;
+            }
+            await protectReportTarget(inspected.target, token, generation);
+            destination = { format, target: inspected.target, name: inspected.name, guard: inspected.guard, key };
+          }
+          used.add(destination.key); selected.push(destination);
+        }
+        reportCurrent(token, generation);
+        const id = randomUUID(); reportPlan = { id, token, generation, targets: selected };
+        return { status: 'ready', planId: id, targets: selected.map(({ format, name }) => ({ format, name })) };
+      } catch (error) {
+        reportPlan = null;
+        throw Object.assign(Error(reportMessage(error)), { code: error.code || 'REPORT_EXPORT' });
+      }
+    });
+  }
+  function completeReportExport(event, planId, html, token) {
+    return run(event, async () => {
+      reportCurrent(token);
+      const plan = reportPlan;
+      if (!plan || plan.id !== planId || plan.token !== token) fail('REPORT_PLAN', 'План экспорта больше не действует. Подготовьте отчёт заново.');
+      reportPlan = null;
+      const generation = plan.generation;
+      reportCurrent(token, generation);
+      if (typeof html !== 'string' || !html.length) fail('REPORT_HTML', 'Не удалось сформировать HTML-отчёт.');
+      const htmlBytes = new TextEncoder().encode(html);
+      if (!htmlBytes.length || htmlBytes.byteLength > 64 * 1024 * 1024) fail('EXTERNAL_SIZE', 'Размер отчёта превышает допустимый предел.');
+      if (Buffer.from(html, 'utf8').toString('utf8') !== html) fail('REPORT_HTML', 'Текст HTML-отчёта некорректен.');
+      let pdfBytes = null, pdfFailure = null;
+      if (plan.targets.some(target => target.format === 'pdf')) {
+        try {
+          if (!printDocument?.reportPdf) fail('PRINT_UNAVAILABLE', 'Экспорт PDF сейчас недоступен.');
+          const printed = await printDocument.reportPdf(window, html, () => reportCurrent(token, generation));
+          reportCurrent(token, generation);
+          if (printed.status === 'cancelled') fail('PRINT_CANCELLED', 'Создание PDF отменено.');
+          if (printed.status !== 'prepared' || !(printed.bytes instanceof Uint8Array)) fail(printed.code || 'REPORT_PDF', 'Не удалось создать PDF отчёта.');
+          pdfBytes = printed.bytes;
+        } catch (error) { pdfFailure = error; }
+      }
+      const results = [];
+      for (const target of plan.targets) {
+        if (target.format === 'pdf' && pdfFailure) {
+          results.push({ format: 'pdf', status: pdfFailure.code === 'PRINT_CANCELLED' ? 'cancelled' : 'failed', name: target.name, code: pdfFailure.code || 'REPORT_PDF', message: reportMessage(pdfFailure) });
+          continue;
+        }
+        try {
+          reportCurrent(token, generation);
+          await protectReportTarget(target.target, token, generation);
+          const saved = await writeExternalFile({ target: target.target, kind: target.format,
+            bytes: target.format === 'html' ? htmlBytes : pdfBytes, guard: target.guard,
+            current: () => reportCurrent(token, generation) });
+          results.push({ format: target.format, status: 'saved', name: saved.name });
+        } catch (error) {
+          results.push({ format: target.format, status: error.code === 'PRINT_CANCELLED' ? 'cancelled' : 'failed',
+            name: target.name, code: error.code || 'REPORT_EXPORT', message: reportMessage(error) });
+        }
+      }
+      return { status: 'complete', results };
+    });
+  }
+  function cancelReportExport(event, planId, token) {
+    if (!trustedSender(event, window)) return { status: 'error', code: 'IPC_SENDER', message: 'Недопустимый источник запроса.' };
+    if (!tokenOK(token) || typeof planId !== 'string') return { status: 'error', code: 'REPORT_PLAN', message: 'План экспорта недействителен.' };
+    if (reportPlan?.id === planId && reportPlan.token === token) { reportPlan = null; return { status: 'cancelled' }; }
+    return { status: 'stale' };
+  }
   return Object.freeze({
+    closed() { reportPlan = null; reportGeneration++; },
     documentLocation: (event, token) => run(event, async () => { adopt(token); return { status: 'ok', path: fileBinding?.documentToken === token ? fileBinding.snapshot.path : binding?.documentToken === token ? binding.snapshot.guard.root : null }; }),
     get busy() { return busy; },
     get documentToken() { return documentToken; },
@@ -247,6 +395,7 @@ export function createFileService({ window, dialog, read = readProject, write = 
     // This synchronous acknowledgment also invalidates late I/O while a different document commits.
     documentChanged(event, previous, current, candidateId = null) {
       if (!trustedSender(event, window)) return { status: 'error', code: 'IPC_SENDER' };
+      reportPlan = null; reportGeneration++;
       try {
         adopt(previous); if (!tokenOK(current)) fail('DIRECTORY_SESSION', 'Некорректная файловая сессия.');
         if (candidateId !== null) {
@@ -317,6 +466,9 @@ export function createFileService({ window, dialog, read = readProject, write = 
       issues.delete(target.root); directoryGeneration++;
       return { status: 'recovered', name: path.basename(target.root), warning: result.warning, boundBytes, boundToken, boundId };
     }),
+    prepareReportExport,
+    completeReportExport,
+    cancelReportExport,
     printView: (event, svg, options, token) => run(event, async () => {
       if (!printDocument) fail('PRINT_UNAVAILABLE', 'Печать недоступна.');
       adopt(token); const result = await printDocument(window, svg, options, false, () => adopt(token)); adopt(token); return result;

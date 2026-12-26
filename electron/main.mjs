@@ -104,7 +104,7 @@ async function createDocument(initial = { kind: 'new' }) {
     child.once('closed', () => canvasPaneWindows.delete(child));
   });
   next.on('focus', () => { window = next; });
-  next.once('closed', () => { clip.closed(record); palettes.closed(record); catalogs.closed(record); helpWindows.closed(record); if (window === next) window = documents.records.at(-1)?.window; });
+  next.once('closed', () => { record.files.closed(); clip.closed(record); palettes.closed(record); catalogs.closed(record); helpWindows.closed(record); if (window === next) window = documents.records.at(-1)?.window; });
   installWindowGuards(next, dialog, {
     get busy() { return record.files.busy || record.git.busy || record.openBusy; },
     get hasDirectoryIssue() { return record.files.hasDirectoryIssue; },
@@ -183,6 +183,9 @@ handle('outline-text', (record, event, runs, token) => record.files.outlineText(
 handle('validate-exchange-xml', (record, event, bytes, token) => record.files.validateExchangeXml(event, bytes, token));
 handle('read-external-files', (record, event, kind, token) => record.files.readExternalFiles(event, kind, token));
 handle('save-external-files', (record, event, kind, records, token) => record.files.saveExternalFiles(event, kind, records, token));
+handle('prepare-report-export', (record, event, targets, names, token) => record.files.prepareReportExport(event, targets, names, token));
+handle('complete-report-export', (record, event, planId, html, token) => record.files.completeReportExport(event, planId, html, token));
+handle('cancel-report-export', (record, event, planId, token) => record.files.cancelReportExport(event, planId, token));
 handle('read-team-profile', async () => { try { return await readStartupTeamProfile(); } catch (error) { return { status: 'error', code: error.code || 'TEAM_PROFILE', message: error.message }; } });
 handle('document-location', (record, event, token) => record.files.documentLocation(event, token));
 handle('app-info', () => ({ status: 'ok', version: app.getVersion() }));

@@ -173,5 +173,7 @@ test('print-only window receives validated static tiled document, disabled JS, e
     isDestroyed() { return false; } destroy() { destroyed++; }
   }
   const print = createPrintService({ BrowserWindow: PrintWindow, session: local }); assert.equal((await print(owner, svg, { scale: 200 })).status, 'printed'); assert.equal((await print(owner, svg, { scale: 200 }, true)).pages, 4); assert.equal(created, destroyed);
-  await assert.rejects(() => print(owner, '<svg onload="bad()"/>', {})); assert.equal(created, 2);
+  const report = '<!doctype html><html><body><section id="summary">Summary</section><section id="views">View</section><section id="elements">Elements</section><section id="notes">Notes</section></body></html>';
+  const reportResult = await print.reportPdf(owner, report); assert.equal(reportResult.status, 'prepared'); assert.equal(html, report); assert.equal(reportResult.bytes.toString(), '%PDF-1.7\n'); assert.equal(created, destroyed);
+  await assert.rejects(() => print(owner, '<svg onload="bad()"/>', {})); assert.equal(created, 3);
 });
