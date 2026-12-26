@@ -119,11 +119,12 @@ async function saveAs(f, record, target) {
 }
 
 test('recovery refuses mutation when a hard-link alias is owned by an open model', async t => {
-  const f = await fixture(t), before = createProject('Before recovery'), after = structuredClone(before);
-  after.project.name = 'After recovery';
-  const ownerPath = await f.write('owner-hardlink.arkita', before);
+  const f = await fixture(t), after = createProject('After recovery');
+  const afterBytes = Buffer.from(serializeProjectFile(after));
+  const ownerPath = await f.write('owner-hardlink.arkita', after), ownerBytes = await fs.readFile(ownerPath);
+  assert.deepEqual(ownerBytes, afterBytes);
   await f.registry.open(ownerPath); const owner = f.registry.records[0]; await bindInitial(owner);
-  const target = path.join(f.root, 'target.arkita'), afterBytes = serializeProjectFile(after);
+  const target = path.join(f.root, 'target.arkita');
   const interruptedSave = await interrupted(target, afterBytes, true);
   const marker = await fs.readFile(interruptedSave.recoveryMarkerPath), journal = await fs.readFile(path.join(interruptedSave.transactionPath, 'journal.json'));
   await assert.rejects(fs.lstat(target), { code: 'ENOENT' });
@@ -131,9 +132,8 @@ test('recovery refuses mutation when a hard-link alias is owned by an open model
   const ownerIdentity = await fs.stat(ownerPath, { bigint: true }), targetIdentity = await fs.stat(target, { bigint: true });
   assert.equal(ownerIdentity.dev, targetIdentity.dev); assert.equal(ownerIdentity.ino, targetIdentity.ino);
   assert.equal(targetIdentity.nlink, 2n);
-  const ownerBytes = Buffer.from(serializeProjectFile(before));
-  assert.deepEqual(await fs.readFile(ownerPath), ownerBytes);
-  assert.deepEqual(await fs.readFile(target), ownerBytes);
+  assert.deepEqual(await fs.readFile(ownerPath), afterBytes);
+  assert.deepEqual(await fs.readFile(target), afterBytes);
 
   const requesterPath = await f.write('requester.arkita'), requesterBytes = await fs.readFile(requesterPath);
   await f.registry.open(requesterPath); const requester = f.registry.records[1];
@@ -141,11 +141,11 @@ test('recovery refuses mutation when a hard-link alias is owned by an open model
   const result = await f.registry.pick(requester);
   assert.equal(result.status, 'focused'); assert.equal(f.registry.records.length, 2);
   assert.ok(owner.window.focused >= 2); assert.equal(f.messages.length, 0);
-  assert.deepEqual(await fs.readFile(ownerPath), ownerBytes);
-  assert.deepEqual(await fs.readFile(target), ownerBytes);
+  assert.deepEqual(await fs.readFile(ownerPath), afterBytes);
+  assert.deepEqual(await fs.readFile(target), afterBytes);
   assert.deepEqual(await fs.readFile(requesterPath), requesterBytes);
   assert.deepEqual(await fs.readFile(interruptedSave.recoveryMarkerPath), marker);
-  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'after.bin')), Buffer.from(afterBytes));
+  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'after.bin')), afterBytes);
   assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'journal.json')), journal);
 });
 test('recovery refuses a target contained by an open native model directory', async t => {
