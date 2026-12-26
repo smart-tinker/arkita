@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { createDocumentRegistry, launchFiles } from '../document-registry.mjs';
 import { createFileService, prepareFileOpen } from '../file-service.mjs';
@@ -120,25 +121,33 @@ async function saveAs(f, record, target) {
 test('recovery refuses mutation when a hard-link alias is owned by an open model', async t => {
   const f = await fixture(t), before = createProject('Before recovery'), after = structuredClone(before);
   after.project.name = 'After recovery';
-  const target = await f.write('target.arkita', before), afterBytes = serializeProjectFile(after);
-  const interruptedSave = await interrupted(target, afterBytes);
-  const marker = await fs.readFile(interruptedSave.recoveryMarkerPath);
-  const alias = path.join(f.root, 'owner-hardlink.arkita'); await fs.link(target, alias);
-  await f.registry.open(alias); const owner = f.registry.records[0]; await bindInitial(owner);
-  const requesterPath = await f.write('requester.arkita'), requesterBytes = await fs.readFile(requesterPath); await f.registry.open(requesterPath); const requester = f.registry.records[1];
+  const ownerPath = await f.write('owner-hardlink.arkita', before);
+  await f.registry.open(ownerPath); const owner = f.registry.records[0]; await bindInitial(owner);
+  const target = path.join(f.root, 'target.arkita'), afterBytes = serializeProjectFile(after);
+  const interruptedSave = await interrupted(target, afterBytes, true);
+  const marker = await fs.readFile(interruptedSave.recoveryMarkerPath), journal = await fs.readFile(path.join(interruptedSave.transactionPath, 'journal.json'));
+  await assert.rejects(fs.lstat(target), { code: 'ENOENT' });
+  await fs.link(ownerPath, target);
+  const ownerIdentity = await fs.stat(ownerPath, { bigint: true }), targetIdentity = await fs.stat(target, { bigint: true });
+  assert.equal(ownerIdentity.dev, targetIdentity.dev); assert.equal(ownerIdentity.ino, targetIdentity.ino);
+  assert.equal(targetIdentity.nlink, 2n);
+  const ownerBytes = Buffer.from(serializeProjectFile(before));
+  assert.deepEqual(await fs.readFile(ownerPath), ownerBytes);
+  assert.deepEqual(await fs.readFile(target), ownerBytes);
+
+  const requesterPath = await f.write('requester.arkita'), requesterBytes = await fs.readFile(requesterPath);
+  await f.registry.open(requesterPath); const requester = f.registry.records[1];
   f.picks.push({ canceled: false, filePaths: [interruptedSave.recoveryMarkerPath] }); f.chooseMessage(2);
   const result = await f.registry.pick(requester);
   assert.equal(result.status, 'focused'); assert.equal(f.registry.records.length, 2);
   assert.ok(owner.window.focused >= 2); assert.equal(f.messages.length, 0);
-  assert.equal(owner.files.location.identity.dev, (await fs.stat(target, { bigint: true })).dev);
-  assert.equal(owner.files.location.identity.ino, (await fs.stat(target, { bigint: true })).ino);
-  assert.deepEqual(await fs.readFile(target), Buffer.from(serializeProjectFile(before)));
+  assert.deepEqual(await fs.readFile(ownerPath), ownerBytes);
+  assert.deepEqual(await fs.readFile(target), ownerBytes);
   assert.deepEqual(await fs.readFile(requesterPath), requesterBytes);
   assert.deepEqual(await fs.readFile(interruptedSave.recoveryMarkerPath), marker);
-  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'before.bin')), Buffer.from(serializeProjectFile(before)));
   assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'after.bin')), Buffer.from(afterBytes));
+  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'journal.json')), journal);
 });
-
 test('recovery refuses a target contained by an open native model directory', async t => {
   const f = await fixture(t), before = createProject('Directory model'), after = structuredClone(before);
   after.project.name = 'Recovered directory model';
@@ -251,23 +260,28 @@ test('parentless launch adapter, requester JSON open and target recovery keep a 
 
   const before = createProject('Before recovery'), after = structuredClone(before);
   after.project.name = 'After recovery';
-  const target = await f.write('target.arkita', before), afterBytes = serializeProjectFile(after);
+  const target = await f.write('target.arkita', before), beforeBytes = Buffer.from(serializeProjectFile(before)), afterBytes = serializeProjectFile(after);
   const interruptedSave = await interrupted(target, afterBytes);
+  const marker = await fs.readFile(interruptedSave.recoveryMarkerPath);
+  const journalPath = path.join(interruptedSave.transactionPath, 'journal.json'), journal = await fs.readFile(journalPath);
+  assert.deepEqual(await fs.readFile(target), beforeBytes, 'the failed save leaves the original .arkita bytes in place');
   const shown = deferred(), choose = deferred();
   let recoveryOptions;
-  f.chooseMessage((_window, options) => {
-    recoveryOptions = options;
+  f.chooseMessage((...args) => {
+    assert.equal(args.length, 1, 'startup recovery uses the parentless native dialog overload');
+    recoveryOptions = args[0];
     shown.resolve();
     return choose.promise;
   });
   f.picks.push({ canceled: false, filePaths: [interruptedSave.recoveryMarkerPath] });
-  const selecting = f.registry.pick(requester);
+  const selecting = f.registry.open(target, 'file', null);
   await shown.promise;
 
+  await assert.rejects(f.registry.assertAvailable(target, requester), error => error.code === 'DOCUMENT_OPEN');
   let directSettled = false;
-  const direct = f.registry.open(target, 'file', null).then(result => { directSettled = true; return result; });
+  const direct = f.registry.open(target, 'file', requester).then(result => { directSettled = true; return result; });
   await Promise.resolve();
-  assert.equal(directSettled, false, 'a parentless repeat waits while requester recovery owns the target');
+  assert.equal(directSettled, false, 'a requester repeat waits while parentless recovery owns the target');
   const finishIndex = recoveryOptions.buttons.indexOf('Завершить сохранение');
   assert.ok(finishIndex >= 0);
   choose.resolve(finishIndex);
@@ -276,7 +290,9 @@ test('parentless launch adapter, requester JSON open and target recovery keep a 
   assert.equal((await direct).status, 'focused');
   const owners = f.registry.records.filter(record => record.files.location?.path === target || record.initial?.location?.path === target);
   assert.equal(owners.length, 1);
-  assert.equal(f.messages.length, 1, 'only the requester recovery dialog was shown');
+  assert.equal(f.messages.length, 1, 'one parentless recovery dialog was shown');
   assert.deepEqual(await fs.readFile(target), Buffer.from(afterBytes));
   await assert.rejects(fs.lstat(interruptedSave.recoveryMarkerPath), { code: 'ENOENT' });
+  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'after.bin')), Buffer.from(afterBytes));
+  assert.deepEqual(await fs.readFile(journalPath), journal);
 });
