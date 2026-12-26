@@ -63,7 +63,10 @@ test('cancelled or replaced report preparation leaves no usable plan; generation
   const completed = await f.service.completeReportExport(f.event, pdfPlan.planId, '<html><body><section>All sections</section></body></html>', f.session.documentToken);
   assert.equal(completed.results[0].status, 'failed'); assert.equal(completed.results[0].code, 'PRINT_FAILED');
   assert.equal(await fs.readFile(first).then(() => true, () => false), false); assert.equal(await fs.readFile(path.join(f.parent, 'report.html'), 'utf8').then(value => value === '<html></html>', () => false), false);
+  pick = path.join(f.parent, 'closing.html');
+  f.messageResponse(1); // Any unexpected retry cancels and makes the assertions below fail instead of looping.
   const closing = await f.service.prepareReportExport(f.event, ['html'], { html: 'closing.html' }, f.session.documentToken);
+  assert.equal(closing.status, 'ready'); assert.equal(f.messages.length, 0, 'valid HTML destination should not prompt for a retry');
   f.service.closed(); assert.equal((await f.service.completeReportExport(f.event, closing.planId, '<html></html>', f.session.documentToken)).code, 'REPORT_PLAN');
 });
 
@@ -86,11 +89,16 @@ test('report export enforces the UTF-8 byte limit before creating an encoded buf
   const prepared = await f.service.prepareReportExport(f.event, ['html'], { html: 'oversized.html' }, f.session.documentToken);
   assert.equal(prepared.status, 'ready'); assert.equal(picked, true);
   const html = 'я'.repeat(32 * 1024 * 1024 + 1);
-  const originalTextEncoder = globalThis.TextEncoder;
+  const originalTextEncoder = globalThis.TextEncoder, originalBufferFrom = Buffer.from;
+  let encodedInput = false;
   globalThis.TextEncoder = class { constructor() { throw Error('HTML was encoded before the byte cap'); } };
+  Buffer.from = function (value, ...args) {
+    if (value === html) { encodedInput = true; throw Error('HTML was encoded before the byte cap'); }
+    return originalBufferFrom.call(Buffer, value, ...args);
+  };
   let result;
   try { result = await f.service.completeReportExport(f.event, prepared.planId, html, f.session.documentToken); }
-  finally { globalThis.TextEncoder = originalTextEncoder; }
-  assert.equal(result.status, 'error'); assert.equal(result.code, 'EXTERNAL_SIZE');
+  finally { globalThis.TextEncoder = originalTextEncoder; Buffer.from = originalBufferFrom; }
+  assert.equal(result.status, 'error'); assert.equal(result.code, 'EXTERNAL_SIZE'); assert.equal(encodedInput, false);
   assert.equal(await fs.readFile(target).then(() => true, () => false), false);
 });
