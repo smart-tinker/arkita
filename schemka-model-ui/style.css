@@ -2003,6 +2003,7 @@ body[data-palette-mode="compact"] .palette-tool > span:not(.palette-glyph) { pos
 #export-report-dialog { width: min(1100px, calc(100vw - 48px)); }
 .export-report-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .export-report-options label { display: grid; gap: 4px; }
+.export-report-target-help { color: var(--muted); font-size: .9em; line-height: 1.4; }
 .export-report-options label:has(input[type="checkbox"]) { display: flex; align-items: center; }
 .export-report-options details { grid-column: 1 / -1; }
 .export-report-options select[multiple] { width: 100%; }
