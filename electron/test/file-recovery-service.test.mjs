@@ -59,6 +59,19 @@ function assertPrivate(result, root) {
   for (const key of ['path', 'snapshot', 'transactionPath', 'recoveryMarkerPath', 'target', 'tx']) assert.equal(Object.hasOwn(result, key), false, key);
 }
 
+test('recovery validates the target from its final journal read before any replacement', async t => {
+  const f = await fixture(t), interruptedSave = await interrupt(f), marker = await fs.readFile(interruptedSave.recoveryMarkerPath),
+    before = await fs.readFile(f.file), wrongTarget = path.join(f.root, 'different.arkita');
+  let checkedTarget = null;
+  await assert.rejects(recoverProjectFile(interruptedSave.recoveryMarkerPath, 'after', fs, { validateTarget: async target => {
+    checkedTarget = target;
+    if (path.resolve(target) !== path.resolve(wrongTarget)) throw Object.assign(Error('journal target changed'), { code: 'FILE_CHANGED' });
+  } }), error => error.code === 'FILE_CHANGED');
+  assert.equal(checkedTarget, f.file);
+  assert.deepEqual(await fs.readFile(f.file), before);
+  assert.deepEqual(await fs.readFile(interruptedSave.recoveryMarkerPath), marker);
+});
+
 test('native recovery cancellation preserves bytes, marker and current binding without proposing a replacement', async t => {
   const f = await fixture(t), binding = await bind(f), error = await interrupt(f);
   const marker = await fs.readFile(error.recoveryMarkerPath);

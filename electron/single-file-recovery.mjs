@@ -182,11 +182,12 @@ async function apply(journal, desired, expected, io) {
     warning: 'Снимки и фактически вытесненные файлы сохранены рядом с моделью в отдельном каталоге восстановления.' };
 }
 
-export async function recoverProjectFile(selected, side, io = fs) {
+export async function recoverProjectFile(selected, side, io = fs, options = {}) {
   const journal = await inspectProjectFileRecovery(selected, io);
   try {
     const chosen = side === 'displaced' && journal.external.length === 1 ? journal.external[0] : ['before', 'after'].includes(side) ? journal[side] : null;
     if (!chosen) fail('FILE_RECOVERY', 'Выберите доступный сохранённый снимок файла.');
+    await options.validateTarget?.(journal.target);
     return await apply(journal, chosen.bytes, journal.current, io);
   } catch (error) { throw await recoveryError(error, journal.tx, selected, io); }
 }

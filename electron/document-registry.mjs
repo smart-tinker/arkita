@@ -21,7 +21,7 @@ const same = (left, right) => left && right && (comparable(left.path) === compar
 
 /** One BrowserWindow owns one store/session and native services. Paths never arrive from renderer strings. */
 export function createDocumentRegistry({ create, dialog, identify = documentIdentity, readFile = readProjectSnapshot, readDirectory = readNativeDirectory }) {
-  const documents = new Set();
+  const documents = new Set(), recoveryReservations = new Set();
   let opening = false, queue = Promise.resolve();
   function focus(record) {
     if (!record || record.window.isDestroyed()) return;
@@ -29,18 +29,68 @@ export function createDocumentRegistry({ create, dialog, identify = documentIden
   }
   function location(record) { return record.files.location || record.initial?.location || null; }
   function owner(identity, except) { return [...documents].find(record => record !== except && !record.window.isDestroyed() && same(location(record), identity)); }
+  function directoryOwner(identity, except) { return [...documents].find(record => {
+    if (record === except || record.window.isDestroyed()) return false;
+    const current = location(record), directory = record.files.location?.kind === 'directory' || record.initial?.kind === 'directory';
+    const relative = current && path.relative(comparable(current.path), comparable(identity.path));
+    return directory && relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  }); }
+  function targetOwner(identity, except) { return owner(identity, except) || directoryOwner(identity, except); }
+  async function recoveryIdentity(selectedPath) {
+    try { return await identify(selectedPath); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      const absolute = path.resolve(selectedPath);
+      return { path: path.join(await fs.realpath(path.dirname(absolute)), path.basename(absolute)) };
+    }
+  }
+  function activeReservation(identity) { return [...recoveryReservations].find(item => item.active && same(item.identity, identity)); }
+  function recoveryBusy() { return { status: 'error', code: 'DOCUMENT_BUSY', message: 'Восстановление этого файла уже подготавливается в другом окне. Повторите открытие после его завершения.' }; }
+  async function reserveRecoveryTarget(selectedPath) {
+    const identity = await recoveryIdentity(selectedPath), existing = targetOwner(identity);
+    if (existing) { focus(existing); return { status: 'focused', name: path.basename(identity.path) }; }
+    if (activeReservation(identity)) return recoveryBusy();
+    const reservation = { identity, active: true };
+    recoveryReservations.add(reservation);
+    return {
+      status: 'reserved',
+      async validate(actualPath) {
+        if (!reservation.active) fail('DOCUMENT_STALE', 'Подготовка восстановления больше не действует.');
+        const actual = await recoveryIdentity(actualPath);
+        if (comparable(actual.path) !== comparable(identity.path)) fail('FILE_CHANGED', 'Журнал восстановления указывает на другую модель. Снимки оставлены без изменений.');
+        const currentOwner = targetOwner(actual);
+        if (currentOwner) { focus(currentOwner); fail('DOCUMENT_OPEN', 'Модель уже открыта в другом окне Arkita.'); }
+        if (activeReservation(actual) !== reservation) fail('DOCUMENT_BUSY', 'Восстановление этого файла уже выполняется. Повторите открытие после его завершения.');
+      },
+      release() {
+        if (!reservation.active) return;
+        reservation.active = false; recoveryReservations.delete(reservation);
+      },
+    };
+  }
   function externalBusy(record) { return opening && !record?.initial || [...documents].some(item => item !== record && (item.files.busy || item.git?.busy || item.openBusy)); }
   async function selected(selectedPath, kind = 'file', requester = [...documents].at(-1)) {
-    const identity = await identify(selectedPath), existing = owner(identity);
+    const identity = await identify(selectedPath), existing = targetOwner(identity);
     if (existing) { focus(existing); return { status: 'focused', name: path.basename(identity.path) }; }
-    const event = requester && { sender: requester.window.webContents, senderFrame: requester.window.webContents.mainFrame };
-    const result = kind === 'directory' ? requester?.files.prepareDirectory ? await requester.files.prepareDirectory(event, selectedPath) : await readDirectory(selectedPath) : requester?.files.prepareFile
-      ? await requester.files.prepareFile({ sender: requester.window.webContents, senderFrame: requester.window.webContents.mainFrame }, selectedPath) : await readFile(selectedPath);
-    if (result.status && result.status !== 'opened') return result;
-    const prepared = result.prepared || result;
-    readProjectFile(prepared.bytes);
-    const record = await create({ kind, prepared, location: identity });
-    focus(record); return { status: 'opened-window', name: prepared.name };
+    if (activeReservation(identity)) return recoveryBusy();
+    let recoveryReservation = null;
+    try {
+      const reserve = async target => {
+        const result = await reserveRecoveryTarget(target);
+        if (result.status === 'reserved') recoveryReservation = result;
+        return result;
+      };
+      const event = requester && { sender: requester.window.webContents, senderFrame: requester.window.webContents.mainFrame };
+      const result = kind === 'directory' ? requester?.files.prepareDirectory ? await requester.files.prepareDirectory(event, selectedPath) : await readDirectory(selectedPath) : requester?.files.prepareFile
+        ? await requester.files.prepareFile(event, selectedPath, reserve) : await readFile(selectedPath, { reserveRecoveryTarget: reserve });
+      if (result.status && result.status !== 'opened') return result;
+      const prepared = result.prepared || result;
+      readProjectFile(prepared.bytes);
+      const preparedLocation = kind === 'file' && prepared.snapshot?.path
+        ? { path: prepared.snapshot.path, identity: prepared.snapshot.identity } : identity;
+      const record = await create({ kind, prepared, location: preparedLocation });
+      focus(record); return { status: 'opened-window', name: prepared.name };
+    } finally { recoveryReservation?.release(); }
   }
   async function waitIdle() {
     while ([...documents].some(record => record.files.busy || record.git?.busy || record.openBusy)) await new Promise(resolve => setTimeout(resolve, 25));
@@ -56,14 +106,9 @@ export function createDocumentRegistry({ create, dialog, identify = documentIden
     forContents(contents) { return [...documents].find(record => record.window.webContents === contents && !record.window.isDestroyed()); },
     resolve(event) { return [...documents].find(record => trustedSender(event, record.window)); },
     async assertAvailable(selectedPath, except) {
-      let identity; try { identity = await identify(selectedPath); } catch (error) { if (error.code !== 'ENOENT') throw error; identity = { path: path.resolve(selectedPath) }; }
-      const containing = [...documents].find(record => {
-        if (record === except || record.window.isDestroyed()) return false;
-        const current = location(record), directory = record.files.location?.kind === 'directory' || record.initial?.kind === 'directory';
-        const relative = current && path.relative(comparable(current.path), comparable(identity.path));
-        return directory && relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
-      });
-      if (owner(identity, except) || containing) fail('DOCUMENT_OPEN', 'Этот файл или каталог открыт в другом окне Arkita. Переключитесь в его окно либо выберите другое имя.');
+      let identity; try { identity = await recoveryIdentity(selectedPath); } catch (error) { if (error.code !== 'ENOENT') throw error; identity = { path: path.resolve(selectedPath) }; }
+      if (targetOwner(identity, except)) fail('DOCUMENT_OPEN', 'Этот файл или каталог открыт в другом окне Arkita. Переключитесь в его окно либо выберите другое имя.');
+      if (activeReservation(identity)) fail('DOCUMENT_OPEN', 'Этот файл сейчас восстанавливается. Дождитесь окончания операции или выберите другое имя.');
     },
     async pick(record, kind = 'file') {
       if (record.files.busy || record.git.busy || record.openBusy || externalBusy(record)) return { status: 'error', code: 'FILE_BUSY', message: 'Дождитесь текущей файловой операции или операции Git.' };

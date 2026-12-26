@@ -18,12 +18,18 @@ const fail = (code, message) => { throw Object.assign(Error(message), { code });
 
 /** Prepare a model before creating its window; recovery may need a parentless native dialog. */
 export async function prepareFileOpen(selected, { dialog, window, reader = readProjectSnapshot,
-  inspectFileRecovery = inspectProjectFileRecovery, recoverFile = recoverProjectFile, revalidate = () => {} }) {
-  let opened, recovered;
+  inspectFileRecovery = inspectProjectFileRecovery, recoverFile = recoverProjectFile, revalidate = () => {}, reserveRecoveryTarget = null }) {
+  let opened, recovered, recoveryReservation;
   try { opened = await reader(selected); }
   catch (error) {
     if (error.code !== 'FILE_RECOVERY' || !error.recoveryMarkerPath) throw error;
     const marker = error.recoveryMarkerPath, journal = await inspectFileRecovery(marker);
+    if (reserveRecoveryTarget) {
+      recoveryReservation = await reserveRecoveryTarget(journal.target);
+      if (recoveryReservation?.status === 'focused') return { status: 'focused', name: recoveryReservation.name };
+      if (recoveryReservation?.status !== 'reserved') return recoveryReservation || { status: 'error', code: 'DOCUMENT_BUSY', message: 'Не удалось закрепить файл для восстановления.' };
+      await recoveryReservation.validate(journal.target);
+    }
     const choices = [{ label: 'Отмена', side: null },
       ...(journal.before ? [{ label: 'Вернуть до сохранения', side: 'before' }] : []),
       { label: 'Завершить сохранение', side: 'after' },
@@ -36,7 +42,9 @@ export async function prepareFileOpen(selected, { dialog, window, reader = readP
     const side = choices[result.response]?.side;
     if (!side) return { status: 'cancelled' };
     revalidate();
-    recovered = await recoverFile(marker, side);
+    await recoveryReservation?.validate(journal.target);
+    recovered = await recoverFile(marker, side, undefined, recoveryReservation ? { validateTarget: target => recoveryReservation.validate(target) } : undefined);
+    await recoveryReservation?.validate(recovered.path);
     try {
       opened = await reader(recovered.path);
       readProjectFile(opened.bytes);
@@ -216,9 +224,9 @@ export function createFileService({ window, dialog, read = readProject, write = 
     candidate = { id: randomUUID(), snapshot, sourceVersion, sourceToken: token, kind, target };
     return candidate.id;
   }
-  async function openFile(event, selected, token, prepareOnly = false) {
+  async function openFile(event, selected, token, prepareOnly = false, reserveRecoveryTarget = null) {
     const reader = token === undefined && !prepareOnly ? read : readFileSnapshot;
-    const result = await prepareFileOpen(selected, { dialog, window, reader, inspectFileRecovery, recoverFile,
+    const result = await prepareFileOpen(selected, { dialog, window, reader, inspectFileRecovery, recoverFile, reserveRecoveryTarget,
       revalidate() {
         if (!trustedSender(event, window)) fail('IPC_SENDER', 'Недопустимый источник запроса.');
         if (token !== undefined && token !== null) adopt(token);
@@ -387,7 +395,7 @@ export function createFileService({ window, dialog, read = readProject, write = 
       try { return { status: 'opened', prepared: await readDirectory(selected) }; }
       catch (error) { if (error.code === 'DIRECTORY_INCOMPLETE') issue(selected, error.incompleteMarker === INCOMPLETE_MARKER ? 'incomplete' : 'recovery-required'); throw error; }
     }),
-    prepareFile: (event, selected) => run(event, () => openFile(event, selected, documentToken, true)),
+    prepareFile: (event, selected, reserveRecoveryTarget) => run(event, () => openFile(event, selected, documentToken, true, reserveRecoveryTarget)),
     openPrepared: (event, prepared, token, kind = 'file') => runDirectory(event, async () => {
       adopt(token); candidate = null; readProjectFile(prepared.bytes);
       return { status: 'opened', name: prepared.name, bytes: prepared.bytes, candidate: propose(prepared.snapshot, token, 'open', kind) };

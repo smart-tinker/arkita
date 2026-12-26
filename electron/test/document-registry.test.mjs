@@ -6,6 +6,7 @@ import os from 'node:os';
 import { EventEmitter } from 'node:events';
 import { createDocumentRegistry, launchFiles } from '../document-registry.mjs';
 import { createFileService } from '../file-service.mjs';
+import { atomicWrite } from '../project-files.mjs';
 import { APP_URL } from '../boundary.mjs';
 import { createProject } from '../../schemka-model-core/src/index.js';
 import { serializeProjectFile } from '../../schemka-model-io/src/project-file.js';
@@ -15,18 +16,33 @@ function window() {
   result.isDestroyed = () => Boolean(result.closed); result.isMinimized = () => false; result.show = () => {}; result.focus = () => result.focused++;
   return result;
 }
-async function fixture(t) {
+async function fixture(t, options = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'arkita-documents-')); t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const picks = [], dialog = { showOpenDialog: async () => picks.shift(), showErrorBox() {} };
-  let registry;
+  const picks = [], messages = [];
+  let registry, messageChoice = 0, savePath = null, nextCreate = null;
+  const dialog = {
+    showOpenDialog: async () => picks.shift(),
+    showSaveDialog: async () => ({ canceled: !savePath, filePath: savePath }),
+    showMessageBox: async (...args) => { messages.push(args); return { response: await (typeof messageChoice === 'function' ? messageChoice(...args) : messageChoice) }; },
+    showErrorBox() {},
+  };
   async function create(initial) {
     const record = { window: window(), initial, git: { busy: false }, openBusy: false };
-    record.files = createFileService({ window: record.window, dialog, assertDestination: file => registry.assertAvailable(file, record) });
-    registry.register(record); return record;
+    record.files = createFileService({ window: record.window, dialog, assertDestination: file => registry.assertAvailable(file, record),
+      ...(options.recoverFile ? { recoverFile: options.recoverFile } : {}) });
+    registry.register(record);
+    const gate = nextCreate; nextCreate = null;
+    if (gate) { gate.entered.resolve(record); await gate.release.promise; }
+    return record;
   }
   registry = createDocumentRegistry({ create, dialog });
   async function write(name, state = createProject('Same name')) { const file = path.join(root, name); await fs.writeFile(file, serializeProjectFile(state)); return file; }
-  return { root, registry, picks, create, write };
+  return {
+    root, registry, picks, create, write, messages,
+    chooseMessage(value) { messageChoice = value; },
+    saveAt(value) { savePath = value; },
+    holdNextCreate() { const gate = { entered: deferred(), release: deferred() }; nextCreate = gate; return gate; },
+  };
 }
 test('OS argv preserves spaces/cyrillic as one path and ignores switches and unrelated files', () => {
   const cwd = path.resolve('selected'), model = path.join(cwd, 'Моя модель.arkita');
@@ -60,4 +76,163 @@ test('a native picker remains owned by its original window and a busy document b
   const request = deferred(); f.picks.push(request.promise); const opened = f.registry.pick(a);
   assert.equal(a.openBusy, true); assert.equal((await f.registry.pick(b)).code, 'FILE_BUSY');
   request.resolve({ canceled: true }); assert.equal((await opened).status, 'cancelled'); assert.equal(a.openBusy, false);
+});
+
+const writeFailure = () => Object.assign(Error('synthetic interrupted save'), { code: 'EIO' });
+async function interrupted(target, bytes, missing = false) {
+  let failure, fired = false;
+  const io = { ...fs,
+    rename: async (from, to) => {
+      if (!missing && from === target && !fired) { fired = true; throw writeFailure(); }
+      return fs.rename(from, to);
+    },
+    link: async (from, to) => {
+      if (missing && to === target && !fired) { fired = true; throw writeFailure(); }
+      return fs.link(from, to);
+    },
+  };
+  await assert.rejects(atomicWrite(target, bytes, io), error => { failure = error; return error.recoveryRequired === true; });
+  assert.equal(fired, true);
+  assert.ok(failure.recoveryMarkerPath);
+  return failure;
+}
+function eventFor(record) { return { sender: record.window.webContents, senderFrame: record.window.webContents.mainFrame }; }
+async function bindInitial(record) {
+  const token = randomUUID(), next = randomUUID(), event = eventFor(record);
+  const opened = await record.files.openPrepared(event, record.initial.prepared, token, record.initial.kind);
+  assert.equal(opened.status, 'opened');
+  const ack = record.files.documentChanged(event, token, next, opened.candidate);
+  assert.equal(ack.status, 'bound');
+  record.token = next;
+  return event;
+}
+async function saveAs(f, record, target) {
+  f.saveAt(target);
+  const bytes = serializeProjectFile(createProject('Saved as target'));
+  const result = await record.files.saveProject(eventFor(record), bytes, record.token);
+  assert.equal(result.status, 'saved');
+  const ack = record.files.documentChanged(eventFor(record), record.token, record.token, result.candidate);
+  assert.equal(ack.status, 'bound');
+  return bytes;
+}
+
+test('recovery refuses mutation when a hard-link alias is owned by an open model', async t => {
+  const f = await fixture(t), before = createProject('Before recovery'), after = structuredClone(before);
+  after.project.name = 'After recovery';
+  const target = await f.write('target.arkita', before), afterBytes = serializeProjectFile(after);
+  const interruptedSave = await interrupted(target, afterBytes);
+  const marker = await fs.readFile(interruptedSave.recoveryMarkerPath);
+  const alias = path.join(f.root, 'owner-hardlink.arkita'); await fs.link(target, alias);
+  await f.registry.open(alias); const owner = f.registry.records[0]; await bindInitial(owner);
+  const requesterPath = await f.write('requester.arkita'), requesterBytes = await fs.readFile(requesterPath); await f.registry.open(requesterPath); const requester = f.registry.records[1];
+  f.picks.push({ canceled: false, filePaths: [interruptedSave.recoveryMarkerPath] }); f.chooseMessage(2);
+  const result = await f.registry.pick(requester);
+  assert.equal(result.status, 'focused'); assert.equal(f.registry.records.length, 2);
+  assert.ok(owner.window.focused >= 2); assert.equal(f.messages.length, 0);
+  assert.equal(owner.files.location.identity.dev, (await fs.stat(target, { bigint: true })).dev);
+  assert.equal(owner.files.location.identity.ino, (await fs.stat(target, { bigint: true })).ino);
+  assert.deepEqual(await fs.readFile(target), Buffer.from(serializeProjectFile(before)));
+  assert.deepEqual(await fs.readFile(requesterPath), requesterBytes);
+  assert.deepEqual(await fs.readFile(interruptedSave.recoveryMarkerPath), marker);
+  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'before.bin')), Buffer.from(serializeProjectFile(before)));
+  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'after.bin')), Buffer.from(afterBytes));
+});
+
+test('recovery refuses a target contained by an open native model directory', async t => {
+  const f = await fixture(t), before = createProject('Directory model'), after = structuredClone(before);
+  after.project.name = 'Recovered directory model';
+  const target = await f.write('schemka.json', before), interruptedSave = await interrupted(target, serializeProjectFile(after));
+  const marker = await fs.readFile(interruptedSave.recoveryMarkerPath);
+  const owner = await f.create({ kind: 'directory', location: { path: f.root } }), requester = await f.create({ kind: 'new' });
+  f.picks.push({ canceled: false, filePaths: [interruptedSave.recoveryMarkerPath] }); f.chooseMessage(2);
+  const result = await f.registry.pick(requester);
+  assert.equal(result.status, 'focused'); assert.equal(f.registry.records.length, 2);
+  assert.ok(owner.window.focused >= 1); assert.equal(f.messages.length, 0);
+  assert.deepEqual(await fs.readFile(target), Buffer.from(serializeProjectFile(before)));
+  assert.deepEqual(await fs.readFile(interruptedSave.recoveryMarkerPath), marker);
+  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'after.bin')), Buffer.from(serializeProjectFile(after)));
+});
+
+test('recovery resolves the current owner after Save As before changing its target', async t => {
+  const f = await fixture(t), before = createProject('Before recovery'), after = structuredClone(before);
+  after.project.name = 'After recovery';
+  const source = await f.write('owner-source.arkita', before), requesterPath = await f.write('requester.arkita'), requesterBytes = await fs.readFile(requesterPath);
+  await f.registry.open(source); const owner = f.registry.records[0]; await bindInitial(owner);
+  const target = path.join(f.root, 'saved-target.arkita'), savedBytes = await saveAs(f, owner, target);
+  assert.equal(owner.files.location.path, target);
+  const interruptedSave = await interrupted(target, serializeProjectFile(after)), marker = await fs.readFile(interruptedSave.recoveryMarkerPath);
+  await f.registry.open(requesterPath); const requester = f.registry.records[1];
+  f.picks.push({ canceled: false, filePaths: [interruptedSave.recoveryMarkerPath] }); f.chooseMessage(2);
+  const result = await f.registry.pick(requester);
+  assert.equal(result.status, 'focused'); assert.equal(f.registry.records.length, 2);
+  assert.ok(owner.window.focused >= 2); assert.equal(f.messages.length, 0);
+  assert.deepEqual(await fs.readFile(target), Buffer.from(savedBytes));
+  assert.deepEqual(await fs.readFile(requesterPath), requesterBytes);
+  assert.deepEqual(await fs.readFile(interruptedSave.recoveryMarkerPath), marker);
+  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'before.bin')), Buffer.from(savedBytes));
+});
+
+test('missing-target recovery holds ownership through delayed registration and a concurrent direct open', async t => {
+  const f = await fixture(t), requesterPath = await f.write('requester.arkita'), requesterBytes = await fs.readFile(requesterPath);
+  await f.registry.open(requesterPath); const requester = f.registry.records[0];
+  const target = path.join(f.root, 'new-model.arkita'), afterBytes = serializeProjectFile(createProject('Recovered new model'));
+  const interruptedSave = await interrupted(target, afterBytes, true);
+  await assert.rejects(fs.lstat(target), { code: 'ENOENT' });
+  const marker = await fs.readFile(interruptedSave.recoveryMarkerPath), journal = await fs.readFile(path.join(interruptedSave.transactionPath, 'journal.json')), gate = f.holdNextCreate();
+  f.picks.push({ canceled: false, filePaths: [interruptedSave.recoveryMarkerPath] });
+  f.chooseMessage((_window, options) => { assert.deepEqual(options.buttons, ['Отмена', 'Завершить сохранение']); return 1; });
+  const selecting = f.registry.pick(requester), created = await gate.entered.promise;
+  assert.equal(created.initial.location.path, target);
+  assert.deepEqual(await fs.readFile(target), Buffer.from(afterBytes));
+  const ownerCount = () => f.registry.records.filter(record => record.files.location?.path === target || record.initial?.location?.path === target).length;
+  assert.equal(ownerCount(), 1);
+  let directSettled = false;
+  const direct = f.registry.open(target, 'file', requester).then(result => { directSettled = true; return result; });
+  await Promise.resolve(); assert.equal(directSettled, false);
+  gate.release.resolve();
+  assert.equal((await selecting).status, 'opened-window');
+  assert.equal((await direct).status, 'focused');
+  assert.equal(f.registry.records.length, 2); assert.equal(ownerCount(), 1);
+  assert.deepEqual(await fs.readFile(target), Buffer.from(afterBytes));
+  assert.deepEqual(await fs.readFile(requesterPath), requesterBytes);
+  await assert.rejects(fs.lstat(interruptedSave.recoveryMarkerPath), { code: 'ENOENT' });
+  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'after.bin')), Buffer.from(afterBytes));
+  assert.deepEqual(await fs.readFile(path.join(interruptedSave.transactionPath, 'journal.json')), journal);
+});
+
+for (const outcome of ['cancel', 'stale', 'failure']) test(`recovery reservation is released after ${outcome}`, async t => {
+  let failures = 0, wrongTarget = null;
+  const f = await fixture(t, outcome === 'failure' ? { recoverFile: async (_marker, _side, _io, options) => {
+    failures++; await options.validateTarget(wrongTarget);
+  } } : {});
+  wrongTarget = path.join(f.root, 'different-target.arkita');
+  const before = createProject('Before recovery'), after = structuredClone(before); after.project.name = 'After recovery';
+  const target = await f.write('target.arkita', before), interruptedSave = await interrupted(target, serializeProjectFile(after));
+  const marker = await fs.readFile(interruptedSave.recoveryMarkerPath);
+  const requesterPath = await f.write('requester.arkita'), requesterBytes = await fs.readFile(requesterPath); await f.registry.open(requesterPath); const requester = f.registry.records[0];
+  const event = outcome === 'stale' ? await bindInitial(requester) : eventFor(requester);
+  f.picks.push({ canceled: false, filePaths: [interruptedSave.recoveryMarkerPath] });
+  let result;
+  if (outcome === 'stale') {
+    const shown = deferred(), finish = deferred();
+    f.chooseMessage(async () => { shown.resolve(); return finish.promise; });
+    const pending = f.registry.pick(requester); await shown.promise;
+    assert.equal(requester.files.documentChanged(event, requester.token, randomUUID()).status, 'detached');
+    finish.resolve(2); result = await pending;
+    assert.equal(result.code, 'DIRECTORY_SESSION');
+  } else {
+    f.chooseMessage(outcome === 'cancel' ? 0 : 2);
+    result = await f.registry.pick(requester);
+    if (outcome === 'cancel') assert.equal(result.status, 'cancelled');
+    else { assert.equal(result.code, 'FILE_CHANGED'); assert.equal(failures, 1); }
+  }
+  assert.deepEqual(await fs.readFile(target), Buffer.from(serializeProjectFile(before)));
+  assert.deepEqual(await fs.readFile(requesterPath), requesterBytes);
+  assert.deepEqual(await fs.readFile(interruptedSave.recoveryMarkerPath), marker);
+  await f.registry.assertAvailable(target, requester);
+  if (outcome !== 'failure') {
+    f.chooseMessage(2);
+    assert.equal((await f.registry.open(target, 'file', requester)).status, 'opened-window');
+    assert.deepEqual(await fs.readFile(target), Buffer.from(serializeProjectFile(after)));
+  }
 });
