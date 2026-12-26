@@ -430,6 +430,7 @@ async function verifyClipboardImageScale(browser,url) {
     const outputs=[];
     for(const scale of [1,1.5,2]) {
       const dialog=await openImageDialog(page),select=page.locator('#fragment-image-scale'),dimensions=page.locator('#fragment-image-dimensions');
+      const editMenu=page.locator('.app-menu').filter({has:page.locator('[data-command="fragment-copy-image"]')}),menuOpenBeforeCopy=await editMenu.evaluate(item=>item.open);
       assert.equal(await select.inputValue(),'1','each invocation defaults to logical 100%');
       assert.equal(await select.evaluate(item=>item===document.activeElement),true,'the scale control receives focus on open');
       const base=await dimensions.evaluate(item=>[Number(item.dataset.width),Number(item.dataset.height)]);
@@ -445,9 +446,12 @@ async function verifyClipboardImageScale(browser,url) {
       assert.deepEqual(output.signature,[137,80,78,71,13,10,26,10],'clipboard receives a real PNG byte stream');
       assert.deepEqual([output.width,output.height],expected,'IHDR dimensions match the preview');
       assert.ok(output.byteLength>24);assert.equal(output.token.length>0,true);
+      assert.equal(await editMenu.evaluate(item=>item.open),menuOpenBeforeCopy,'image copy does not change the Edit menu open state');
+      const focusState=await page.evaluate(()=>{const command=document.querySelector('[data-command="fragment-copy-image"]'),summary=command?.closest('.app-menu')?.querySelector(':scope > summary'),active=document.activeElement;return {isCommand:active===command,isSummary:active===summary,text:active?.textContent?.trim(),visible:Boolean(active?.isConnected&&active.getClientRects().length)};});
+      assert.equal(focusState.visible,true,'restored focus target is visible');
+      if(menuOpenBeforeCopy)assert.equal(focusState.isCommand,true,'focus returns to the exact visible invoking Edit command');
+      else {assert.equal(focusState.isSummary,true,'focus returns to the exact Edit summary without reopening the menu');assert.equal(focusState.text,'Правка');}
       {const file=await exportPng(page,scale);assert.deepEqual(inspectPng(file),expected,'PNG file export bytes match the clipboard preview and actual clipboard PNG dimensions at each required scale');}
-      assert.equal(await page.evaluate(()=>document.activeElement?.tagName),'SUMMARY');
-      assert.equal(await page.evaluate(()=>document.activeElement?.textContent.trim()),'Правка','focus returns to the menu trigger after the menu closes');
       outputs.push({scale,width:output.width,height:output.height});
     }
     assert.equal(await page.locator('#undo').isDisabled(),true,'image copies create no model history');
