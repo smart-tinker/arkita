@@ -550,6 +550,134 @@ async function verifyReportQueryNavigation(browser) {
   }
 }
 
+async function verifyReportPreviewStyles(browser, url) {
+  const store = createStore(createProject('Synthetic report presentation styles'));
+  const execute = command => store.execute(command, store.revision).created;
+  const { viewId } = execute({ type: 'createView', name: 'Presentation view' });
+  execute({
+    type: 'createElementAndOccurrence', viewId, elementType: 'Role', name: 'Presentation marker',
+    documentation: 'Same data for both report styles.',
+    bounds: { x: 40, y: 40, width: 180, height: 90 }
+  });
+  const modelBytes = Buffer.from(serializeProjectFile(store.snapshot));
+  const appPage = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  const reportPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  appPage.setDefaultTimeout(10_000);
+  const appErrors = [], reportErrors = [], externalRequests = [];
+  appPage.on('pageerror', error => appErrors.push(error.message));
+  reportPage.on('pageerror', error => reportErrors.push(error.message));
+  reportPage.on('console', message => { if (message.type() === 'error') reportErrors.push(message.text()); });
+  reportPage.on('request', request => {
+    if (request.url().startsWith('http:') || request.url().startsWith('https:')) externalRequests.push(request.url());
+  });
+  try {
+    await appPage.goto(url);
+    await appPage.locator('#canvas .node').first().waitFor();
+    await openFileDialog(appPage);
+    await appPage.locator('#project-file').setInputFiles({
+      name: 'report-presentation.arkita', mimeType: 'application/json', buffer: modelBytes
+    });
+    await appPage.locator('#load-project').click();
+    await appPage.locator('#file-dialog').waitFor({ state: 'hidden' });
+
+    const reportMenu = appPage.locator('.app-menu').filter({ has: appPage.locator('#export-report-button') });
+    await reportMenu.locator(':scope > summary').click();
+    await appPage.locator('#export-report-button').click();
+    await appPage.locator('#export-report-dialog').waitFor({ state: 'visible' });
+    await appPage.locator('#export-report-format').selectOption('html');
+    const settings = appPage.locator('#export-report-dialog .export-report-options details');
+    if (!await settings.evaluate(item => item.open)) await settings.locator(':scope > summary').click();
+    const style = appPage.locator('#export-report-style');
+    const locale = appPage.locator('#export-report-locale'), logo = appPage.locator('#export-report-logo');
+    assert.equal(await style.inputValue(), 'standard', 'legacy/default templates select the original standard report');
+    await locale.focus();
+    await appPage.keyboard.press('Tab');
+    assert.equal(await style.evaluate(item => item === document.activeElement), true, 'the new style select follows locale in keyboard order');
+    await appPage.keyboard.press('Tab');
+    assert.equal(await logo.evaluate(item => item === document.activeElement), true, 'existing logo control stays after style in keyboard order');
+
+    const previewLayout = () => appPage.locator('#export-report-preview .export-report-document').evaluate(root => {
+      const article = root.querySelector('article'), nav = root.querySelector('nav');
+      return {
+        style: root.dataset.reportStyle,
+        padding: getComputedStyle(root).paddingTop,
+        articlePadding: getComputedStyle(article).paddingTop,
+        navGap: getComputedStyle(nav).columnGap
+      };
+    });
+    await appPage.locator('#export-report-generate').click();
+    await appPage.locator('#export-report-preview .export-report-document').waitFor({ state: 'attached' });
+    await appPage.waitForFunction(() => !document.querySelector('#export-report-save').disabled);
+    const standardPreview = await previewLayout();
+    assert.deepEqual(standardPreview, {
+      style: 'standard', padding: '24px', articlePadding: '12px', navGap: '12px'
+    }, 'standard style is rendered with the current Arkita preview spacing');
+    let pending = appPage.waitForEvent('download');
+    await appPage.locator('#export-report-save').click();
+    const standardDownload = await pending;
+    const standardHtml = await readFile(await standardDownload.path(), 'utf8');
+    await reportPage.setContent(standardHtml, { waitUntil: 'load' });
+    const standaloneLayout = () => reportPage.evaluate(() => ({
+      style: document.body.dataset.reportStyle,
+      articlePadding: getComputedStyle(document.querySelector('article')).paddingTop,
+      navGap: getComputedStyle(document.querySelector('nav')).columnGap,
+      title: document.querySelector('h1').textContent,
+      sections: [...document.querySelectorAll('main > section')].map(section => section.id),
+      data: document.querySelector('#report-data').textContent
+    }));
+    const standardStandalone = await standaloneLayout();
+    assert.deepEqual({
+      style: standardStandalone.style,
+      articlePadding: standardStandalone.articlePadding,
+      navGap: standardStandalone.navGap
+    }, { style: 'standard', articlePadding: '16px', navGap: '12px' }, 'saved standard HTML uses the standard report rules');
+
+    await style.selectOption('compact');
+    assert.equal(await appPage.locator('#export-report-save').isDisabled(), true, 'style change invalidates the previous result');
+    assert.equal(await appPage.locator('#export-report-preview .export-report-document').count(), 0, 'style change clears the previous preview');
+    await appPage.locator('#export-report-generate').click();
+    await appPage.locator('#export-report-preview .export-report-document').waitFor({ state: 'attached' });
+    await appPage.waitForFunction(() => !document.querySelector('#export-report-save').disabled);
+    const compactPreview = await previewLayout();
+    assert.deepEqual(compactPreview, {
+      style: 'compact', padding: '18px', articlePadding: '10px', navGap: '8px'
+    }, 'compact style changes the actual in-app preview spacing');
+    pending = appPage.waitForEvent('download');
+    await appPage.locator('#export-report-save').click();
+    const compactDownload = await pending;
+    const compactHtml = await readFile(await compactDownload.path(), 'utf8');
+    await reportPage.setContent(compactHtml, { waitUntil: 'load' });
+    const compactStandalone = await standaloneLayout();
+    assert.deepEqual({
+      style: compactStandalone.style,
+      articlePadding: compactStandalone.articlePadding,
+      navGap: compactStandalone.navGap
+    }, { style: 'compact', articlePadding: '10px', navGap: '8px' }, 'saved compact HTML applies compact spacing in Chromium');
+    assert.equal(compactStandalone.title, standardStandalone.title, 'style keeps report title');
+    assert.deepEqual(compactStandalone.sections, standardStandalone.sections, 'style keeps section order');
+    assert.equal(compactStandalone.data, standardStandalone.data, 'style keeps the same saved report data');
+    assert.ok(compactHtml.includes('@page{margin:12mm;@bottom-center{content:counter(page)'),
+      'compact HTML retains report print margins and page counters');
+
+    await appPage.locator('#export-report-cancel').click();
+    assert.equal(await appPage.locator('#file-state').getAttribute('data-dirty'), 'false', 'report generation leaves the model clean');
+    assert.equal(await appPage.locator('#undo').isDisabled(), true, 'report generation does not create model history');
+    await openFileDialog(appPage);
+    pending = appPage.waitForEvent('download');
+    await appPage.locator('#save-project').click();
+    const savedModel = await pending;
+    assert.deepEqual(await readFile(await savedModel.path()), modelBytes, 'report generation leaves saved model bytes unchanged');
+    await appPage.locator('#file-dialog [data-close]').click();
+    assert.deepEqual(appErrors, [], 'report UI has no uncaught browser errors');
+    assert.deepEqual(reportErrors, [], 'saved offline reports have no uncaught browser errors');
+    assert.deepEqual(externalRequests, [], 'saved offline report makes no external requests');
+    console.log('PASS: report style smoke · standard and compact preview plus saved HTML computed spacing, keyboard order, model bytes/history, offline loading');
+  } finally {
+    await reportPage.close();
+    await appPage.close();
+  }
+}
+
 async function verifyCatalogCategoryVisibility(browser, url) {
   const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(10_000);
@@ -2079,6 +2207,7 @@ async function run() {
     assert.deepEqual(await saveThroughBrowser(), replacedBytes, 'ordinary Save → Open → Save preserves the replaced shared image bytes, ID and references');
     await verifyReportPdf(browser);
     await verifyReportQueryNavigation(browser);
+    await verifyReportPreviewStyles(browser, url);
     await verifyCatalogCategoryVisibility(browser, url);
 
     const { endpointFixture } = await import('./endpoint-fixture.js');

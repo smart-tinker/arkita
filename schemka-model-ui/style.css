@@ -2014,6 +2014,10 @@ body[data-palette-mode="compact"] .palette-tool > span:not(.palette-glyph) { pos
 .export-report-document table { border-collapse: collapse; }
 .export-report-document td, .export-report-document th { border: 1px solid #d9e0eb; padding: 6px; }
 .export-report-document nav { display: flex; gap: 12px; flex-wrap: wrap; }
+.export-report-document[data-report-style="compact"] { padding: 18px; }
+.export-report-document[data-report-style="compact"] article { padding: 10px 0; }
+.export-report-document[data-report-style="compact"] td, .export-report-document[data-report-style="compact"] th { padding: 4px 8px; }
+.export-report-document[data-report-style="compact"] nav { gap: 8px; }
 .export-report-document a { color: #1559ad; }
 .export-report-document .diagram { overflow: auto; }
 .export-report-document .diagram img { display: block; max-width: none; }

@@ -33,6 +33,7 @@ export function installExportReportUI({ document, window, model, session, openDi
   field('views', 'Диаграммы в отчёте', 'all', [['all', 'Все представления'], ['current', 'Только текущее представление']], 'text', reportFields);
   field('title', 'Заголовок', '${model.name}', null, 'text', reportFields); controls.title.maxLength = 8192;
   field('locale', 'Язык отчёта', 'ru-RU', [['ru-RU', 'Русский'], ['en-US', 'English']], 'text', reportFields);
+  field('style', 'Оформление отчёта', 'standard', [['standard', 'Обычный'], ['compact', 'Компактный']], 'text', reportFields);
   field('logo', 'Логотип из ресурсов модели', '', [['', 'Без логотипа']], 'text', reportFields);
   field('documentation', 'Включить документацию', true, null, 'checkbox', reportFields); field('external-links', 'Делать внешние ссылки кликабельными (изображения остаются отключены)', false, null, 'checkbox', reportFields);
   const excluded = field('exclude', 'Реально исключить записи и зависимые рисунки', '', [], 'text', reportFields); excluded.multiple = true; excluded.size = 5;
@@ -83,11 +84,12 @@ export function installExportReportUI({ document, window, model, session, openDi
     outlines: controls['text-mode'].value === 'outlines', print: { paper: controls.paper.value, landscape: controls.landscape.checked, scale: Number(controls['print-scale'].value) } }; }
   function templateConfig() {
     const config = { ...template, title: controls.title.value, locale: controls.locale.value };
+    if (controls.style.value === 'compact') config.style = 'compact'; else delete config.style;
     if (controls.logo.value) config.logoAssetId = controls.logo.value; else delete config.logoAssetId;
     return config;
   }
   function showHtml(html) {
-    const parsed = new window.DOMParser().parseFromString(html, 'text/html'), data = JSON.parse(parsed.getElementById('report-data').textContent), container = node('div'); container.className = 'export-report-document'; container.lang = parsed.documentElement.lang;
+    const parsed = new window.DOMParser().parseFromString(html, 'text/html'), data = JSON.parse(parsed.getElementById('report-data').textContent), style = parsed.body?.dataset.reportStyle, container = node('div'); container.className = 'export-report-document'; container.lang = parsed.documentElement.lang; container.dataset.reportStyle = ['standard', 'compact'].includes(style) ? style : 'standard';
     for (const selector of ['header', 'main', 'footer']) container.append(document.importNode(parsed.querySelector(selector), true));
     for (const element of container.querySelectorAll('[style]')) element.removeAttribute('style'); preview.append(container); runtime = installReportNavigation(container, data);
   }
@@ -143,7 +145,7 @@ export function installExportReportUI({ document, window, model, session, openDi
   const stateName = () => model.store.snapshot.project.name;
   async function applyTemplateBytes(value, ticket) {
     if (!(value instanceof Uint8Array) || value.byteLength > 32768) throw new Error('Шаблон превышает 32 KiB или имеет неверный тип.');
-    const parsed = readReportTemplate(new TextDecoder('utf-8', { fatal: true }).decode(value)); if (!current(ticket)) return; resolveReportLogo(model.store.snapshot, parsed); template = parsed; controls.logo.value = parsed.logoAssetId ?? ''; controls.title.value = parsed.title; controls.locale.value = parsed.locale; templateDescription.textContent = `Шаблон Arkita v1: ${parsed.sections.join(' → ')}.`; invalidate(); request = capture(); feedback.textContent = 'Шаблон применён к настройкам отчёта. Обновите предпросмотр.';
+    const parsed = readReportTemplate(new TextDecoder('utf-8', { fatal: true }).decode(value)); if (!current(ticket)) return; resolveReportLogo(model.store.snapshot, parsed); template = parsed; controls.logo.value = parsed.logoAssetId ?? ''; controls.title.value = parsed.title; controls.locale.value = parsed.locale; controls.style.value = parsed.style ?? 'standard'; templateDescription.textContent = `Шаблон Arkita v1: ${parsed.sections.join(' → ')}.`; invalidate(); request = capture(); feedback.textContent = 'Шаблон применён к настройкам отчёта. Обновите предпросмотр.';
   }
   async function loadTemplate() {
     if (!request || busy) return; const ticket = capture();
