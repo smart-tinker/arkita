@@ -25,7 +25,7 @@ export function installExportReportUI({ document, window, model, session, openDi
     label.append(input); host.append(label); controls[id] = input; return input;
   }
   const format = field('format', 'Результат', 'svg', [['svg', 'Диаграмма SVG'], ['png', 'Диаграмма PNG'], ['pdf', 'Диаграмма PDF'], ['print', 'Печать диаграммы'], ['html', 'Отчёт модели HTML']]);
-  field('scale', 'Масштаб PNG', '1', [['.25', '25%'], ['.5', '50%'], ['1', '100%'], ['2', '200%'], ['4', '400%']]); field('transparent', 'Прозрачный фон PNG', false, null, 'checkbox');
+  field('scale', 'Масштаб PNG', '1', [['.25', '25%'], ['.5', '50%'], ['1', '100%'], ['1.5', '150%'], ['2', '200%'], ['4', '400%']]); field('transparent', 'Прозрачный фон PNG', false, null, 'checkbox');
   field('paper', 'Бумага PDF / печати', 'A4', [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter']]); field('landscape', 'Альбомная ориентация', false, null, 'checkbox'); field('print-scale', 'Масштаб относительно вписывания на одну страницу', '100', [['25', '25%'], ['50', '50%'], ['100', '100% · одна страница'], ['150', '150% · несколько страниц'], ['200', '200% · несколько страниц']]);
   field('text-mode', 'Текст в SVG / PDF', 'text', [['text', 'Сохраняемый текст · шрифты получателя'], ['outlines', 'Контуры · системные шрифты этого компьютера']]);
   field('include-hidden', 'Включить рисунки, скрытые viewpoint', false, null, 'checkbox');

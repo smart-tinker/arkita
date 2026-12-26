@@ -1999,6 +1999,11 @@ body[data-palette-mode="compact"] .palette-tool > span:not(.palette-glyph) { pos
 .fragment-dialog { width: min(680px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow: auto; }
 .fragment-dialog ul { padding-left: 1.3rem; line-height: 1.5; }
 .fragment-dialog h2 { margin-top: 0; }
+.fragment-image-dialog { width: min(460px, calc(100vw - 40px)); }
+.fragment-image-scale-label { display:grid; gap:6px; }
+.fragment-image-scale-label select { width:100%; }
+.fragment-image-dimensions { margin:8px 0; font-variant-numeric:tabular-nums; }
+.fragment-image-error:empty { display:none; }
 
 #export-report-dialog { width: min(1100px, calc(100vw - 48px)); }
 .export-report-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }

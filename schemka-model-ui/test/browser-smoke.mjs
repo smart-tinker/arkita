@@ -365,6 +365,99 @@ async function verifyOfflineContextHints(browser, url) {
   }
 }
 
+function clipboardScaleFixture() {
+  const store=createStore(createProject('Synthetic clipboard scale')),execute=command=>store.execute(command,store.revision).created;
+  const {viewId}=execute({type:'createView',name:'Known clipboard bounds'});
+  execute({type:'createElementAndOccurrence',viewId,elementType:'ApplicationComponent',name:'Known model bounds',bounds:{x:100,y:120,width:220,height:120}});
+  return Buffer.from(serializeProjectFile(store.snapshot));
+}
+
+async function verifyClipboardImageScale(browser,url) {
+  const modelBytes=clipboardScaleFixture(), writesInit=openBytes => {
+    const sourceBytes=Uint8Array.from(openBytes);
+    window.__arkitaImageWrites=[];
+    const downloadBytes=file=>{
+      const type=file.name.endsWith('.png')?'image/png':'application/octet-stream',blob=new Blob([file.bytes],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    window.schemkaDesktop={openProject:async()=>({status:'opened',name:'clipboard-scale.arkita',bytes:sourceBytes.slice()}),clipboardWriteImage(bytes,token){
+      const png=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),view=new DataView(png.buffer,png.byteOffset,png.byteLength);
+      window.__arkitaImageWrites.push({signature:Array.from(png.subarray(0,8)),width:view.getUint32(16),height:view.getUint32(20),byteLength:png.byteLength,token});
+      return Promise.resolve({status:'ok'});
+    },saveExternalFiles(_kind,files){downloadBytes(files[0]);return Promise.resolve({status:'saved'});}};
+  };
+  async function openFixture(page) {
+    await page.goto(url);await page.locator('#canvas').waitFor();
+    await page.getByText('Файл',{exact:true}).click();await page.locator('[data-command="open"]').click();
+    await page.locator('#load-project').waitFor({state:'visible'});await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({state:'hidden'});await page.locator('#canvas .node').first().waitFor();
+  }
+  async function openImageDialog(page) {
+    await page.getByText('Правка',{exact:true}).click();
+    await page.locator('[data-command="fragment-copy-image"]').click();
+    const dialog=page.locator('#fragment-image-dialog');await dialog.waitFor({state:'visible'});
+    return dialog;
+  }
+  function inspectPng(bytes) {
+    assert.deepEqual(Array.from(bytes.subarray(0,8)),[137,80,78,71,13,10,26,10],'downloaded file contains a PNG stream');
+    return [bytes.readUInt32BE(16),bytes.readUInt32BE(20)];
+  }
+  async function exportPng(page,scale) {
+    await page.getByText('Файл',{exact:true}).click();await page.locator('#export-report-button').click();
+    const dialog=page.locator('#export-report-dialog');await dialog.waitFor({state:'visible'});
+    await page.locator('#export-report-format').selectOption('png');await page.locator('#export-report-scale').selectOption(String(scale));
+    await page.locator('#export-report-generate').click();
+    await page.waitForFunction(()=>{const save=document.querySelector('#export-report-save');return save&&!save.disabled;});
+    const download=page.waitForEvent('download');await page.locator('#export-report-save').click();
+    const bytes=await readFile(await(await download).path());await page.waitForFunction(()=>!document.querySelector('#export-report-cancel').disabled);
+    await page.locator('#export-report-cancel').click();return bytes;
+  }
+  const page=await browser.newPage({acceptDownloads:true,viewport:{width:1280,height:800},deviceScaleFactor:1});
+  page.setDefaultTimeout(10000);await page.addInitScript(writesInit,Array.from(modelBytes));await openFixture(page);
+  try {
+    assert.equal(await page.evaluate(()=>window.devicePixelRatio),1);
+    const outputs=[];
+    for(const scale of [1,1.5,2]) {
+      const dialog=await openImageDialog(page),select=page.locator('#fragment-image-scale'),dimensions=page.locator('#fragment-image-dimensions');
+      assert.equal(await select.inputValue(),'1','each invocation defaults to logical 100%');
+      assert.equal(await select.evaluate(item=>item===document.activeElement),true,'the scale control receives focus on open');
+      const base=await dimensions.evaluate(item=>[Number(item.dataset.width),Number(item.dataset.height)]);
+      assert.deepEqual(base,[400,400],'single known 220 × 120 model bounds use the documented 400 × 400 minimum export frame');
+      if(scale!==1)await select.selectOption(String(scale));
+      const expected=[Math.ceil(base[0]*scale),Math.ceil(base[1]*scale)];
+      assert.deepEqual(await dimensions.evaluate(item=>[Number(item.dataset.width),Number(item.dataset.height)]),expected);
+      const index=await page.evaluate(()=>window.__arkitaImageWrites.length);
+      await page.locator('#fragment-image-copy').click();await dialog.waitFor({state:'hidden'});
+      await page.waitForFunction(count=>window.__arkitaImageWrites.length===count+1,index);
+      const output=await page.evaluate(at=>window.__arkitaImageWrites[at],index);
+      assert.deepEqual(output.signature,[137,80,78,71,13,10,26,10],'clipboard receives a real PNG byte stream');
+      assert.deepEqual([output.width,output.height],expected,'IHDR dimensions match the preview');
+      assert.ok(output.byteLength>24);assert.equal(output.token.length>0,true);
+      {const file=await exportPng(page,scale);assert.deepEqual(inspectPng(file),expected,'PNG file export bytes match the clipboard preview and actual clipboard PNG dimensions at each required scale');}
+      assert.equal(await page.evaluate(()=>document.activeElement?.tagName),'SUMMARY');
+      assert.equal(await page.evaluate(()=>document.activeElement?.textContent.trim()),'Правка','focus returns to the menu trigger after the menu closes');
+      outputs.push({scale,width:output.width,height:output.height});
+    }
+    assert.equal(await page.locator('#undo').isDisabled(),true,'image copies create no model history');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'),'false','image copies leave the model clean');
+    const highDpi=await browser.newPage({acceptDownloads:true,viewport:{width:1280,height:800},deviceScaleFactor:2});
+    highDpi.setDefaultTimeout(10000);await highDpi.addInitScript(writesInit,Array.from(modelBytes));
+    try {
+      await openFixture(highDpi);assert.equal(await highDpi.evaluate(()=>window.devicePixelRatio),2);
+      const dialog=await openImageDialog(highDpi),dimensions=highDpi.locator('#fragment-image-dimensions');
+      assert.equal(await highDpi.locator('#fragment-image-scale').inputValue(),'1');
+      const expected=await dimensions.evaluate(item=>[Number(item.dataset.width),Number(item.dataset.height)]);
+      assert.deepEqual(expected,[outputs[0].width,outputs[0].height],'screen DPR does not change logical output dimensions');
+      await highDpi.locator('#fragment-image-copy').click();await dialog.waitFor({state:'hidden'});
+      const output=await highDpi.evaluate(()=>window.__arkitaImageWrites[0]);
+      assert.deepEqual([output.width,output.height],expected,'actual high-DPI clipboard PNG retains the requested pixel dimensions');
+      assert.equal(await highDpi.locator('#undo').isDisabled(),true,'high-DPI copy creates no model history');
+      assert.equal(await highDpi.locator('#file-state').getAttribute('data-dirty'),'false','high-DPI copy leaves the model clean');
+    } finally { await highDpi.close(); }
+    console.log('PASS: Chromium diagram clipboard scales · at 100%, 150% and 200%, live preview matches actual clipboard PNG and exported PNG file dimensions; DPR 1 and 2 retain logical pixel size; model remains clean and history unchanged');
+  } finally { await page.close(); }
+}
+
 async function verifyReportPdf(browser) {
   const store = createStore(createProject('Synthetic print report'));
   const execute = command => store.execute(command, store.revision).created;
@@ -2240,6 +2333,7 @@ async function run() {
     await page.locator('#load-project').click();
     await page.locator('#file-dialog').waitFor({ state: 'hidden' });
     assert.deepEqual(await saveThroughBrowser(), replacedBytes, 'ordinary Save → Open → Save preserves the replaced shared image bytes, ID and references');
+    await verifyClipboardImageScale(browser,url);
     await verifyReportPdf(browser);
     await verifyReportQueryNavigation(browser);
     await verifyReportPreviewStyles(browser, url);
