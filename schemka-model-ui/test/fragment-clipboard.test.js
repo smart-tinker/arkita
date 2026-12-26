@@ -29,7 +29,7 @@ function setup(t,options = {}) {
   model.switchView(f.viewId); model.selectMany([{ kind: 'occurrence', id: f.a.occurrenceId }, { kind: 'occurrence', id: f.b.occurrenceId }]);
   let blocked = false, message = '', focused = 0, renders = 0, ui, postCommitFailure = '';
   const $ = id => document.getElementById(id);
-  ui = installFragmentClipboard({ document, model, session, desktop:options.desktop, imageSnapshot:options.imageSnapshot, readPasteMode:options.readPasteMode, blocked: () => blocked, status: value => { message = value; }, readPastePoint: () => ({ x: 40, y: 40 }),
+  ui = installFragmentClipboard({ document, model, session, desktop:options.desktop, imageSnapshot:options.imageSnapshot, rasterizeImage:options.rasterizeImage, readPasteMode:options.readPasteMode, blocked: () => blocked, status: value => { message = value; }, readPastePoint: () => ({ x: 40, y: 40 }),
     focus: () => { focused++; if (postCommitFailure === 'focus') throw Error('focus failed'); $('canvas').focus(); },
     render: () => { renders++; if (postCommitFailure === 'render') throw Error('render failed'); ui?.refresh(); },
     perform: (command, text) => { try { const result = model.execute(command); message = text; return result; } catch (error) { message = error.message; return null; } } });
@@ -179,7 +179,63 @@ test('changed, busy or reopened Cut source remains recoverable after destination
     assert.deepEqual(a.model.store.exportFiles(),before); assert.equal(b.model.store.history.undo,1); assert.match(b.message, change === 'reopen' ? /копия/ : /Вставлено как копия/);
   }
   let finish,writes=0; const h = setup(t,{ desktop:{ clipboardWriteImage:async () => { writes++; return { status:'ok' }; } },imageSnapshot:() => new Promise(resolve => { finish = resolve; }) });
-  h.$('fragment-copy-image').click(); h.model.execute({ type:'renameProject',name:'Changed during raster' }); finish(new Uint8Array([1,2,3])); await settle(); assert.equal(writes,0); assert.match(h.message,/изменилось/);
+  h.$('fragment-copy-image').focus(); h.$('fragment-copy-image').click(); h.model.execute({ type:'renameProject',name:'Changed during raster' }); finish(validClipboardSvg()); await settle(); assert.equal(writes,0); assert.match(h.message,/изменилось/); assert.equal(h.$('fragment-image-dialog').open,false);
+});
+
+
+const validClipboardSvg=(width=200,height=100)=>'<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><title id="svg-title">Clipboard</title><desc id="svg-description">Synthetic image bounds</desc><rect x="0" y="0" width="'+width+'" height="'+height+'" fill="#ffffff"/></svg>';
+
+test('image clipboard preview reports the chosen scale, copies exact raster bytes, restores focus and preserves the model',async t=>{
+ const sent=[],rasterized=[];
+ const desktop={clipboardWriteImage:async(bytes,token)=>{sent.push({bytes:Uint8Array.from(bytes),token});return {status:'ok'};}};
+ const h=setup(t,{desktop,imageSnapshot:()=>validClipboardSvg(),rasterizeImage:async(svg,options)=>{rasterized.push({svg,scale:options.scale,signal:options.signal});return Uint8Array.from([137,80,78,71,Math.round(options.scale*100)]);}});
+ const before=h.state(),trigger=h.$('fragment-copy-image'),scales=[1,1.5,2];
+ for(const scale of scales){
+  trigger.focus();trigger.click();await settle();
+  const dialog=h.$('fragment-image-dialog'),select=h.$('fragment-image-scale'),dimensions=h.$('fragment-image-dimensions');
+  assert.equal(dialog.open,true);assert.equal(select.value,'1','each invocation starts at logical 100%');assert.equal(select.labels[0].querySelector('span').textContent,'Масштаб изображения');
+  assert.equal(h.document.activeElement,select,'scale control receives focus when the dialog opens');
+  assert.deepEqual([Number(dimensions.dataset.width),Number(dimensions.dataset.height)],[200,100]);
+  select.value=String(scale);select.dispatchEvent(new h.window.Event('change',{bubbles:true}));
+  const expected=[Math.ceil(200*scale),Math.ceil(100*scale)];
+  assert.deepEqual([Number(dimensions.dataset.width),Number(dimensions.dataset.height)],expected);
+  h.$('fragment-image-copy').click();await settle();
+  assert.equal(dialog.open,false);assert.equal(h.document.activeElement,trigger,'focus returns to the command that opened the dialog');
+  assert.deepEqual(Array.from(sent.at(-1).bytes),[137,80,78,71,Math.round(scale*100)]);
+  assert.equal(sent.at(-1).token,h.session.documentToken);
+ }
+ assert.deepEqual(rasterized.map(item=>item.scale),scales);assert.ok(rasterized.every(item=>item.svg===validClipboardSvg()));
+ assert.deepEqual(h.state(),before,'image copying preserves selection, history, dirty state and model bytes');
+});
+
+test('oversize disables Copy, smaller scale recovers and Escape preserves the prior clipboard',async t=>{
+ let writes=0,rasterized=0;const previous=Uint8Array.from([7,8,9]);let clipboard=Uint8Array.from(previous);
+ const h=setup(t,{desktop:{clipboardWriteImage:async bytes=>{writes++;clipboard=Uint8Array.from(bytes);return {status:'ok'};}},imageSnapshot:()=>validClipboardSvg(17000,1000),rasterizeImage:async()=>{rasterized++;return Uint8Array.from([1]);}});
+ const trigger=h.$('fragment-copy-image');trigger.focus();trigger.click();await settle();
+ const dialog=h.$('fragment-image-dialog'),select=h.$('fragment-image-scale'),copy=h.$('fragment-image-copy'),error=h.$('fragment-image-error');
+ assert.equal(copy.disabled,true);assert.match(error.textContent,/16384 px.*32 MiPixel/);assert.equal(dialog.open,true);
+ select.value='0.5';select.dispatchEvent(new h.window.Event('change',{bubbles:true}));
+ assert.equal(copy.disabled,false);assert.deepEqual([Number(h.$('fragment-image-dimensions').dataset.width),Number(h.$('fragment-image-dimensions').dataset.height)],[8500,500]);
+ const escape=new h.window.Event('cancel',{bubbles:false,cancelable:true});dialog.dispatchEvent(escape);await settle();
+ assert.equal(escape.defaultPrevented,true);assert.equal(dialog.open,false);assert.equal(writes,0);assert.equal(rasterized,0);assert.deepEqual(clipboard,previous);assert.equal(h.document.activeElement,trigger);
+});
+
+test('Cancel and stale revision during rasterization never write the clipboard; native write cannot be dismissed after it starts',async t=>{
+ for(const mode of ['cancel','stale','token']){
+  let finish,writes=0;const previous=Uint8Array.from([6,5,4]);let clipboard=Uint8Array.from(previous);
+  const h=setup(t,{desktop:{clipboardWriteImage:async bytes=>{writes++;clipboard=Uint8Array.from(bytes);return {status:'ok'};}},imageSnapshot:()=>validClipboardSvg(),rasterizeImage:()=>new Promise(resolve=>{finish=resolve;})});
+  h.$('fragment-copy-image').focus();h.$('fragment-copy-image').click();await settle();h.$('fragment-image-copy').click();
+  if(mode==='stale'){h.model.execute({type:'renameProject',name:'Changed before PNG write'});h.ui.refresh();}
+  else if(mode==='token'){await h.session.loadFile(h.session.beginLoad(),new Blob([serializeProjectFile(h.model.store.snapshot)]));h.model.afterLoad();h.ui.refresh();}
+  else {const cancel=new h.window.Event('cancel',{cancelable:true});h.$('fragment-image-dialog').dispatchEvent(cancel);}
+  finish(Uint8Array.from([1,2,3]));await settle();assert.equal(writes,0);assert.deepEqual(clipboard,previous);assert.equal(h.$('fragment-image-dialog').open,false);
+ }
+ let finishWrite,writes=0;const h=setup(t,{desktop:{clipboardWriteImage:()=>new Promise(resolve=>{writes++;finishWrite=resolve;})},imageSnapshot:()=>validClipboardSvg(),rasterizeImage:async()=>Uint8Array.from([1,2,3])});
+ h.$('fragment-copy-image').focus();h.$('fragment-copy-image').click();await settle();h.$('fragment-image-copy').click();await settle();
+ assert.equal(writes,1);assert.equal(h.$('fragment-image-cancel').disabled,true);
+ const cancel=new h.window.Event('cancel',{cancelable:true});h.$('fragment-image-dialog').dispatchEvent(cancel);assert.equal(cancel.defaultPrevented,true);assert.equal(h.$('fragment-image-dialog').open,true);
+ h.$('fragment-image-copy').click();assert.equal(writes,1,'native write is single-submit while pending');
+ finishWrite({status:'ok'});await settle();assert.equal(h.$('fragment-image-dialog').open,false);assert.match(h.message,/скопировано в системный буфер/);
 });
 
 
