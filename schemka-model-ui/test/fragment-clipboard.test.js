@@ -193,7 +193,7 @@ test('image clipboard preview reports the chosen scale, copies exact raster byte
  for(const scale of scales){
   trigger.focus();trigger.click();await settle();
   const dialog=h.$('fragment-image-dialog'),select=h.$('fragment-image-scale'),dimensions=h.$('fragment-image-dimensions');
-  assert.equal(dialog.open,true);assert.equal(select.value,'1','each invocation starts at logical 100%');assert.equal(select.labels[0].textContent,'Масштаб изображения');
+  assert.equal(dialog.open,true);assert.equal(select.value,'1','each invocation starts at logical 100%');assert.equal(select.labels[0].querySelector('span').textContent,'Масштаб изображения');
   assert.equal(h.document.activeElement,select,'scale control receives focus when the dialog opens');
   assert.deepEqual([Number(dimensions.dataset.width),Number(dimensions.dataset.height)],[200,100]);
   select.value=String(scale);select.dispatchEvent(new h.window.Event('change',{bubbles:true}));
