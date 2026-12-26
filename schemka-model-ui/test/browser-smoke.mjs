@@ -373,13 +373,14 @@ function clipboardScaleFixture() {
 }
 
 async function verifyClipboardImageScale(browser,url) {
-  const modelBytes=clipboardScaleFixture(), writesInit=() => {
+  const modelBytes=clipboardScaleFixture(), writesInit=openBytes => {
+    const sourceBytes=Uint8Array.from(openBytes);
     window.__arkitaImageWrites=[];
     const downloadBytes=file=>{
       const type=file.name.endsWith('.png')?'image/png':'application/octet-stream',blob=new Blob([file.bytes],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');
       link.href=url;link.download=file.name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
-    window.schemkaDesktop={clipboardWriteImage(bytes,token){
+    window.schemkaDesktop={openProject:async()=>({status:'opened',name:'clipboard-scale.arkita',bytes:sourceBytes.slice()}),clipboardWriteImage(bytes,token){
       const png=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),view=new DataView(png.buffer,png.byteOffset,png.byteLength);
       window.__arkitaImageWrites.push({signature:Array.from(png.subarray(0,8)),width:view.getUint32(16),height:view.getUint32(20),byteLength:png.byteLength,token});
       return Promise.resolve({status:'ok'});
@@ -387,10 +388,9 @@ async function verifyClipboardImageScale(browser,url) {
   };
   async function openFixture(page) {
     await page.goto(url);await page.locator('#canvas').waitFor();
-    await page.locator('#file-dialog').evaluate(dialog=>dialog.showModal());
-    await page.locator('#project-file').setInputFiles({name:'clipboard-scale.arkita',mimeType:'application/json',buffer:modelBytes});
-    await page.locator('#load-project').click();await page.locator('#file-dialog').waitFor({state:'hidden'});
-    await page.locator('#canvas .node').first().waitFor();
+    await page.getByText('Файл',{exact:true}).click();await page.locator('[data-command="open"]').click();
+    await page.locator('#load-project').waitFor({state:'visible'});await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({state:'hidden'});await page.locator('#canvas .node').first().waitFor();
   }
   async function openImageDialog(page) {
     await page.getByText('Правка',{exact:true}).click();
@@ -413,7 +413,7 @@ async function verifyClipboardImageScale(browser,url) {
     await page.locator('#export-report-cancel').click();return bytes;
   }
   const page=await browser.newPage({acceptDownloads:true,viewport:{width:1280,height:800},deviceScaleFactor:1});
-  page.setDefaultTimeout(10000);await page.addInitScript(writesInit);await openFixture(page);
+  page.setDefaultTimeout(10000);await page.addInitScript(writesInit,Array.from(modelBytes));await openFixture(page);
   try {
     assert.equal(await page.evaluate(()=>window.devicePixelRatio),1);
     const outputs=[];
@@ -433,7 +433,7 @@ async function verifyClipboardImageScale(browser,url) {
       assert.deepEqual(output.signature,[137,80,78,71,13,10,26,10],'clipboard receives a real PNG byte stream');
       assert.deepEqual([output.width,output.height],expected,'IHDR dimensions match the preview');
       assert.ok(output.byteLength>24);assert.equal(output.token.length>0,true);
-      if(scale===1||scale===2){const file=await exportPng(page,scale);assert.deepEqual(inspectPng(file),expected,'PNG file export bytes match the clipboard preview and actual clipboard PNG dimensions');}
+      {const file=await exportPng(page,scale);assert.deepEqual(inspectPng(file),expected,'PNG file export bytes match the clipboard preview and actual clipboard PNG dimensions at each required scale');}
       assert.equal(await page.evaluate(()=>document.activeElement?.tagName),'SUMMARY');
       assert.equal(await page.evaluate(()=>document.activeElement?.textContent.trim()),'Правка','focus returns to the menu trigger after the menu closes');
       outputs.push({scale,width:output.width,height:output.height});
@@ -441,7 +441,7 @@ async function verifyClipboardImageScale(browser,url) {
     assert.equal(await page.locator('#undo').isDisabled(),true,'image copies create no model history');
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'),'false','image copies leave the model clean');
     const highDpi=await browser.newPage({acceptDownloads:true,viewport:{width:1280,height:800},deviceScaleFactor:2});
-    highDpi.setDefaultTimeout(10000);await highDpi.addInitScript(writesInit);
+    highDpi.setDefaultTimeout(10000);await highDpi.addInitScript(writesInit,Array.from(modelBytes));
     try {
       await openFixture(highDpi);assert.equal(await highDpi.evaluate(()=>window.devicePixelRatio),2);
       const dialog=await openImageDialog(highDpi),dimensions=highDpi.locator('#fragment-image-dimensions');
@@ -454,7 +454,7 @@ async function verifyClipboardImageScale(browser,url) {
       assert.equal(await highDpi.locator('#undo').isDisabled(),true,'high-DPI copy creates no model history');
       assert.equal(await highDpi.locator('#file-state').getAttribute('data-dirty'),'false','high-DPI copy leaves the model clean');
     } finally { await highDpi.close(); }
-    console.log('PASS: Chromium diagram clipboard scale · logical 100%, 150%, 200% preview equals actual clipboard PNG IHDR and PNG export files at 100%/200%, with 150% clipboard and DPR 1/2; model remains clean and history unchanged');
+    console.log('PASS: Chromium diagram clipboard scales · at 100%, 150% and 200%, live preview matches actual clipboard PNG and exported PNG file dimensions; DPR 1 and 2 retain logical pixel size; model remains clean and history unchanged');
   } finally { await page.close(); }
 }
 
