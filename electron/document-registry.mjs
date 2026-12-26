@@ -20,7 +20,7 @@ const same = (left, right) => left && right && (comparable(left.path) === compar
   left.identity && right.identity && left.identity.dev === right.identity.dev && left.identity.ino === right.identity.ino);
 
 /** One BrowserWindow owns one store/session and native services. Paths never arrive from renderer strings. */
-export function createDocumentRegistry({ create, dialog, identify = documentIdentity, readFile = readProjectSnapshot, readDirectory = readNativeDirectory }) {
+export function createDocumentRegistry({ create, dialog, identify = documentIdentity, readFile = selected => readProjectSnapshot(selected), readDirectory = readNativeDirectory }) {
   const documents = new Set(), recoveryReservations = new Set();
   let opening = false, queue = Promise.resolve();
   function focus(record) {

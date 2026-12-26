@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { EventEmitter } from 'node:events';
 import { createDocumentRegistry, launchFiles } from '../document-registry.mjs';
-import { createFileService } from '../file-service.mjs';
+import { createFileService, prepareFileOpen } from '../file-service.mjs';
 import { atomicWrite } from '../project-files.mjs';
 import { APP_URL } from '../boundary.mjs';
 import { createProject } from '../../schemka-model-core/src/index.js';
@@ -17,7 +17,7 @@ function window() {
   return result;
 }
 async function fixture(t, options = {}) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'arkita-documents-')); t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'arkita-documents-'))); t.after(() => fs.rm(root, { recursive: true, force: true }));
   const picks = [], messages = [];
   let registry, messageChoice = 0, savePath = null, nextCreate = null;
   const dialog = {
@@ -35,7 +35,8 @@ async function fixture(t, options = {}) {
     if (gate) { gate.entered.resolve(record); await gate.release.promise; }
     return record;
   }
-  registry = createDocumentRegistry({ create, dialog });
+  const readFile = options.parentlessPrepare ? (selected, settings = {}) => prepareFileOpen(selected, { dialog, ...settings }) : undefined;
+  registry = createDocumentRegistry({ create, dialog, readFile });
   async function write(name, state = createProject('Same name')) { const file = path.join(root, name); await fs.writeFile(file, serializeProjectFile(state)); return file; }
   return {
     root, registry, picks, create, write, messages,
@@ -235,4 +236,47 @@ for (const outcome of ['cancel', 'stale', 'failure']) test(`recovery reservation
     assert.equal((await f.registry.open(target, 'file', requester)).status, 'opened-window');
     assert.deepEqual(await fs.readFile(target), Buffer.from(serializeProjectFile(after)));
   }
+});
+
+
+test('parentless launch adapter, requester JSON open and target recovery keep a single owner', async t => {
+  const f = await fixture(t, { parentlessPrepare: true });
+  const launchPath = await f.write('launcher.arkita', createProject('Launcher model'));
+  assert.equal((await f.registry.open(launchPath, 'file', null)).status, 'opened-window');
+  const launcher = f.registry.records[0];
+  const jsonPath = await f.write('requester.json', createProject('JSON requester'));
+  assert.equal((await f.registry.open(jsonPath, 'file', launcher)).status, 'opened-window');
+  const requester = f.registry.records[1];
+  assert.equal(requester.initial.location.path, jsonPath);
+
+  const before = createProject('Before recovery'), after = structuredClone(before);
+  after.project.name = 'After recovery';
+  const target = await f.write('target.arkita', before), afterBytes = serializeProjectFile(after);
+  const interruptedSave = await interrupted(target, afterBytes);
+  const shown = deferred(), choose = deferred();
+  let recoveryOptions;
+  f.chooseMessage((_window, options) => {
+    recoveryOptions = options;
+    shown.resolve();
+    return choose.promise;
+  });
+  f.picks.push({ canceled: false, filePaths: [interruptedSave.recoveryMarkerPath] });
+  const selecting = f.registry.pick(requester);
+  await shown.promise;
+
+  let directSettled = false;
+  const direct = f.registry.open(target, 'file', null).then(result => { directSettled = true; return result; });
+  await Promise.resolve();
+  assert.equal(directSettled, false, 'a parentless repeat waits while requester recovery owns the target');
+  const finishIndex = recoveryOptions.buttons.indexOf('Завершить сохранение');
+  assert.ok(finishIndex >= 0);
+  choose.resolve(finishIndex);
+
+  assert.equal((await selecting).status, 'opened-window');
+  assert.equal((await direct).status, 'focused');
+  const owners = f.registry.records.filter(record => record.files.location?.path === target || record.initial?.location?.path === target);
+  assert.equal(owners.length, 1);
+  assert.equal(f.messages.length, 1, 'only the requester recovery dialog was shown');
+  assert.deepEqual(await fs.readFile(target), Buffer.from(afterBytes));
+  await assert.rejects(fs.lstat(interruptedSave.recoveryMarkerPath), { code: 'ENOENT' });
 });
