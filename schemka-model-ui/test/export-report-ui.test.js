@@ -8,24 +8,88 @@ import { DEFAULT_REPORT_TEMPLATE, prepareReportProject } from '../../schemka-mod
 import { installExportReportUI } from '../src/export-report-ui.js';
 import { renderVisualNode } from '../src/visual-drawings.js';
 import { exportViewSvg } from '../src/svg-export.js';
-function fixture(t, native = {}, makeSnapshotViewSvg) {
+function fixture(t, native = {}, makeSnapshotViewSvg, withDesktop = true) {
   const dom = new JSDOM('<body><details class="app-menu"><summary>Файл</summary><div class="menu-items"></div></details></body>', { url: 'https://arkita.test' }); t.after(() => dom.window.close()); const { window } = dom, { document } = window;
   window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new window.Event('close')); };
   const store = createStore(createProject('Report')), run = command => store.execute(command, store.revision).created, { viewId } = run({ type: 'createView', name: 'Main' }), { viewId: other } = run({ type: 'createView', name: 'Other' }), privateObject = run({ type: 'createElementInModel', elementType: 'Role', name: 'PrivateSecret', properties: [{ key: 'secret', value: 'PrivateValue' }] });
-  const model = createController(createStore(store.snapshot)); model.switchView(viewId); const saved = [], rendered = [], statuses = [], session = { documentToken: 'document-one' };
-  window.schemkaDesktop = { saveExternalFiles: async (...args) => { saved.push(args); return { status: 'saved' }; }, ...native };
+  const model = createController(createStore(store.snapshot)); model.switchView(viewId); const saved = [], rendered = [], statuses = [], reportPrepared = [], reportCompleted = [], reportCancelled = [], reportEvents = [], session = { documentToken: 'document-one' };
+  if (withDesktop) window.schemkaDesktop = {
+    saveExternalFiles: async (...args) => { saved.push(args); return { status: 'saved' }; }, ...native,
+    prepareReportExport: async (...args) => { reportPrepared.push(args); reportEvents.push('prepare'); if (native.prepareReportExport) return native.prepareReportExport(...args); const [targets, names] = args; return { status: 'ready', planId: 'report-plan-' + reportPrepared.length, targets: targets.map(format => ({ format, name: names[format] })) }; },
+    completeReportExport: async (...args) => { reportCompleted.push(args); reportEvents.push('complete'); if (native.completeReportExport) return native.completeReportExport(...args); const [planId, html, token] = args, [targets, names] = reportPrepared.at(-1), results = targets.map(format => ({ format, status: 'saved', name: names[format] })); for (const item of results) if (item.format === 'html') saved.push(['html', [{ name: item.name, bytes: new TextEncoder().encode(html) }], token]); return { status: 'complete', results }; },
+    cancelReportExport: async (...args) => { reportCancelled.push(args); reportEvents.push('cancel'); if (native.cancelReportExport) return native.cancelReportExport(...args); return { status: 'stale' }; }
+  };
   const snapshotViewSvg = makeSnapshotViewSvg ? makeSnapshotViewSvg({ document, window, rendered }) : (state, id, options) => { rendered.push({ state, id, options }); return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><title>${id}</title><text x="10" y="10">Test</text></svg>`; };
   const ui = installExportReportUI({ document, window, model, session, openDialog: id => document.getElementById(id).showModal(), blocked: () => false, status: x => statuses.push(x), snapshotViewSvg });
   const $ = id => document.getElementById(id), event = (id, type) => $(id).dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true }));
   const settle = async () => { for (let i = 0; i < 10; i++) await new Promise(resolve => setTimeout(resolve, 2)); };
-  return { $, event, settle, ui, model, session, saved, rendered, statuses, privateObject, other, document, window };
+  return { $, event, settle, ui, model, session, saved, rendered, statuses, reportPrepared, reportCompleted, reportCancelled, reportEvents, privateObject, other, document, window };
 }
 
 test('report preview and native output share one filtered revision; inert preview uses the real renderer callback', async t => {
   const h = fixture(t), before = h.model.store.exportFiles(); h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change');
   const option = [...h.$('export-report-exclude').options].find(item => item.value === h.privateObject.elementId); option.selected = true; h.event('export-report-exclude', 'change'); h.$('export-report-generate').click(); await h.settle();
   assert.equal(h.$('export-report-save').disabled, false, h.$('export-report-feedback').textContent); assert.equal(h.rendered.length, 2); assert.ok(h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId))); assert.equal(h.$('export-report-preview').querySelector('script,iframe,object'), null);
-  h.event('export-report-form', 'submit'); await h.settle(); const [kind, records, token] = h.saved[0]; assert.equal(kind, 'html'); assert.equal(token, h.session.documentToken); const html = new TextDecoder().decode(records[0].bytes); assert.ok(!html.includes('PrivateSecret')); assert.ok(!html.includes('PrivateValue')); assert.match(h.$('export-report-feedback').textContent, /файл сохранён/); assert.deepEqual(h.model.store.exportFiles(), before);
+  h.event('export-report-form', 'submit'); assert.match(h.$('export-report-feedback').textContent, /для файла отчёта HTML/); assert.doesNotMatch(h.$('export-report-feedback').textContent, /каждого файла/); await h.settle(); const [kind, records, token] = h.saved[0]; assert.equal(kind, 'html'); assert.equal(token, h.session.documentToken); const html = new TextDecoder().decode(records[0].bytes); assert.equal(h.reportPrepared.length, 1); assert.deepEqual(h.reportPrepared[0][0], ['html']); assert.equal(h.reportCompleted[0][1], html); assert.deepEqual(h.reportEvents, ['prepare', 'complete', 'cancel']); assert.ok(!html.includes('PrivateSecret')); assert.ok(!html.includes('PrivateValue')); assert.match(h.$('export-report-feedback').textContent, /файл сохранён/); assert.deepEqual(h.model.store.exportFiles(), before);
+});
+
+test('HTML and PDF choose all destinations first, reuse one filtered report snapshot and report each result independently', async t => {
+  const h = fixture(t, { completeReportExport: async () => ({ status: 'complete', results: [{ format: 'html', status: 'saved', name: 'Arkita-Report.html' }, { format: 'pdf', status: 'failed', name: 'Arkita-Report.pdf', code: 'PRINT_FAILED', message: 'PDF renderer unavailable' }] }) }), before = h.model.store.exportFiles(), revision = h.model.store.revision, history = structuredClone(h.model.store.history);
+  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change'); h.$('export-report-targets').value = 'both'; h.event('export-report-targets', 'change'); h.$('export-report-style').value = 'compact'; h.event('export-report-style', 'change');
+  const excluded = [...h.$('export-report-exclude').options].find(item => item.value === h.privateObject.elementId); excluded.selected = true; h.event('export-report-exclude', 'change');
+  h.$('export-report-generate').click(); await h.settle(); assert.equal(h.document.querySelector('#export-report-preview .export-report-document').dataset.reportStyle, 'compact'); assert.equal(h.rendered.length, 2); assert.ok(h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId)));
+  h.event('export-report-form', 'submit'); assert.match(h.$('export-report-feedback').textContent, /для каждого файла отчёта \(HTML и PDF\)/); h.event('export-report-form', 'submit'); assert.match(h.$('export-report-feedback').textContent, /для каждого файла отчёта \(HTML и PDF\)/, 'a repeated submit keeps the chooser instruction while the operation is pending'); await h.settle();
+  assert.equal(h.reportPrepared.length, 1, 'a repeated submit while native selection is pending does not create another plan'); assert.deepEqual(h.reportPrepared[0][0], ['html', 'pdf']); assert.deepEqual(h.reportPrepared[0][1], { html: 'Arkita-Report.html', pdf: 'Arkita-Report.pdf' }); assert.equal(h.reportPrepared[0][2], h.session.documentToken);
+  assert.equal(h.reportCompleted.length, 1); assert.equal(h.reportCompleted[0][0], 'report-plan-1'); assert.equal(h.reportCompleted[0][2], h.session.documentToken); const html = h.reportCompleted[0][1]; assert.match(html, /data-report-style="compact"/); assert.ok(!html.includes('PrivateSecret')); assert.ok(!html.includes('PrivateValue'));
+  assert.deepEqual(h.reportEvents, ['prepare', 'complete', 'cancel']); assert.match(h.$('export-report-feedback').textContent, /HTML «Arkita-Report\.html»: файл сохранён/); assert.match(h.$('export-report-feedback').textContent, /PDF «Arkita-Report\.pdf»: не сохранён: PDF renderer unavailable/);
+  assert.deepEqual(h.model.store.exportFiles(), before); assert.equal(h.model.store.revision, revision); assert.deepEqual(h.model.store.history, history);
+});
+
+test('PDF-only model report selects one PDF destination and preserves the filtered snapshot', async t => {
+  const h = fixture(t), before = h.model.store.exportFiles(), revision = h.model.store.revision, history = structuredClone(h.model.store.history);
+  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change');
+  h.$('export-report-targets').value = 'pdf'; h.event('export-report-targets', 'change');
+  h.$('export-report-style').value = 'compact'; h.event('export-report-style', 'change');
+  const excluded = [...h.$('export-report-exclude').options].find(item => item.value === h.privateObject.elementId); excluded.selected = true; h.event('export-report-exclude', 'change');
+  h.$('export-report-generate').click(); await h.settle();
+  assert.equal(h.document.querySelector('#export-report-preview .export-report-document').dataset.reportStyle, 'compact');
+  assert.equal(h.rendered.length, 2); assert.ok(h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId)));
+  h.event('export-report-form', 'submit'); assert.match(h.$('export-report-feedback').textContent, /для файла отчёта PDF/); assert.doesNotMatch(h.$('export-report-feedback').textContent, /каждого файла/); await h.settle();
+  assert.equal(h.reportPrepared.length, 1); assert.deepEqual(h.reportPrepared[0][0], ['pdf']);
+  assert.deepEqual(h.reportPrepared[0][1], { pdf: 'Arkita-Report.pdf' }); assert.equal(h.reportPrepared[0][2], h.session.documentToken);
+  assert.equal(h.reportCompleted.length, 1); assert.equal(h.reportCompleted[0][0], 'report-plan-1'); assert.equal(h.reportCompleted[0][2], h.session.documentToken);
+  const html = h.reportCompleted[0][1]; assert.match(html, /data-report-style="compact"/); assert.ok(!html.includes('PrivateSecret')); assert.ok(!html.includes('PrivateValue'));
+  assert.deepEqual(h.reportEvents, ['prepare', 'complete', 'cancel']); assert.deepEqual(h.saved, []);
+  assert.match(h.$('export-report-feedback').textContent, /PDF «Arkita-Report\.pdf»: файл сохранён/);
+  assert.deepEqual(h.model.store.exportFiles(), before); assert.equal(h.model.store.revision, revision); assert.deepEqual(h.model.store.history, history);
+});
+
+test('cancelling either destination chooser leaves the whole report unwritten', async t => {
+  const h = fixture(t, { prepareReportExport: async () => ({ status: 'cancelled', format: 'pdf' }) }), before = h.model.store.exportFiles();
+  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change'); h.$('export-report-targets').value = 'both'; h.event('export-report-targets', 'change'); h.$('export-report-generate').click(); await h.settle();
+  h.event('export-report-form', 'submit'); h.event('export-report-form', 'submit'); await h.settle();
+  assert.equal(h.reportPrepared.length, 1); assert.equal(h.reportCompleted.length, 0); assert.equal(h.reportCancelled.length, 0); assert.match(h.$('export-report-feedback').textContent, /PDF.*отменён.*ни один файл не создан/i); assert.deepEqual(h.model.store.exportFiles(), before);
+});
+
+test('stale revision after destination selection cancels the plan and discards the preview', async t => {
+  let finish; const pending = new Promise(resolve => { finish = resolve; }), h = fixture(t, { prepareReportExport: () => pending });
+  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change'); h.$('export-report-generate').click(); await h.settle(); h.event('export-report-form', 'submit'); assert.match(h.$('export-report-feedback').textContent, /для файла отчёта HTML/); assert.equal(h.$('export-report-cancel').disabled, true);
+  h.model.execute({ type: 'renameProject', name: 'Changed while choosing' }); h.ui.refresh(); finish({ status: 'ready', planId: 'stale-plan', targets: [{ format: 'html', name: 'Arkita-Report.html' }] }); await h.settle();
+  assert.equal(h.reportCompleted.length, 0); assert.deepEqual(h.reportCancelled, [['stale-plan', h.session.documentToken]]); assert.equal(h.$('export-report-save').disabled, true); assert.equal(h.$('export-report-preview').children.length, 0); assert.match(h.$('export-report-feedback').textContent, /изменилась/i);
+});
+
+test('closing the window while a destination chooser is open discards any late report plan', async t => {
+  let finish; const pending = new Promise(resolve => { finish = resolve; }), h = fixture(t, { prepareReportExport: () => pending });
+  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change'); h.$('export-report-generate').click(); await h.settle(); h.event('export-report-form', 'submit');
+  h.window.dispatchEvent(new h.window.Event('pagehide')); finish({ status: 'ready', planId: 'closing-plan', targets: [{ format: 'html', name: 'Arkita-Report.html' }] }); await h.settle();
+  assert.equal(h.reportCompleted.length, 0); assert.deepEqual(h.reportCancelled, [['closing-plan', h.session.documentToken]]); assert.equal(h.$('export-report-dialog').open, false);
+});
+
+test('browser report export keeps HTML download and explains direct PDF availability', async t => {
+  const h = fixture(t, {}, undefined, false); let downloadName = '', downloadedBlob = null; h.window.URL.createObjectURL = blob => { downloadedBlob = blob; return 'blob:report-test'; }; h.window.URL.revokeObjectURL = () => {}; h.window.HTMLAnchorElement.prototype.click = function () { downloadName = this.download; };
+  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change');
+  assert.equal(h.$('export-report-targets').value, 'html'); assert.equal(h.$('export-report-targets').options[1].disabled, true); assert.equal(h.$('export-report-targets').options[2].disabled, true); assert.equal(h.$('export-report-targets').getAttribute('aria-describedby'), 'export-report-targets-help'); assert.match(h.$('export-report-targets-help').textContent, /Windows.*HTML/); assert.equal(h.$('export-report-format').options[2].disabled, false, 'diagram PDF remains a separate export');
+  h.$('export-report-generate').click(); await h.settle(); h.event('export-report-form', 'submit'); await h.settle(); assert.equal(downloadName, 'Arkita-Report.html'); assert.ok(downloadedBlob); assert.match(h.$('export-report-feedback').textContent, /HTML передан.*PDF отчёта доступен/i); assert.deepEqual(h.reportPrepared, []); h.window.dispatchEvent(new h.window.Event('pagehide'));
 });
 
 test('report style selector preserves legacy appearance, template roundtrips, preview invalidation and exclusions', async t => {
@@ -144,7 +208,7 @@ test('cancelled native output is not success; changing fields invalidates output
 
 test('print preview uses exact shared pagination and PDF passes closed paper options without editing', async t => {
   const calls = [], h = fixture(t, { savePdf: async (...args) => { calls.push(args); return { status: 'saved' }; } }), before = h.model.store.exportFiles(); h.ui.open(); h.$('export-report-format').value = 'pdf'; h.event('export-report-format', 'change'); h.$('export-report-print-scale').value = '200'; h.event('export-report-print-scale', 'change'); h.$('export-report-generate').click(); await h.settle();
-  assert.ok(h.document.querySelectorAll('.export-print-page').length > 1); h.event('export-report-form', 'submit'); await h.settle(); assert.deepEqual(calls[0][2], { paper: 'A4', landscape: false, scale: 200 });assert.equal(calls[0][3],h.session.documentToken); assert.deepEqual(h.model.store.exportFiles(), before);
+  assert.ok(h.document.querySelectorAll('.export-print-page').length > 1); h.event('export-report-form', 'submit'); await h.settle(); assert.deepEqual(calls[0][2], { paper: 'A4', landscape: false, scale: 200 });assert.equal(calls[0][3],h.session.documentToken); assert.equal(h.reportPrepared.length, 0, 'diagram PDF remains separate from model-report targets'); assert.deepEqual(h.model.store.exportFiles(), before);
 });
 
 test('late template read cannot change a cancelled or newly opened dialog', async t => {
@@ -238,7 +302,7 @@ test('print explains the missing active view and keeps HTML output and cancellat
   generate.click(); await h.settle();
   assert.equal(save.disabled, false, feedback.textContent);
   h.event('export-report-form', 'submit'); await h.settle();
-  assert.equal(h.saved[0][0], 'html');
+  assert.equal(h.saved[0][0], 'html'); assert.deepEqual(h.reportPrepared[0][0], ['html']);
   choose('print'); h.$('export-report-cancel').click();
   assert.equal(h.$('export-report-dialog').open, false);
 
