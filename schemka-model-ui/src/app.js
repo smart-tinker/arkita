@@ -16,7 +16,6 @@ import { installViewTabs } from './view-tabs.js';
 import { installInterchangeUI } from './interchange-ui.js';
 import { installTemplatesUI } from './templates-ui.js';
 import { installExportReportUI } from './export-report-ui.js';
-import { rasterizeViewSvg } from './raster-export.js';
 import { layoutVisualView } from './visual-layout.js';
 import { installGestureTools } from './gesture-tools.js';
 import { installEditingTools } from './editing-tools.js';
@@ -1513,7 +1512,7 @@ catalogSelection = installCatalogSelection({ document, model, openDialog, status
   editProperties: owners => modelSearch.advanced.open({ owners }) });
 svg.addEventListener('pointerdown', () => catalogSelection.scopeFromCanvas(), true);
 fragmentClipboard = installFragmentClipboard({ document: canvasPane.document, model, readPasteMode: () => preferenceState.behavior.pasteMode, session: projectSession, desktop: window.schemkaDesktop, openDialog, blocked: () => workbenchBlocked('clipboard'), perform, render, status, focus: focusSelected,
-  imageSnapshot: () => rasterizeViewSvg(snapshotViewSvg(model.store.snapshot, model.viewId), { document, window }),
+  imageSnapshot: () => snapshotViewSvg(model.store.snapshot, model.viewId),
   readPastePoint() { const [x, y] = svg.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number); return { x: x + 40, y: y + 40 }; } });
 interchangeUI = installInterchangeUI({ document, window, model, session: projectSession, files, openDialog, render, status, blocked: () => workbenchBlocked('interchange') });
 templatesUI = installTemplatesUI({ document, window, model, teamTemplates: teamProfile?.templates ?? [], session: projectSession, files, openDialog, render, status, blocked: () => workbenchBlocked('templates'), activateView, previewView: snapshotViewSvg });
