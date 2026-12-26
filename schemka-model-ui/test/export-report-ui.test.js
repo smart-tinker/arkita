@@ -28,6 +28,41 @@ test('report preview and native output share one filtered revision; inert previe
   h.event('export-report-form', 'submit'); await h.settle(); const [kind, records, token] = h.saved[0]; assert.equal(kind, 'html'); assert.equal(token, h.session.documentToken); const html = new TextDecoder().decode(records[0].bytes); assert.ok(!html.includes('PrivateSecret')); assert.ok(!html.includes('PrivateValue')); assert.match(h.$('export-report-feedback').textContent, /файл сохранён/); assert.deepEqual(h.model.store.exportFiles(), before);
 });
 
+test('report style selector preserves legacy appearance, template roundtrips, preview invalidation and exclusions', async t => {
+  const h = fixture(t), before = h.model.store.exportFiles(), revision = h.model.store.revision, history = structuredClone(h.model.store.history);
+  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change');
+  const style = h.$('export-report-style');
+  assert.ok(style, 'report style is an accessible labelled setting');
+  assert.equal(style.value, 'standard', 'legacy/default templates use the original appearance');
+  const excluded = [...h.$('export-report-exclude').options].find(item => item.value === h.privateObject.elementId);
+  assert.ok(excluded); excluded.selected = true; h.event('export-report-exclude', 'change');
+
+  h.$('export-report-generate').click(); await h.settle();
+  assert.equal(h.$('export-report-preview').querySelector('.export-report-document')?.dataset.reportStyle, 'standard');
+  assert.equal(h.$('export-report-preview').querySelector('style'), null, 'preview uses app rules instead of importing generated CSS');
+  assert.ok(h.rendered.length > 0 && h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId)),
+    'standard preview keeps the selected record exclusion');
+  h.$('export-report-template-save').click(); await h.settle();
+  const standardTemplate = JSON.parse(new TextDecoder().decode(h.saved[0][1][0].bytes));
+  assert.equal(Object.hasOwn(standardTemplate, 'style'), false, 'standard templates stay readable by previous v1 readers');
+
+  style.value = 'compact'; h.event(style.id, 'change');
+  assert.equal(h.$('export-report-save').disabled, true, 'changing presentation invalidates the previous result');
+  assert.equal(h.$('export-report-preview').querySelector('.export-report-document'), null, 'changing presentation clears the old preview');
+  h.$('export-report-generate').click(); await h.settle();
+  assert.equal(h.$('export-report-save').disabled, false, h.$('export-report-feedback').textContent);
+  assert.equal(h.$('export-report-preview').querySelector('.export-report-document')?.dataset.reportStyle, 'compact');
+  assert.ok(h.rendered.length > 2 && h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId)),
+    'compact preview keeps the same selected record exclusion');
+  h.$('export-report-template-save').click(); await h.settle();
+  const compactTemplate = JSON.parse(new TextDecoder().decode(h.saved[1][1][0].bytes));
+  assert.equal(compactTemplate.style, 'compact', 'compact templates preserve the explicit built-in style');
+
+  assert.deepEqual(h.model.store.exportFiles(), before);
+  assert.equal(h.model.store.revision, revision);
+  assert.deepEqual(h.model.store.history, history);
+});
+
 test('excluded image drawing is absent from the saved HTML while retained image data is rendered', async t => {
   const renderedIds = [], h = fixture(t, {}, ({ document }) => (state, id) => {
     const entry = state.views.find(item => item.view.id === id), canvas = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -148,16 +183,22 @@ test('report logo selection previews and saves exact data URI; clearing removes 
   assert.deepEqual(h.model.store.exportFiles(), before);
 });
 
-test('template import fills logo choice; missing resource keeps prior settings and old templates clear it', async t => {
+test('template import applies compact and resets legacy templates to standard; invalid templates preserve settings', async t => {
   let incoming; const h = fixture(t, { readExternalFiles: async () => ({ status: 'opened', files: [{ bytes: new TextEncoder().encode(JSON.stringify(incoming)) }] }) });
   const { assetId } = h.model.execute({ type: 'createAsset', name: 'Logo', mediaType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7L8AAAAASUVORK5CYII=' }).created, before = h.model.store.exportFiles();
   h.ui.open(); incoming = { ...DEFAULT_REPORT_TEMPLATE, title: 'Imported', logoAssetId: assetId }; h.$('export-report-template-open').click(); await h.settle();
-  assert.equal(h.$('export-report-title').value, 'Imported'); assert.equal(h.$('export-report-logo').value, assetId);
+  assert.equal(h.$('export-report-title').value, 'Imported'); assert.equal(h.$('export-report-logo').value, assetId); assert.equal(h.$('export-report-style').value, 'standard');
+  incoming = { ...incoming, title: 'Compact imported', style: 'compact' }; h.$('export-report-template-open').click(); await h.settle();
+  assert.equal(h.$('export-report-title').value, 'Compact imported'); assert.equal(h.$('export-report-style').value, 'compact');
   incoming = { ...incoming, title: 'Must not apply', logoAssetId: 'ast-00000000-0000-4000-8000-000000000000' }; h.$('export-report-template-open').click(); await h.settle();
-  assert.match(h.$('export-report-feedback').textContent, /логотип.*отсутствует/i); assert.equal(h.$('export-report-title').value, 'Imported'); assert.equal(h.$('export-report-logo').value, assetId);
+  assert.match(h.$('export-report-feedback').textContent, /логотип.*отсутствует/i); assert.equal(h.$('export-report-title').value, 'Compact imported'); assert.equal(h.$('export-report-logo').value, assetId); assert.equal(h.$('export-report-style').value, 'compact');
+  incoming = { ...incoming, title: 'Invalid style', style: 'wide', logoAssetId: assetId }; h.$('export-report-template-open').click(); await h.settle();
+  assert.match(h.$('export-report-feedback').textContent, /Шаблон не применён/); assert.equal(h.$('export-report-title').value, 'Compact imported'); assert.equal(h.$('export-report-style').value, 'compact');
   h.$('export-report-logo').value = ''; h.event('export-report-logo', 'change'); h.$('export-report-template-save').click(); await h.settle();
-  assert.equal(Object.hasOwn(JSON.parse(new TextDecoder().decode(h.saved[0][1][0].bytes)), 'logoAssetId'), false);
-  incoming = { ...DEFAULT_REPORT_TEMPLATE }; h.$('export-report-template-open').click(); await h.settle(); assert.equal(h.$('export-report-logo').value, '');
+  const compactTemplate = JSON.parse(new TextDecoder().decode(h.saved[0][1][0].bytes));
+  assert.equal(compactTemplate.style, 'compact'); assert.equal(Object.hasOwn(compactTemplate, 'logoAssetId'), false);
+  incoming = { ...DEFAULT_REPORT_TEMPLATE }; h.$('export-report-template-open').click(); await h.settle();
+  assert.equal(h.$('export-report-logo').value, ''); assert.equal(h.$('export-report-style').value, 'standard');
   assert.deepEqual(h.model.store.exportFiles(), before);
 });
 

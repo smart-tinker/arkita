@@ -5,12 +5,13 @@ import { createProject, createStore } from '../../schemka-model-core/src/index.j
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/project-file.js';
 import { createController } from '../src/controller.js';
 import { installVisualsUI } from '../src/visuals-ui.js';
+import { applyPreferenceView } from '../src/preferences.js';
 
-function fixture(t,readResizeBehavior=()=>'retain') {
+function fixture(t,readResizeBehavior=()=>'retain',displayView=null) {
   const dom = new JSDOM('<!doctype html><html><body><div id="catalogue-palette"></div><svg id="canvas" viewBox="0 0 900 640" xmlns="http://www.w3.org/2000/svg"></svg></body></html>', { pretendToBeVisual: true }); t.after(() => dom.window.close());
   const { window } = dom, { document } = window; window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new window.Event('close')); };
   window.Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 640, width: 900, height: 640 }); window.Element.prototype.getClientRects = () => [{ x: 0, y: 0, width: 900, height: 640 }]; window.SVGElement.prototype.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse() { return this; } }); window.Element.prototype.setPointerCapture = function () {}; window.Element.prototype.hasPointerCapture = () => false;
-  const store = createStore(createProject('UI')); const first = store.execute({ type: 'createView', name: 'Main' }, store.revision).created.viewId; store.execute({ type: 'createView', name: 'Destination' }, store.revision); const model = createController(createStore(store.snapshot)); model.switchView(first);
+  const store = createStore(createProject('UI')); const first = store.execute({ type: 'createView', name: 'Main' }, store.revision).created.viewId; store.execute({ type: 'createView', name: 'Destination' }, store.revision); const model = createController(createStore(store.snapshot), displayView ? { displayView } : undefined); model.switchView(first);
   const canvas = document.getElementById('canvas'), reports = [], opened = [], removals = []; let renders = 0, ui;
   const render = () => { renders++; ui?.refresh(); };
   ui = installVisualsUI({ document, window, model, canvas, readResizeBehavior, openDialog: id => document.getElementById(id).showModal(), render, status: text => reports.push(text), openMetadata: owner => opened.push(owner), activateView: id => model.switchView(id), removeDrawing: ref => {
@@ -55,6 +56,88 @@ test('style modal applies human fields once, reset and brush are atomic and neve
   h.$('visual-style').click(); h.$('visual-style-copy').click(); h.model.select(b); h.ui.refresh(); h.$('visual-style-paste').click(); h.submit(); const entry = h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId); assert.deepEqual(entry.visualNodes.find(item => item.id === a.id).style, entry.visualNodes.find(item => item.id === b.id).style);
   h.$('visual-style').click(); h.$('visual-style-reset').click(); assert.deepEqual(h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId).visualNodes.find(item => item.id === b.id).style, {});
   assert.equal(h.document.querySelector('[aria-label*=JSON],textarea[name*=json]'), null);
+});
+
+test('style details show effective values and sources, and clearing one override preserves inheritance', t => {
+  const settings = { display: { diagramFont: 'Arial', diagramFontSize: 18, borderFromFill: true, roundedLines: false }, behavior: { captionWrap: 'wrap' } };
+  const h = fixture(t, undefined, view => applyPreferenceView(view, settings));
+  const inherited = h.add('note', { text: 'Same appearance' }), explicit = h.add('note', { text: 'Same appearance' });
+  h.model.execute({ type: 'updateDrawingStyle', viewId: h.model.viewId, drawing: explicit, style: {
+    fill: '#123456', strokeFromFill: true, strokeWidth: 2, strokeDash: 'dash',
+    fontFamily: 'Arial', fontSize: 18, fontWeight: 'bold', textColor: '#ffffff'
+  } });
+  const paint = ref => {
+    const group = h.document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    group.dataset.kind = ref.kind; group.dataset.id = ref.id;
+    const shape = h.document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    shape.classList.add('node-box'); Object.assign(shape.style, { fill: '#123456', stroke: '#123456', strokeWidth: '2px', strokeDasharray: '8 4' });
+    const label = h.document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.classList.add('visual-caption-text'); Object.assign(label.style, { fill: '#ffffff', fontFamily: 'Arial', fontSize: '18px', fontWeight: 'bold' });
+    group.append(shape, label); h.canvas.append(group); return { shape, label };
+  };
+  const inheritedPaint = paint(inherited), explicitPaint = paint(explicit);
+  const values = ({ shape, label }) => {
+    const stroke = h.window.getComputedStyle(shape), text = h.window.getComputedStyle(label);
+    return [stroke.fill, stroke.stroke, stroke.strokeWidth, stroke.strokeDasharray, text.fontFamily, text.fontSize, text.fontWeight, text.fill];
+  };
+  assert.deepEqual(values(inheritedPaint), values(explicitPaint), 'an inherited default and explicit override can have the same rendered appearance');
+  const currentEntry = () => h.store.snapshot.views.find(entry => entry.view.id === h.model.viewId), baseline = h.store.exportFiles(), undo = h.store.history.undo, otherDrawing = structuredClone(currentEntry().visualNodes.find(item => item.id === inherited.id));
+  h.model.selectMany([inherited, explicit], inherited); h.ui.refresh(); h.$('visual-style').click();
+  const inheritedSummary = h.$('visual-effective-style').textContent;
+  assert.equal(h.$('visual-effective-style').getAttribute('role'), 'status');
+  assert.equal(h.$('visual-effective-style').getAttribute('aria-live'), 'polite');
+  assert.match(inheritedSummary, /без временной подсветки выбора/);
+  assert.doesNotMatch(inheritedSummary, /маршрут/);
+  assert.match(h.$('visual-reference').textContent, /только к опорному/);
+  for (const value of values(inheritedPaint)) assert.ok(inheritedSummary.includes(value), `summary includes effective ${value}`);
+  assert.match(inheritedSummary, /обозначения или темы/);
+  assert.match(inheritedSummary, /из заливки \(настройки диаграммы\)/);
+  assert.equal(h.$('visual-fontFamily').value, '', 'the input stays empty when the effective font comes from display preferences');
+  assert.equal(h.$('visual-fontSize').value, ''); assert.equal(h.$('visual-strokeFromFill').value, '');
+  h.$('visual-fill').value = '#010203'; h.$('visual-cancel').click();
+  assert.deepEqual(h.store.exportFiles(), baseline); assert.equal(h.store.history.undo, undo);
+  h.model.select(explicit); h.ui.refresh(); h.$('visual-style').click();
+  const explicitSummary = h.$('visual-effective-style').textContent;
+  for (const value of values(explicitPaint)) assert.ok(explicitSummary.includes(value), `summary includes explicit ${value}`);
+  assert.match(explicitSummary, /оформления рисунка/);
+  assert.match(explicitSummary, /из заливки \(оформления рисунка\)/);
+  assert.equal(h.$('visual-fontFamily').value, 'Arial');
+  h.submit();
+  assert.deepEqual(h.store.exportFiles(), baseline, 'saving unchanged values preserves exact model bytes');
+  assert.equal(h.store.history.undo, undo, 'saving unchanged values adds no history entry');
+  h.$('visual-cancel').click();
+
+  h.$('visual-style').click(); h.$('visual-fill').value = ''; h.submit();
+  assert.equal(h.$('visual-dialog').open, false, h.$('visual-error').textContent);
+  assert.equal(h.store.history.undo, undo + 1);
+  const entry = currentEntry(), changed = entry.visualNodes.find(item => item.id === explicit.id);
+  assert.equal(Object.hasOwn(changed.style, 'fill'), false);
+  assert.equal(changed.style.strokeFromFill, true); assert.equal(changed.style.strokeWidth, 2);
+  assert.equal(changed.style.fontFamily, 'Arial'); assert.equal(changed.style.fontSize, 18);
+  assert.deepEqual(entry.visualNodes.find(item => item.id === inherited.id), otherDrawing);
+  h.ui.refresh(); h.$('visual-style').click();
+  const clearedSummary = h.$('visual-effective-style').textContent;
+  for (const value of values(explicitPaint)) assert.ok(clearedSummary.includes(value), `summary includes inherited ${value}`);
+  assert.match(clearedSummary, /обозначения или темы/);
+  assert.match(clearedSummary, /из заливки \(оформления рисунка\)/);
+  h.$('visual-cancel').click();
+  h.model.undo();
+  assert.deepEqual(h.store.exportFiles(), baseline, 'one Undo restores the exact original bytes');
+});
+test('style details include legend typography from rendered title and labels', t => {
+  const h = fixture(t), legend = h.add('legend', { name: 'Legend' });
+  const group = h.document.createElementNS('http://www.w3.org/2000/svg', 'g'); group.dataset.kind = legend.kind; group.dataset.id = legend.id;
+  const shape = h.document.createElementNS('http://www.w3.org/2000/svg', 'rect'); shape.classList.add('node-box');
+  const title = h.document.createElementNS('http://www.w3.org/2000/svg', 'text'); title.classList.add('legend-title'); title.textContent = 'Legend title';
+  Object.assign(title.style, { fill: '#123456', fontFamily: 'Arial', fontSize: '16px', fontWeight: 'bold' });
+  const item = h.document.createElementNS('http://www.w3.org/2000/svg', 'text'); item.classList.add('legend-label'); item.textContent = 'Legend item';
+  Object.assign(item.style, { fill: '#654321', fontFamily: 'Arial', fontSize: '14px' });
+  group.append(shape, title, item); h.canvas.append(group);
+  h.model.select(legend); h.ui.refresh(); h.$('visual-style').click();
+  const summary = h.$('visual-effective-style').textContent;
+  assert.doesNotMatch(summary, /Подпись на рисунке отсутствует/);
+  assert.match(summary, /Arial/); assert.match(summary, /16px/); assert.match(summary, /bold/); assert.match(summary, /#123456/);
+  h.$('visual-cancel').click();
 });
 
 test("format brush skips a visual actor shape on a semantic occurrence and keeps the sampled style across views", t => {
@@ -288,7 +371,7 @@ test('human legend filters and colors, instruction editing, bounded resource pag
 });
 
 test('line label binding and image-off controls apply to the selected drawing with one exact Undo',t=>{
- const h=fixture(t),a=h.add('note'),b=h.add('group'),id=h.model.execute({type:'createVisualConnector',viewId:h.model.viewId,source:a,target:b,routePoints:[]}).created.visualConnectorId;h.model.select({kind:'visualConnector',id});h.ui.refresh();const before=h.store.exportFiles();h.$('visual-style').click();h.$('visual-labelAnchor').value='target';h.submit();assert.equal(h.$('visual-dialog').open,false,h.$('visual-error').textContent);assert.equal(h.store.snapshot.views.find(item=>item.view.id===h.model.viewId).visualConnectors.find(item=>item.id===id).style.labelAnchor,'target');h.model.undo();assert.deepEqual(h.store.exportFiles(),before);h.model.select(a);h.ui.refresh();h.$('visual-style').click();h.$('visual-imageVisible').value='false';h.submit();assert.equal(h.store.snapshot.views.find(item=>item.view.id===h.model.viewId).visualNodes.find(item=>item.id===a.id).style.imageVisible,false);
+ const h=fixture(t),a=h.add('note'),b=h.add('group'),id=h.model.execute({type:'createVisualConnector',viewId:h.model.viewId,source:a,target:b,routePoints:[]}).created.visualConnectorId;h.model.select({kind:'visualConnector',id});h.ui.refresh();const before=h.store.exportFiles();h.$('visual-style').click();assert.match(h.$('visual-effective-style').textContent,/маршрут/);h.$('visual-labelAnchor').value='target';h.submit();assert.equal(h.$('visual-dialog').open,false,h.$('visual-error').textContent);assert.equal(h.store.snapshot.views.find(item=>item.view.id===h.model.viewId).visualConnectors.find(item=>item.id===id).style.labelAnchor,'target');h.model.undo();assert.deepEqual(h.store.exportFiles(),before);h.model.select(a);h.ui.refresh();h.$('visual-style').click();h.$('visual-imageVisible').value='false';h.submit();assert.equal(h.store.snapshot.views.find(item=>item.view.id===h.model.viewId).visualNodes.find(item=>item.id===a.id).style.imageVisible,false);
 });
 
 test('line label editor diagnoses unknown fields and malformed syntax with a source-name fallback',t=>{

@@ -161,7 +161,7 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
   function editSelected() { const ref = selection(), item = ref && drawing(model.store.snapshot, ref); if (!item) return false; return ref.kind === 'visualNode' ? nodeEditor(item.kind, ref) : ref.kind === 'visualConnector' ? connectorEditor(ref) : false; }
   function styleSelected() {
     const ref = selection(), state = model.store.snapshot, item = ref && drawing(state, ref), request = show('style', 'Оформление рисунка'); if (!request || !item) { if (request) cancel(); return false; }
-    request.ref = ref; request.original = structuredClone(item); const style = item.style, line = lineKind(ref.kind);
+    request.ref = ref; request.original = structuredClone(item); const style = item.style ?? {}, line = lineKind(ref.kind);
     reference.textContent = 'Изменения относятся к этому рисунку'+(model.selections.length>1?' — только к опорному, а не всему выделению':'')+'. Пустое поле сбрасывает только своё значение к умолчанию.';
     const color = (key, title) => { const input = field(key, title, style[key] ?? ''); input.placeholder = '#AABBCC или none'; input.maxLength = 11; };
     if (!line) {
@@ -201,6 +201,49 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
     }
     field('labelVisible', 'Подпись', style.labelVisible === undefined ? '' : String(style.labelVisible), 'text', [['', 'По умолчанию'], ['true', 'Показывать'], ['false', 'Скрыть']]);
     if (line) { color('labelBackground', 'Фон подписи'); field('label-x', 'Смещение подписи X', style.labelOffset?.x ?? '', 'number'); field('label-y', 'Смещение подписи Y', style.labelOffset?.y ?? '', 'number'); }
+    const displayed = model.view?.[DRAWING_COLLECTIONS[ref.kind]]?.find(candidate => candidate.id === ref.id);
+    const group = [...canvas.querySelectorAll('[data-kind][data-id]')].find(candidate =>
+      candidate.dataset.kind === ref.kind && candidate.dataset.id === ref.id &&
+      (line ? candidate.querySelector('.line') : candidate.querySelector('.custom-drawing-shape,.node-box,.junction-core,.drawing-image')));
+    let paint, caption, label;
+    if (group) {
+      const probe = group.cloneNode(true), host = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      probe.classList.remove('selected'); probe.removeAttribute('aria-pressed'); probe.removeAttribute('data-id');
+      host.style.display = 'none'; host.setAttribute('aria-hidden', 'true'); host.append(probe); canvas.append(host);
+      try {
+        const shape = [...probe.querySelectorAll(line ? '.line' : '.custom-drawing-shape,.node-box,.junction-core')]
+          .find(candidate => candidate.style.display !== 'none' && !candidate.closest('.legend-type-symbol'));
+        label = probe.querySelector('.visual-caption-text,.relationship-label,.node-title,.junction-caption,.legend-title,.legend-label');
+        const view = canvas.ownerDocument.defaultView;
+        if (shape) {
+          const computed = view.getComputedStyle(shape);
+          paint = { fill: computed.fill, stroke: computed.stroke, strokeWidth: computed.strokeWidth, strokeDasharray: computed.strokeDasharray };
+        }
+        if (label) {
+          const computed = view.getComputedStyle(label);
+          caption = { fill: computed.fill, fontFamily: computed.fontFamily, fontSize: computed.fontSize, fontWeight: computed.fontWeight };
+        }
+      } finally { host.remove(); }
+    }
+    const source = key => Object.hasOwn(style, key) ? 'оформления рисунка' : Object.hasOwn(displayed?.style ?? {}, key) ? 'настройки диаграммы' : 'обозначения или темы';
+    const effectiveStyle = displayed?.style ?? style;
+    const fill = line ? 'не применяется' : effectiveStyle.gradient
+      ? `градиент ${effectiveStyle.fill ?? '#ffffff'} → ${effectiveStyle.gradient.color} (${source('gradient')})`
+      : `${paint?.fill || 'недоступно'} (${source('fill')})`;
+    const strokeSource = effectiveStyle.strokeFromFill ? `из заливки (${source('strokeFromFill')})` : source('stroke');
+    const route = line ? `; маршрут ${effectiveStyle.lineStyle ?? 'по умолчанию'} (${source('lineStyle')})` : '';
+    const textSource = Object.hasOwn(style, 'textColor') ? 'оформления рисунка' : label?.style.fill ? 'автоматического контраста' : source('textColor');
+    const effective = node('p', undefined, 'inspector-note');
+    effective.id = 'visual-effective-style'; effective.setAttribute('role', 'status'); effective.setAttribute('aria-live', 'polite');
+    effective.textContent = [
+      `Эффективная заливка: ${fill}`,
+      `${line ? 'Линия' : 'Контур'}: ${paint?.stroke || 'недоступно'} (${strokeSource}); толщина ${paint?.strokeWidth || 'недоступно'} (${source('strokeWidth')}); штрих ${paint?.strokeDasharray || 'недоступно'} (${ref.kind === 'connection' ? 'типа отношения' : source('strokeDash')})${route}`,
+      caption
+        ? `Подпись: ${caption.fontFamily || 'недоступно'} (${source('fontFamily')}), ${caption.fontSize || 'недоступно'} (${source('fontSize')}), ${caption.fontWeight || 'недоступно'} (${source('fontWeight')}), цвет ${caption.fill || 'недоступно'} (${textSource})`
+        : 'Подпись на рисунке отсутствует.',
+      'Показаны значения рисунка без временной подсветки выбора. После применения изменений откройте диалог снова, чтобы увидеть унаследованные значения.'
+    ].join('. ');
+    fields.append(effective);
     const extra = node('div', undefined, 'visual-inline-actions'); extra.append(button('visual-style-reset', 'Сбросить оформление', () => commit(request, run => run({ type: 'resetDrawingStyle', viewId: request.viewId, drawing: ref }), 'Оформление сброшено · можно отменить.')),
       button('visual-style-copy', 'Скопировать оформление', () => { if (!usable(request)) return; brush = { line, kind: ref.kind, ...brushIdentity(state, ref, item), style: structuredClone(style) }; cancel(); refresh(); status('Оформление скопировано. Выберите другой рисунок и примените его.'); })); fields.append(extra); return true;
   }
