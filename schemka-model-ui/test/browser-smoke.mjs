@@ -585,6 +585,14 @@ async function verifyReportPreviewStyles(browser, url) {
     await appPage.locator('#export-report-button').click();
     await appPage.locator('#export-report-dialog').waitFor({ state: 'visible' });
     await appPage.locator('#export-report-format').selectOption('html');
+    const reportTargets = appPage.locator('#export-report-targets');
+    assert.equal(await reportTargets.inputValue(), 'html', 'HTML remains the browser report default');
+    assert.equal(await reportTargets.locator('option[value="pdf"]').isDisabled(), true, 'direct report PDF requires the desktop bridge');
+    assert.equal(await reportTargets.locator('option[value="both"]').isDisabled(), true, 'combined report output requires the desktop bridge');
+    assert.match(await appPage.locator('#export-report-targets-help').textContent(), /Windows.*HTML/, 'the browser explains the direct PDF boundary');
+    assert.equal(await appPage.locator('#export-report-format option[value="pdf"]').isDisabled(), false, 'diagram PDF remains a separate action');
+    await appPage.locator('#export-report-format').focus(); await appPage.keyboard.press('Tab');
+    assert.equal(await reportTargets.evaluate(item => item === document.activeElement), true, 'report format selection follows the report action in keyboard order');
     const settings = appPage.locator('#export-report-dialog .export-report-options details');
     if (!await settings.evaluate(item => item.open)) await settings.locator(':scope > summary').click();
     const style = appPage.locator('#export-report-style');
@@ -706,7 +714,7 @@ async function verifyReportPreviewStyles(browser, url) {
     assert.deepEqual(appErrors, [], 'report UI has no uncaught browser errors');
     assert.deepEqual(reportErrors, [], 'saved offline reports have no uncaught browser errors');
     assert.deepEqual(externalRequests, [], 'saved offline report makes no external requests');
-    console.log('PASS: report style smoke · standard and compact preview, saved HTML spacing, compact A4 counters, keyboard order, model bytes/history, offline loading');
+    console.log('PASS: report style and output smoke · standard and compact preview, browser HTML download, PDF availability, saved spacing and A4 counters, keyboard order, model bytes/history, offline loading');
   } finally {
     await reportPage.close();
     await appPage.close();
