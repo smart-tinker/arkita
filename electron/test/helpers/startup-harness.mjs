@@ -270,13 +270,14 @@ if (scenario === 'lock-lost') {
   else { isReady = true; ready.resolve(); }
   await checkpoint();
   assert.equal(windows.length, 0); assert.equal(loaded.length, 0);
-  assert.equal(partitions, scenario === 'ready-fails' ? 0 : scenario === 'assets-fail' ? 1 : 2);
+  assert.equal(partitions, scenario === 'ready-fails' ? 0 : 1);
   if (partitions) assert.equal(partitionName, 'persist:schemka-local', 'Local preferences must use their existing persistent session');
-  if (partitions === 2) assert.deepEqual(reportPartitionOptions, { cache: false }, 'Report printing uses one nonpersistent cache-free session');
   assert.equal(assetCalls, scenario === 'ready-fails' ? 0 : 1);
   if (scenario === 'assets-fail') assets.reject(failure);
   else if (scenario !== 'ready-fails') assets.resolve(assetHandler);
   await checkpoint();
+  assert.equal(partitions, scenario === 'ready-fails' ? 0 : scenario === 'assets-fail' ? 1 : 2);
+  if (partitions === 2) assert.deepEqual(reportPartitionOptions, { cache: false }, 'Report printing uses one nonpersistent cache-free session');
   if (launchScenario) {
     if (scenario === 'launch-during-drain') {
       await readStarted.promise; assert.equal(windows.length, 0);
