@@ -137,7 +137,7 @@ export function installExportReportUI({ document, window, model, session, openDi
     }).join(' ');
   }
   async function saveResult(event) {
-    event.preventDefault(); if (event.target !== form) return; const value = result; if (!value || busy || !current(value.ticket)) { feedback.textContent = 'Обновите предпросмотр перед сохранением.'; return; }
+    event.preventDefault(); if (event.target !== form) return; const value = result; if (busy) return; if (!value || !current(value.ticket)) { feedback.textContent = 'Обновите предпросмотр перед сохранением.'; return; }
     const job = ++operation; busy = true; nativeOutput = Boolean(desktop); updateAvailability();
     if (nativeOutput) {
       if (value.kind === 'html') {
