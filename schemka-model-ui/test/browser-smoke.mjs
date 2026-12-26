@@ -2318,6 +2318,26 @@ const canvas = canvasFixture();
     assert.equal(await page.locator('.statusbar').isVisible(), true, 'restore the status bar for the rest of the smoke');
 
     const block = page.locator(`[data-kind="visualNode"][data-id="${canvas.block}"]`);
+    await page.evaluate(() => document.activeElement?.blur());
+    let tabCount = 0;
+    for (; tabCount < 160; tabCount++) {
+      await page.keyboard.press('Tab');
+      if (await block.evaluate(item => item === document.activeElement)) break;
+    }
+    assert.ok(tabCount < 160, 'Tab traversal reaches the Canvas instruction block');
+    assert.equal(await page.locator('#context-hints-panel').isVisible(), false, 'hints start closed in the fresh browser profile');
+    await page.keyboard.press('Enter');
+    assert.equal(await block.getAttribute('aria-pressed'), 'true');
+    const instruction = page.locator('#context-hints-instruction');
+    assert.equal(await instruction.isVisible(), true);
+    assert.equal(await block.evaluate(item => item === document.activeElement), true, 'showing the instruction preserves keyboard focus');
+    assert.match(await instruction.textContent(), /Purpose/);
+    assert.ok(await instruction.locator('strong').count());
+    assert.equal(await instruction.locator('script').count(), 0);
+    assert.equal(await page.evaluate(() => window.canvasPwned), undefined);
+    assert.deepEqual(await saveThroughBrowser(), canvas.bytes, 'Canvas hints and Undo leave portable model bytes intact');
+    assert.deepEqual(deserializeProjectFile(canvas.bytes).views[0].visualNodes.find(item => item.id === canvas.block).instruction, '**Purpose**\n\n<script>window.canvasPwned = true</script>');
+
     await block.click();
     assert.equal(await block.getAttribute('aria-pressed'), 'true');
     const nodePaint = await block.evaluate(group => {
@@ -2342,25 +2362,6 @@ const canvas = canvasFixture();
     assert.equal(await block.getAttribute('aria-pressed'), 'true', 'reading style preserves live selection');
     await page.locator('#visual-cancel').click();
     assert.equal(await block.getAttribute('aria-pressed'), 'true', 'Cancel preserves live selection');
-    await page.evaluate(() => document.activeElement?.blur());
-    let tabCount = 0;
-    for (; tabCount < 160; tabCount++) {
-      await page.keyboard.press('Tab');
-      if (await block.evaluate(item => item === document.activeElement)) break;
-    }
-    assert.ok(tabCount < 160, 'Tab traversal reaches the Canvas instruction block');
-    assert.equal(await page.locator('#context-hints-panel').isVisible(), false, 'hints start closed in the fresh browser profile');
-    await page.keyboard.press('Enter');
-    assert.equal(await block.getAttribute('aria-pressed'), 'true');
-    const instruction = page.locator('#context-hints-instruction');
-    assert.equal(await instruction.isVisible(), true);
-    assert.equal(await block.evaluate(item => item === document.activeElement), true, 'showing the instruction preserves keyboard focus');
-    assert.match(await instruction.textContent(), /Purpose/);
-    assert.ok(await instruction.locator('strong').count());
-    assert.equal(await instruction.locator('script').count(), 0);
-    assert.equal(await page.evaluate(() => window.canvasPwned), undefined);
-    assert.deepEqual(await saveThroughBrowser(), canvas.bytes, 'Canvas hints and Undo leave portable model bytes intact');
-    assert.deepEqual(deserializeProjectFile(canvas.bytes).views[0].visualNodes.find(item => item.id === canvas.block).instruction, '**Purpose**\n\n<script>window.canvasPwned = true</script>');
 
 
     const catalogDuplicateStore = createStore(createProject('Synthetic catalog duplication'));
