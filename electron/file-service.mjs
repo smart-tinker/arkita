@@ -334,9 +334,10 @@ export function createFileService({ window, dialog, read = readProject, write = 
       const generation = plan.generation;
       reportCurrent(token, generation);
       if (typeof html !== 'string' || !html.length) fail('REPORT_HTML', 'Не удалось сформировать HTML-отчёт.');
-      const htmlBytes = new TextEncoder().encode(html);
-      if (!htmlBytes.length || htmlBytes.byteLength > 64 * 1024 * 1024) fail('EXTERNAL_SIZE', 'Размер отчёта превышает допустимый предел.');
-      if (Buffer.from(html, 'utf8').toString('utf8') !== html) fail('REPORT_HTML', 'Текст HTML-отчёта некорректен.');
+      const htmlByteLength = Buffer.byteLength(html, 'utf8');
+      if (!htmlByteLength || htmlByteLength > 64 * 1024 * 1024) fail('EXTERNAL_SIZE', 'Размер отчёта превышает допустимый предел.');
+      const htmlBytes = Buffer.from(html, 'utf8');
+      if (htmlBytes.toString('utf8') !== html) fail('REPORT_HTML', 'Текст HTML-отчёта некорректен.');
       let pdfBytes = null, pdfFailure = null;
       if (plan.targets.some(target => target.format === 'pdf')) {
         try {

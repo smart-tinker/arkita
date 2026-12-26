@@ -51,7 +51,7 @@ async function until(predicate) {
 }
 const events = [], windows = [], loaded = [], errors = [], dialogs = [], messageBoxes = [], exits = [], clipboardClosed = [], ipc = new Map();
 let isReady = false, claims = 0, readyCalls = 0, partitions = 0, assetCalls = 0, quits = 0, messageBoxChoice = 0;
-let requestPermission, checkPermission, requestFilter, beforeRequest, menu, partitionName;
+let requestPermission, checkPermission, requestFilter, beforeRequest, menu, partitionName, reportPartitionOptions;
 let restores = 0, shows = 0, focuses = 0, files, gitBusy = false;
 const failure = Error(`startup ${scenario}`);
 const canvasPaneSaveFailure = Object.assign(new Error('Synthetic canvas bounds save denied'), { code: 'EACCES' });
@@ -82,7 +82,7 @@ const dialog = {
   showErrorBox: (...args) => { dialogs.push(args); if (scenario === 'dialog-fails') throw dialogFailure; },
   showMessageBoxSync: (_window, options) => { messageBoxes.push(options); return messageBoxChoice; },
 };
-const local = new EventEmitter();
+const local = new EventEmitter(), reportSession = {};
 Object.assign(local, {
   setPermissionRequestHandler: fn => { requestPermission = fn; },
   setPermissionCheckHandler: fn => { checkPermission = fn; },
@@ -184,8 +184,10 @@ const modules = {
       assert.deepEqual({ ...schemes[0].privileges }, { standard: true, secure: true, supportFetchAPI: true });
     } },
     shell: {},
-    session: { fromPartition: name => {
-      assert.equal(isReady, true); partitionName = name; partitions++; return local;
+    session: { fromPartition: (name, options) => {
+      assert.equal(isReady, true); partitions++;
+      if (name === 'persist:schemka-local') { partitionName = name; return local; }
+      assert.equal(name, 'arkita-report-export'); reportPartitionOptions = options; return reportSession;
     } },
   }),
   'node:crypto': synthetic({ randomUUID }),
@@ -196,7 +198,7 @@ const modules = {
   './palette-service.mjs': synthetic({ createPaletteService: () => ({ closed() {}, ready: () => ({ status: 'error', code: 'IPC_SENDER' }), activate: () => ({ status: 'error', code: 'IPC_SENDER' }), childDock: () => ({ status: 'error', code: 'IPC_SENDER' }) }) }),
   './catalog-service.mjs': synthetic({ createCatalogService: () => ({ closed() {}, ready: () => ({ status: 'error', code: 'IPC_SENDER' }), activate: () => ({ status: 'error', code: 'IPC_SENDER' }), childDock: () => ({ status: 'error', code: 'IPC_SENDER' }) }) }),
   './help-service.mjs': synthetic({ createHelpService: () => ({ closed() {}, ready: () => ({ status: 'error', code: 'IPC_SENDER' }), displayed: () => ({ status: 'error', code: 'IPC_SENDER' }), select: () => ({ status: 'error', code: 'IPC_SENDER' }), action: () => ({ status: 'error', code: 'IPC_SENDER' }), closeChild: () => ({ status: 'error', code: 'IPC_SENDER' }) }) }),
-  './print-service.mjs': synthetic({ createPrintService: () => async () => ({ status: 'cancelled' }) }),
+  './print-service.mjs': synthetic({ createPrintService: options => { assert.equal(options.session, local); assert.equal(options.reportSession, reportSession); return async () => ({ status: 'cancelled' }); } }),
   './clipboard-service.mjs': synthetic({ createClipboardService: ({ ClipboardItem }) => { assert.equal(typeof ClipboardItem, 'function'); return { closed(record) { clipboardClosed.push(record.window); }, read: async () => { throw Object.assign(Error('native clipboard rejected'), { code: 'CLIPBOARD_DENIED' }); } }; } }),
   './document-preferences.mjs': synthetic({ createDocumentPreferences: () => ({ status: async () => ({ status: 'ok' }), remember: async () => {}, backup: async () => {},
     windowBounds: async name => scenario === 'canvas-pane-bounds' ? name === 'main' ? { x: 0, y: 0, width: 1280, height: 850 } : { x: 5000, y: 5000, width: 1000, height: 700 } : null,
@@ -268,8 +270,9 @@ if (scenario === 'lock-lost') {
   else { isReady = true; ready.resolve(); }
   await checkpoint();
   assert.equal(windows.length, 0); assert.equal(loaded.length, 0);
-  assert.equal(partitions, scenario === 'ready-fails' ? 0 : 1);
-  if (partitions) assert.match(partitionName, /^persist:.+/, 'Local preferences must use a persistent Electron session');
+  assert.equal(partitions, scenario === 'ready-fails' ? 0 : scenario === 'assets-fail' ? 1 : 2);
+  if (partitions) assert.equal(partitionName, 'persist:schemka-local', 'Local preferences must use their existing persistent session');
+  if (partitions === 2) assert.deepEqual(reportPartitionOptions, { cache: false }, 'Report printing uses one nonpersistent cache-free session');
   assert.equal(assetCalls, scenario === 'ready-fails' ? 0 : 1);
   if (scenario === 'assets-fail') assets.reject(failure);
   else if (scenario !== 'ready-fails') assets.resolve(assetHandler);
