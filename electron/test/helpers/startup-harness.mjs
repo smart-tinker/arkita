@@ -277,7 +277,10 @@ if (scenario === 'lock-lost') {
   else if (scenario !== 'ready-fails') assets.resolve(assetHandler);
   await checkpoint();
   assert.equal(partitions, scenario === 'ready-fails' ? 0 : scenario === 'assets-fail' ? 1 : 2);
-  if (partitions === 2) assert.deepEqual(reportPartitionOptions, { cache: false }, 'Report printing uses one nonpersistent cache-free session');
+  if (partitions === 2) {
+    assert.deepEqual(Reflect.ownKeys(reportPartitionOptions), ['cache'], 'Report printing sets only the cache session option');
+    assert.equal(reportPartitionOptions.cache, false, 'Report printing uses a nonpersistent cache-free session');
+  }
   if (launchScenario) {
     if (scenario === 'launch-during-drain') {
       await readStarted.promise; assert.equal(windows.length, 0);
