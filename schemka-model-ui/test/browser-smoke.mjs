@@ -2412,6 +2412,28 @@ const canvas = canvasFixture();
     await page.keyboard.press('Enter');
     assert.equal(await line.getAttribute('aria-pressed'), 'true', 'keyboard selection exposes the drawing actions');
     assert.equal(await page.locator('#visual-style').isEnabled(), true, 'selection enables drawing style actions');
+    const linePaint = await line.evaluate(group => {
+      const selected = getComputedStyle(group.querySelector('.line'));
+      const host = document.createElementNS('http://www.w3.org/2000/svg', 'g'), probe = group.cloneNode(true);
+      probe.classList.remove('selected'); probe.removeAttribute('aria-pressed'); probe.removeAttribute('data-id');
+      host.style.display = 'none'; host.setAttribute('aria-hidden', 'true'); host.append(probe); group.ownerSVGElement.append(host);
+      try {
+        const normal = getComputedStyle(probe.querySelector('.line'));
+        return { normal: { stroke: normal.stroke, width: normal.strokeWidth, dash: normal.strokeDasharray }, selected: { stroke: selected.stroke, width: selected.strokeWidth } };
+      } finally { host.remove(); }
+    });
+    assert.notEqual(linePaint.normal.width, linePaint.selected.width, 'the fixture exposes the selected-line CSS override');
+    await page.locator('#visual-style').click();
+    const styleReadout = page.locator('#visual-effective-style'), lineSummary = await styleReadout.textContent();
+    assert.match(lineSummary, /без временной подсветки выбора/i);
+    assert.match(lineSummary, /маршрут/i);
+    assert.ok(lineSummary.includes(linePaint.normal.stroke));
+    assert.ok(lineSummary.includes(`толщина ${linePaint.normal.width}`));
+    assert.equal(lineSummary.includes(`толщина ${linePaint.selected.width}`), false, 'selection width is not reported as a drawing value');
+    if (linePaint.normal.dash) assert.ok(lineSummary.includes(linePaint.normal.dash));
+    assert.equal(await line.getAttribute('aria-pressed'), 'true', 'reading style preserves live selection');
+    await page.locator('#visual-cancel').click();
+    assert.equal(await line.getAttribute('aria-pressed'), 'true', 'Cancel preserves live selection');
     await page.locator('#visual-style').click();
     const template = page.locator('#visual-labelTemplate');
     await template.fill('${missing}');
@@ -2479,6 +2501,31 @@ const canvas = canvasFixture();
     assert.equal(await page.evaluate(() => window.canvasPwned), undefined);
     assert.deepEqual(await saveThroughBrowser(), canvas.bytes, 'Canvas hints and Undo leave portable model bytes intact');
     assert.deepEqual(deserializeProjectFile(canvas.bytes).views[0].visualNodes.find(item => item.id === canvas.block).instruction, '**Purpose**\n\n<script>window.canvasPwned = true</script>');
+
+    await block.click();
+    assert.equal(await block.getAttribute('aria-pressed'), 'true');
+    const nodePaint = await block.evaluate(group => {
+      const shape = group.querySelector('.node-box'), selected = getComputedStyle(shape);
+      const host = document.createElementNS('http://www.w3.org/2000/svg', 'g'), probe = group.cloneNode(true);
+      probe.classList.remove('selected'); probe.removeAttribute('aria-pressed'); probe.removeAttribute('data-id');
+      host.style.display = 'none'; host.setAttribute('aria-hidden', 'true'); host.append(probe); group.ownerSVGElement.append(host);
+      try {
+        const normal = getComputedStyle(probe.querySelector('.node-box'));
+        return { normal: { fill: normal.fill, stroke: normal.stroke, width: normal.strokeWidth }, selected: { width: selected.strokeWidth } };
+      } finally { host.remove(); }
+    });
+    assert.notEqual(nodePaint.normal.width, nodePaint.selected.width, 'the fixture exposes the selected-node CSS override');
+    await page.locator('#visual-style').click();
+    const nodeSummary = await page.locator('#visual-effective-style').textContent();
+    assert.match(nodeSummary, /без временной подсветки выбора/i);
+    assert.doesNotMatch(nodeSummary, /маршрут/i);
+    assert.ok(nodeSummary.includes(nodePaint.normal.fill));
+    assert.ok(nodeSummary.includes(nodePaint.normal.stroke));
+    assert.ok(nodeSummary.includes(`толщина ${nodePaint.normal.width}`));
+    assert.equal(nodeSummary.includes(`толщина ${nodePaint.selected.width}`), false, 'selection width is not reported as a drawing value');
+    assert.equal(await block.getAttribute('aria-pressed'), 'true', 'reading style preserves live selection');
+    await page.locator('#visual-cancel').click();
+    assert.equal(await block.getAttribute('aria-pressed'), 'true', 'Cancel preserves live selection');
 
 
     const catalogDuplicateStore = createStore(createProject('Synthetic catalog duplication'));
