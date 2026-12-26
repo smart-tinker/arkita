@@ -658,6 +658,41 @@ async function verifyReportPreviewStyles(browser, url) {
     assert.equal(compactStandalone.data, standardStandalone.data, 'style keeps the same saved report data');
     assert.ok(compactHtml.includes('@page{margin:12mm;@bottom-center{content:counter(page)'),
       'compact HTML retains report print margins and page counters');
+    const screenBeforePrint = await reportPage.screenshot();
+    await reportPage.emulateMedia({ media: 'print' });
+    const compactPdf = await reportPage.pdf({
+      format: 'A4', preferCSSPageSize: true, displayHeaderFooter: false, printBackground: true
+    });
+    await reportPage.emulateMedia({ media: 'screen' });
+    assert.deepEqual(await reportPage.screenshot(), screenBeforePrint, 'compact printing leaves the screen rendering unchanged');
+    const compactPdfText = spawnSync('pdftotext', ['-bbox', '-', '-'], {
+      input: compactPdf, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024
+    });
+    if (compactPdfText.error?.code === 'ENOENT') {
+      throw new BlockedError('pdftotext is unavailable. Install poppler-utils in the Ubuntu renderer smoke job.');
+    }
+    assert.equal(compactPdfText.error, undefined, 'pdftotext starts for the compact report');
+    assert.equal(compactPdfText.status, 0, 'pdftotext reads the compact report PDF: ' + compactPdfText.stderr);
+    const compactPdfDom = new JSDOM(compactPdfText.stdout, { contentType: 'application/xhtml+xml' });
+    try {
+      const pages = Array.from(compactPdfDom.window.document.getElementsByTagName('page'));
+      assert.ok(pages.length >= 1, 'compact report produces a printable A4 page');
+      const marginPt = 12 * 72 / 25.4, tolerancePt = 2;
+      pages.forEach((page, index) => {
+        const width = Number(page.getAttribute('width')), height = Number(page.getAttribute('height'));
+        assert.ok(Math.abs(width - 210 * 72 / 25.4) < 1, 'compact report PDF page width is A4');
+        assert.ok(Math.abs(height - 297 * 72 / 25.4) < 1, 'compact report PDF page height is A4');
+        const counters = Array.from(page.getElementsByTagName('word')).filter(word =>
+          /^[0-9]+$/.test(word.textContent.trim()) &&
+          Math.abs((Number(word.getAttribute('xMin')) + Number(word.getAttribute('xMax'))) / 2 - width / 2) <= 12 &&
+          Number(word.getAttribute('yMin')) >= height - marginPt - tolerancePt
+        );
+        assert.equal(counters.length, 1, 'compact report page ' + (index + 1) + ' has one centered bottom counter');
+        assert.equal(counters[0].textContent.trim(), String(index + 1), 'compact report counters stay sequential');
+      });
+    } finally {
+      compactPdfDom.window.close();
+    }
 
     await appPage.locator('#export-report-cancel').click();
     assert.equal(await appPage.locator('#file-state').getAttribute('data-dirty'), 'false', 'report generation leaves the model clean');
@@ -671,7 +706,7 @@ async function verifyReportPreviewStyles(browser, url) {
     assert.deepEqual(appErrors, [], 'report UI has no uncaught browser errors');
     assert.deepEqual(reportErrors, [], 'saved offline reports have no uncaught browser errors');
     assert.deepEqual(externalRequests, [], 'saved offline report makes no external requests');
-    console.log('PASS: report style smoke · standard and compact preview plus saved HTML computed spacing, keyboard order, model bytes/history, offline loading');
+    console.log('PASS: report style smoke · standard and compact preview, saved HTML spacing, compact A4 counters, keyboard order, model bytes/history, offline loading');
   } finally {
     await reportPage.close();
     await appPage.close();
