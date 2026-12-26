@@ -139,7 +139,16 @@ export function installExportReportUI({ document, window, model, session, openDi
   async function saveResult(event) {
     event.preventDefault(); if (event.target !== form) return; const value = result; if (!value || busy || !current(value.ticket)) { feedback.textContent = 'Обновите предпросмотр перед сохранением.'; return; }
     const job = ++operation; busy = true; nativeOutput = Boolean(desktop); updateAvailability();
-    if (nativeOutput) feedback.textContent = 'Выберите место для каждого файла в системном окне. Отмена любого выбора отменит весь экспорт.';
+    if (nativeOutput) {
+      if (value.kind === 'html') {
+        const targets = value.reportTargets?.length ? value.reportTargets : ['html'];
+        feedback.textContent = targets.length > 1
+          ? 'Выберите имя и папку для каждого файла отчёта (HTML и PDF). Отмена любого выбора отменит весь экспорт.'
+          : `Выберите имя и папку для файла отчёта ${targets[0] === 'pdf' ? 'PDF' : 'HTML'}. Отмена не создаст файл.`;
+      } else {
+        feedback.textContent = 'Выполняется вывод. Завершите или отмените операцию в системном окне.';
+      }
+    }
     const tell = text => { if (job === operation && dialog.open) feedback.textContent = text; else status(text); };
     try {
       if (value.kind === 'html') {

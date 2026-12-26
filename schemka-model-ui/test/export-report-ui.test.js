@@ -29,7 +29,7 @@ function fixture(t, native = {}, makeSnapshotViewSvg, withDesktop = true) {
 test('report preview and native output share one filtered revision; inert preview uses the real renderer callback', async t => {
   const h = fixture(t), before = h.model.store.exportFiles(); h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change');
   const option = [...h.$('export-report-exclude').options].find(item => item.value === h.privateObject.elementId); option.selected = true; h.event('export-report-exclude', 'change'); h.$('export-report-generate').click(); await h.settle();
-  assert.equal(h.$('export-report-save').disabled, false, h.$('export-report-feedback').textContent); assert.equal(h.rendered.length, 2); assert.ok(h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId))); assert.equal(h.$('export-report-preview').querySelector('script,iframe,object'), null);
+  assert.equal(h.$('export-report-save').disabled, false, h.$('export-report-feedback').textContent); assert.match(h.$('export-report-feedback').textContent, /для файла отчёта HTML/); assert.doesNotMatch(h.$('export-report-feedback').textContent, /каждого файла/); assert.equal(h.rendered.length, 2); assert.ok(h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId))); assert.equal(h.$('export-report-preview').querySelector('script,iframe,object'), null);
   h.event('export-report-form', 'submit'); await h.settle(); const [kind, records, token] = h.saved[0]; assert.equal(kind, 'html'); assert.equal(token, h.session.documentToken); const html = new TextDecoder().decode(records[0].bytes); assert.equal(h.reportPrepared.length, 1); assert.deepEqual(h.reportPrepared[0][0], ['html']); assert.equal(h.reportCompleted[0][1], html); assert.deepEqual(h.reportEvents, ['prepare', 'complete', 'cancel']); assert.ok(!html.includes('PrivateSecret')); assert.ok(!html.includes('PrivateValue')); assert.match(h.$('export-report-feedback').textContent, /файл сохранён/); assert.deepEqual(h.model.store.exportFiles(), before);
 });
 
@@ -37,11 +37,32 @@ test('HTML and PDF choose all destinations first, reuse one filtered report snap
   const h = fixture(t, { completeReportExport: async () => ({ status: 'complete', results: [{ format: 'html', status: 'saved', name: 'Arkita-Report.html' }, { format: 'pdf', status: 'failed', name: 'Arkita-Report.pdf', code: 'PRINT_FAILED', message: 'PDF renderer unavailable' }] }) }), before = h.model.store.exportFiles(), revision = h.model.store.revision, history = structuredClone(h.model.store.history);
   h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change'); h.$('export-report-targets').value = 'both'; h.event('export-report-targets', 'change'); h.$('export-report-style').value = 'compact'; h.event('export-report-style', 'change');
   const excluded = [...h.$('export-report-exclude').options].find(item => item.value === h.privateObject.elementId); excluded.selected = true; h.event('export-report-exclude', 'change');
-  h.$('export-report-generate').click(); await h.settle(); assert.equal(h.$('export-report-preview .export-report-document').dataset.reportStyle, 'compact'); assert.equal(h.rendered.length, 2); assert.ok(h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId)));
+  h.$('export-report-generate').click(); await h.settle(); assert.match(h.$('export-report-feedback').textContent, /для каждого файла отчёта \(HTML и PDF\)/); assert.equal(h.document.querySelector('#export-report-preview .export-report-document').dataset.reportStyle, 'compact'); assert.equal(h.rendered.length, 2); assert.ok(h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId)));
   h.event('export-report-form', 'submit'); h.event('export-report-form', 'submit'); await h.settle();
   assert.equal(h.reportPrepared.length, 1, 'a repeated submit while native selection is pending does not create another plan'); assert.deepEqual(h.reportPrepared[0][0], ['html', 'pdf']); assert.deepEqual(h.reportPrepared[0][1], { html: 'Arkita-Report.html', pdf: 'Arkita-Report.pdf' }); assert.equal(h.reportPrepared[0][2], h.session.documentToken);
   assert.equal(h.reportCompleted.length, 1); assert.equal(h.reportCompleted[0][0], 'report-plan-1'); assert.equal(h.reportCompleted[0][2], h.session.documentToken); const html = h.reportCompleted[0][1]; assert.match(html, /data-report-style="compact"/); assert.ok(!html.includes('PrivateSecret')); assert.ok(!html.includes('PrivateValue'));
   assert.deepEqual(h.reportEvents, ['prepare', 'complete', 'cancel']); assert.match(h.$('export-report-feedback').textContent, /HTML «Arkita-Report\.html»: файл сохранён/); assert.match(h.$('export-report-feedback').textContent, /PDF «Arkita-Report\.pdf»: не сохранён: PDF renderer unavailable/);
+  assert.deepEqual(h.model.store.exportFiles(), before); assert.equal(h.model.store.revision, revision); assert.deepEqual(h.model.store.history, history);
+});
+
+test('PDF-only model report selects one PDF destination and preserves the filtered snapshot', async t => {
+  const h = fixture(t), before = h.model.store.exportFiles(), revision = h.model.store.revision, history = structuredClone(h.model.store.history);
+  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change');
+  h.$('export-report-targets').value = 'pdf'; h.event('export-report-targets', 'change');
+  h.$('export-report-style').value = 'compact'; h.event('export-report-style', 'change');
+  const excluded = [...h.$('export-report-exclude').options].find(item => item.value === h.privateObject.elementId); excluded.selected = true; h.event('export-report-exclude', 'change');
+  h.$('export-report-generate').click(); await h.settle();
+  assert.match(h.$('export-report-feedback').textContent, /для файла отчёта PDF/);
+  assert.doesNotMatch(h.$('export-report-feedback').textContent, /каждого файла/);
+  assert.equal(h.document.querySelector('#export-report-preview .export-report-document').dataset.reportStyle, 'compact');
+  assert.equal(h.rendered.length, 2); assert.ok(h.rendered.every(call => !call.state.elements.some(item => item.id === h.privateObject.elementId)));
+  h.event('export-report-form', 'submit'); await h.settle();
+  assert.equal(h.reportPrepared.length, 1); assert.deepEqual(h.reportPrepared[0][0], ['pdf']);
+  assert.deepEqual(h.reportPrepared[0][1], { pdf: 'Arkita-Report.pdf' }); assert.equal(h.reportPrepared[0][2], h.session.documentToken);
+  assert.equal(h.reportCompleted.length, 1); assert.equal(h.reportCompleted[0][0], 'report-plan-1'); assert.equal(h.reportCompleted[0][2], h.session.documentToken);
+  const html = h.reportCompleted[0][1]; assert.match(html, /data-report-style="compact"/); assert.ok(!html.includes('PrivateSecret')); assert.ok(!html.includes('PrivateValue'));
+  assert.deepEqual(h.reportEvents, ['prepare', 'complete', 'cancel']); assert.deepEqual(h.saved, []);
+  assert.match(h.$('export-report-feedback').textContent, /PDF «Arkita-Report\.pdf»: файл сохранён/);
   assert.deepEqual(h.model.store.exportFiles(), before); assert.equal(h.model.store.revision, revision); assert.deepEqual(h.model.store.history, history);
 });
 
@@ -54,7 +75,7 @@ test('cancelling either destination chooser leaves the whole report unwritten', 
 
 test('stale revision after destination selection cancels the plan and discards the preview', async t => {
   let finish; const pending = new Promise(resolve => { finish = resolve; }), h = fixture(t, { prepareReportExport: () => pending });
-  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change'); h.$('export-report-generate').click(); await h.settle(); h.event('export-report-form', 'submit'); assert.equal(h.$('export-report-cancel').disabled, true);
+  h.ui.open(); h.$('export-report-format').value = 'html'; h.event('export-report-format', 'change'); h.$('export-report-generate').click(); await h.settle(); assert.match(h.$('export-report-feedback').textContent, /для файла отчёта HTML/); h.event('export-report-form', 'submit'); assert.equal(h.$('export-report-cancel').disabled, true);
   h.model.execute({ type: 'renameProject', name: 'Changed while choosing' }); h.ui.refresh(); finish({ status: 'ready', planId: 'stale-plan', targets: [{ format: 'html', name: 'Arkita-Report.html' }] }); await h.settle();
   assert.equal(h.reportCompleted.length, 0); assert.deepEqual(h.reportCancelled, [['stale-plan', h.session.documentToken]]); assert.equal(h.$('export-report-save').disabled, true); assert.equal(h.$('export-report-preview').children.length, 0); assert.match(h.$('export-report-feedback').textContent, /изменилась/i);
 });
