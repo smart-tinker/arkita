@@ -386,15 +386,26 @@ async function verifyClipboardImageScale(browser,url) {
       return Promise.resolve({status:'ok'});
     },saveExternalFiles(_kind,files){downloadBytes(files[0]);return Promise.resolve({status:'saved'});}};
   };
+  async function openMenuAction(page,selector) {
+    const action=page.locator(selector),menu=page.locator('.app-menu').filter({has:action});
+    await menu.locator(':scope > summary').click();await action.waitFor({state:'visible'});return action;
+  }
   async function openFixture(page) {
     await page.goto(url);await page.locator('#canvas').waitFor();
-    await page.getByText('Файл',{exact:true}).click();await page.locator('[data-command="open"]').click();
-    await page.locator('#load-project').waitFor({state:'visible'});await page.locator('#load-project').click();
-    await page.locator('#file-dialog').waitFor({state:'hidden'});await page.locator('#canvas .node').first().waitFor();
+    const open=await openMenuAction(page,'[data-command="open"]');await open.click();
+    await page.locator('#load-project').waitFor({state:'visible'});
+    await page.waitForFunction(()=>{const button=document.querySelector('#load-project');return button&&!button.disabled;});
+    await page.locator('#load-project').click();await page.locator('#file-dialog').waitFor({state:'hidden'});
+    await page.waitForFunction(name=>document.querySelector('#project-name')?.textContent===name,'Synthetic clipboard scale');
+    const view=page.locator('#view-tabs [aria-selected="true"]');assert.match(await view.getAttribute('title'),/^Known clipboard bounds/,'desktop open committed the expected synthetic view');
+    assert.equal(await page.locator('#canvas .node').count(),1,'desktop open replaced the demo with its one-element fixture');
+    assert.match(await page.locator('#canvas .node').first().textContent(),/Known model bounds/,'the opened fixture node is the expected element');
+    assert.equal(await page.locator('#undo').isDisabled(),true,'opening the fixture establishes the clean history baseline');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'),'false','opening the fixture leaves it clean');
   }
   async function openImageDialog(page) {
-    await page.getByText('Правка',{exact:true}).click();
-    await page.locator('[data-command="fragment-copy-image"]').click();
+    const command=await openMenuAction(page,'[data-command="fragment-copy-image"]');
+    assert.equal(await command.isVisible(),true,'image copy is available as a visible Edit command');await command.click();
     const dialog=page.locator('#fragment-image-dialog');await dialog.waitFor({state:'visible'});
     return dialog;
   }
@@ -403,7 +414,7 @@ async function verifyClipboardImageScale(browser,url) {
     return [bytes.readUInt32BE(16),bytes.readUInt32BE(20)];
   }
   async function exportPng(page,scale) {
-    await page.getByText('Файл',{exact:true}).click();await page.locator('#export-report-button').click();
+    const report=await openMenuAction(page,'#export-report-button');await report.click();
     const dialog=page.locator('#export-report-dialog');await dialog.waitFor({state:'visible'});
     await page.locator('#export-report-format').selectOption('png');await page.locator('#export-report-scale').selectOption(String(scale));
     await page.locator('#export-report-generate').click();
