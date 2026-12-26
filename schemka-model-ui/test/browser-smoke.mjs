@@ -433,7 +433,8 @@ async function verifyClipboardImageScale(browser,url) {
       assert.equal(await select.inputValue(),'1','each invocation defaults to logical 100%');
       assert.equal(await select.evaluate(item=>item===document.activeElement),true,'the scale control receives focus on open');
       const base=await dimensions.evaluate(item=>[Number(item.dataset.width),Number(item.dataset.height)]);
-      assert.deepEqual(base,[400,400],'single known 220 × 120 model bounds use the documented 400 × 400 minimum export frame');
+      const previewState=await dimensions.evaluate(item=>({text:item.textContent,width:item.dataset.width??null,height:item.dataset.height??null})),previewError=await page.locator('#fragment-image-error').textContent();
+      assert.deepEqual(base,[440,440],'single 220 × 120 bounds render to the 400 × 400 minimum geometry box plus 20 px export margin on each side; preview='+JSON.stringify(previewState)+'; error='+JSON.stringify(previewError));
       if(scale!==1)await select.selectOption(String(scale));
       const expected=[Math.ceil(base[0]*scale),Math.ceil(base[1]*scale)];
       assert.deepEqual(await dimensions.evaluate(item=>[Number(item.dataset.width),Number(item.dataset.height)]),expected);
