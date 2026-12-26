@@ -10,6 +10,38 @@ function fragment() { const store = createStore(createProject('clipboard')), run
 function owner() { const calls = []; return { window: { isDestroyed: () => false, webContents: { send: (...args) => calls.push(args) } }, files: { documentToken: randomUUID(), busy: false }, git: { busy: false }, calls }; }
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 const checkpoint = () => new Promise(resolve => setImmediate(resolve));
+function reportSessionHarness() {
+  const state = { handler: null, filter: null, listener: null, unhandled: 0, removed: false };
+  const session = {
+    protocol: {
+      handle(scheme, handler) { assert.equal(scheme, 'schemka'); state.handler = handler; },
+      unhandle(scheme) { assert.equal(scheme, 'schemka'); state.handler = null; state.unhandled++; },
+    },
+    webRequest: {
+      onBeforeRequest(filter, listener) {
+        state.filter = filter;
+        if (listener === null) { state.listener = null; state.removed = true; }
+        else state.listener = listener;
+      },
+    },
+  };
+  return {
+    session,
+    get handler() { return state.handler; },
+    get filter() { return state.filter; },
+    get listener() { return state.listener; },
+    get unhandled() { return state.unhandled; },
+    get removed() { return state.removed; },
+    route(url, method = 'GET') {
+      return state.handler ? state.handler({ url, method }) : new Response(null, { status: 404 });
+    },
+    network(url) {
+      let response;
+      state.listener({ url }, result => { response = result; });
+      return response;
+    },
+  };
+}
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK1kAAAAASUVORK5CYII=', 'base64');
 function harness(timeoutMs = 1000) {
   let text = ''; const images = [];
@@ -165,13 +197,100 @@ test('PNG header limits are checked before native decoding and decoder dimension
   for (const bad of [Buffer.from('not png'), (() => { const bad = Buffer.from(png); bad.writeUInt32BE(20000, 16); return bad; })()]) assert.throws(() => pngImage(bad, nativeImage), { code: 'CLIPBOARD_IMAGE' }); assert.equal(decoded, 1);
   assert.throws(() => pngImage(png, { createFromBuffer: () => ({ isEmpty: () => false, getSize: () => ({ width: 2, height: 1 }) }) }), { code: 'CLIPBOARD_IMAGE' });
 });
-test('print-only window receives validated static tiled document, disabled JS, exact native options and is always disposed', async () => {
-  const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"><text x="10" y="20">Test</text></svg>', local = {}, owner = { isDestroyed: () => false }; let created = 0, destroyed = 0, html;
+test('print-only window receives validated static tiled document and direct report PDF route stays isolated', async () => {
+  const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"><text x="10" y="20">Test</text></svg>';
+  const local = {}, reportTransport = reportSessionHarness(), owner = { isDestroyed: () => false };
+  let created = 0, destroyed = 0, html = '', reportUrl = '';
   class PrintWindow {
-    constructor(options) { created++; assert.equal(options.parent, owner); assert.equal(options.show, false); assert.equal(options.webPreferences.javascript, false); assert.equal(options.webPreferences.preload, undefined); assert.equal(options.webPreferences.session, local); this.webContents = new EventEmitter(); Object.assign(this.webContents, { setWindowOpenHandler: fn => assert.equal(fn().action, 'deny'), printToPDF: async options => { assert.equal(options.preferCSSPageSize, true); assert.equal(options.scale, 1); return Buffer.from('%PDF-1.7\n'); }, print: (options, done) => { assert.equal(options.silent, false); assert.equal(options.scaleFactor, 100); done(true); } }); }
-    async loadURL(url) { assert.ok(url.startsWith('data:text/html')); html = decodeURIComponent(url.split(',').slice(1).join(',')); assert.equal((html.match(/<section /g) || []).length, 4); assert.ok(!html.includes('<script')); }
-    isDestroyed() { return false; } destroy() { destroyed++; }
+    constructor(options) {
+      created++;
+      assert.equal(options.parent, owner); assert.equal(options.show, false);
+      assert.equal(options.webPreferences.javascript, false); assert.equal(options.webPreferences.preload, undefined);
+      this.session = options.webPreferences.session;
+      this.webContents = new EventEmitter();
+      Object.assign(this.webContents, {
+        setWindowOpenHandler: fn => assert.equal(fn().action, 'deny'),
+        printToPDF: async options => {
+          assert.equal(options.preferCSSPageSize, true); assert.equal(options.scale, 1);
+          return Buffer.from('%PDF-1.7\n');
+        },
+        print: (options, done) => { assert.equal(options.silent, false); assert.equal(options.scaleFactor, 100); done(true); },
+      });
+    }
+    async loadURL(url) {
+      if (url.startsWith('data:text/html')) {
+        assert.equal(this.session, local);
+        html = decodeURIComponent(url.split(',').slice(1).join(','));
+      } else {
+        assert.equal(this.session, reportTransport.session); assert.ok(url.startsWith('schemka://report/'));
+        reportUrl = url;
+        const response = await reportTransport.route(url);
+        assert.equal(response.status, 200); html = Buffer.from(await response.arrayBuffer()).toString('utf8');
+      }
+      assert.equal((html.match(/<section /g) || []).length, 4); assert.ok(!html.includes('<script'));
+    }
+    isDestroyed() { return false; }
+    destroy() { destroyed++; }
   }
-  const print = createPrintService({ BrowserWindow: PrintWindow, session: local }); assert.equal((await print(owner, svg, { scale: 200 })).status, 'printed'); assert.equal((await print(owner, svg, { scale: 200 }, true)).pages, 4); assert.equal(created, destroyed);
-  await assert.rejects(() => print(owner, '<svg onload="bad()"/>', {})); assert.equal(created, 2);
+  const print = createPrintService({ BrowserWindow: PrintWindow, session: local, reportSession: reportTransport.session });
+  assert.equal((await print(owner, svg, { scale: 200 })).status, 'printed');
+  assert.equal((await print(owner, svg, { scale: 200 }, true)).pages, 4);
+  assert.equal(created, destroyed);
+  const report = '<!doctype html><html><body><section id="summary">Summary</section><section id="views">View</section><section id="elements">Elements</section><section id="notes">Notes</section></body></html>';
+  const reportResult = await print.reportPdf(owner, report);
+  assert.equal(reportResult.status, 'prepared'); assert.equal(html, report); assert.equal(reportResult.bytes.toString(), '%PDF-1.7\n'); assert.equal(created, destroyed);
+  assert.equal(reportTransport.filter.urls.join(','), 'http://*/*,https://*/*,ws://*/*,wss://*/*,file://*/*');
+  for (const url of ['http://example.invalid/report', 'https://example.invalid/report', 'ws://example.invalid/report', 'wss://example.invalid/report', 'file:///private/report.html']) {
+    assert.deepEqual(reportTransport.network(url), { cancel: true }, url);
+  }
+  assert.equal((await reportTransport.route(reportUrl)).status, 404);
+  print.close(); assert.equal(reportTransport.handler, null); assert.equal(reportTransport.removed, true);
+  await assert.rejects(() => print(owner, '<svg onload="bad()"/>', {})); assert.equal(created, 3);
+});
+
+test('large UTF-8 report PDFs use exact short routes and parallel cleanup stays scoped to each export', async () => {
+  const reportTransport = reportSessionHarness(), owner = { isDestroyed: () => false }, pendingPdfs = [], urls = [], bodies = [];
+  let destroyed = 0;
+  class PrintWindow {
+    constructor(options) {
+      assert.equal(options.show, false); assert.equal(options.webPreferences.javascript, false);
+      assert.equal(options.webPreferences.session, reportTransport.session);
+      this.webContents = new EventEmitter();
+      Object.assign(this.webContents, {
+        setWindowOpenHandler: () => ({ action: 'deny' }),
+        printToPDF: () => { const pending = deferred(); pendingPdfs.push(pending); return pending.promise; },
+      });
+    }
+    async loadURL(url) {
+      urls.push(url);
+      const response = await reportTransport.route(url);
+      assert.equal(response.status, 200);
+      bodies.push({ url, bytes: Buffer.from(await response.arrayBuffer()) });
+    }
+    isDestroyed() { return false; }
+    destroy() { destroyed++; }
+  }
+  const print = createPrintService({ BrowserWindow: PrintWindow, session: {}, reportSession: reportTransport.session });
+  const first = '<!doctype html><html><body><section>Кириллица: ' + 'я'.repeat(1_100_000) + '</section></body></html>';
+  const second = '<!doctype html><html><body><section>Модель: ' + 'ю'.repeat(1_100_001) + '</section></body></html>';
+  assert.ok(Buffer.byteLength(first, 'utf8') > 2 * 1024 * 1024);
+  assert.ok(Buffer.byteLength(second, 'utf8') > 2 * 1024 * 1024);
+  const firstPrint = print.reportPdf(owner, first), secondPrint = print.reportPdf(owner, second);
+  for (let attempt = 0; attempt < 20 && pendingPdfs.length < 2; attempt++) await checkpoint();
+  assert.equal(pendingPdfs.length, 2); assert.equal(urls.length, 2); assert.notEqual(urls[0], urls[1]);
+  assert.ok(urls.every(url => url.length < 2 * 1024 * 1024));
+  assert.deepEqual(bodies.find(item => item.url === urls[0]).bytes, Buffer.from(first, 'utf8'));
+  assert.deepEqual(bodies.find(item => item.url === urls[1]).bytes, Buffer.from(second, 'utf8'));
+  const liveFirst = await reportTransport.route(urls[0]), liveSecond = await reportTransport.route(urls[1]);
+  assert.equal(liveFirst.headers.get('content-security-policy'), "default-src 'none'; script-src 'none'; style-src 'unsafe-inline' data:; img-src data:; font-src data:; connect-src 'none'; media-src data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'");
+  assert.equal(liveSecond.status, 200);
+  pendingPdfs[0].resolve(Buffer.from('%PDF-1.7\nfirst\n'));
+  assert.equal((await firstPrint).status, 'prepared');
+  assert.equal((await reportTransport.route(urls[0])).status, 404);
+  const stillLive = await reportTransport.route(urls[1]);
+  assert.equal(stillLive.status, 200); assert.deepEqual(Buffer.from(await stillLive.arrayBuffer()), Buffer.from(second, 'utf8'));
+  const failure = Error('injected report PDF failure');
+  pendingPdfs[1].reject(failure); await assert.rejects(() => secondPrint, failure);
+  assert.equal((await reportTransport.route(urls[1])).status, 404); assert.equal(destroyed, 2);
+  print.close(); assert.equal(reportTransport.handler, null); assert.equal(reportTransport.removed, true);
 });

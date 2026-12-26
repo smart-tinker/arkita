@@ -16,6 +16,7 @@ function validName(name, kind) {
   if (typeof name !== 'string' || !name || name.length > 180 || /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name) || !(kind === 'xml' && ['Exchange-LICENSE.txt', 'Exchange-sources.json'].includes(name)) && !extensions(kind).some(ext => name.toLowerCase().endsWith(`.${ext}`))) fail('EXTERNAL_NAME', 'Недопустимое имя файла экспорта.');
   return name;
 }
+export function validateExternalName(name, kind) { return validName(name, kind); }
 const limit = kind => kind === 'svg' ? SVG_EXPORT_LIMIT : ['preferences', 'colors', 'automation'].includes(kind) ? 64 * 1024 : kind === 'report-template' ? 32 * 1024 : ['png', 'html', 'pdf'].includes(kind) ? 64 * MiB : 18 * MiB;
 function validate(kind, bytes) {
   if (!(bytes instanceof Uint8Array) || !bytes.byteLength || bytes.byteLength > limit(kind)) fail('EXTERNAL_SIZE', 'Файл обмена превышает допустимый размер.');
@@ -41,6 +42,32 @@ export function externalRecords(kind, input) {
     return { name, bytes };
   });
 }
+export async function inspectExternalTarget(target, kind, io = fs) {
+  const resolved = path.resolve(target), name = validName(path.basename(resolved), kind);
+  const guard = await directoryBoundary(path.dirname(resolved), io);
+  await guard.verify();
+  let exists = false;
+  try { await io.lstat(resolved, { bigint: true }); exists = true; }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  await guard.verify();
+  return { target: resolved, name, guard, exists };
+}
+
+export async function writeExternalFile({ target, kind, bytes, guard, current = () => {}, io = fs }) {
+  const resolved = path.resolve(target), [record] = externalRecords(kind, [{ name: path.basename(resolved), bytes }]);
+  const boundary = guard || await directoryBoundary(path.dirname(resolved), io);
+  if (path.resolve(boundary.root) !== path.dirname(resolved)) fail('DIRECTORY_PATH', 'Выберите назначение в исходном каталоге.');
+  current(); await boundary.verify(); current();
+  try { await exclusiveFile(resolved, record.bytes, boundary, io); }
+  catch (error) {
+    if (error.code === 'EEXIST') fail('EXTERNAL_EXISTS', 'Файл появился после выбора. Arkita его не перезаписала. Выберите другое имя.');
+    throw error;
+  }
+  const verified = await readRegular(resolved, limit(kind), boundary, io);
+  if (!verified.bytes.equals(record.bytes)) fail('EXTERNAL_IO', 'Экспорт не прошёл проверку.');
+  return { name: record.name };
+}
+
 export async function readExternalFiles({ window, dialog, kind, current, io = fs }) {
   if (!readable.has(kind)) fail('EXTERNAL_FORMAT', 'Этот формат недоступен для импорта.');
   const result = await dialog.showOpenDialog(window, { title: 'Открыть файл обмена', filters: [{ name: kind, extensions: [...extensions(kind), ...(kind === 'xml' ? ['archimate'] : [])] }], properties: ['openFile', 'dontAddToRecent', ...(kind === 'csv' ? ['multiSelections'] : [])] });

@@ -51,7 +51,7 @@ async function until(predicate) {
 }
 const events = [], windows = [], loaded = [], errors = [], dialogs = [], messageBoxes = [], exits = [], clipboardClosed = [], ipc = new Map();
 let isReady = false, claims = 0, readyCalls = 0, partitions = 0, assetCalls = 0, quits = 0, messageBoxChoice = 0;
-let requestPermission, checkPermission, requestFilter, beforeRequest, menu, partitionName;
+let requestPermission, checkPermission, requestFilter, beforeRequest, menu, partitionName, reportPartitionOptions;
 let restores = 0, shows = 0, focuses = 0, files, gitBusy = false;
 const failure = Error(`startup ${scenario}`);
 const canvasPaneSaveFailure = Object.assign(new Error('Synthetic canvas bounds save denied'), { code: 'EACCES' });
@@ -82,7 +82,7 @@ const dialog = {
   showErrorBox: (...args) => { dialogs.push(args); if (scenario === 'dialog-fails') throw dialogFailure; },
   showMessageBoxSync: (_window, options) => { messageBoxes.push(options); return messageBoxChoice; },
 };
-const local = new EventEmitter();
+const local = new EventEmitter(), reportSession = {};
 Object.assign(local, {
   setPermissionRequestHandler: fn => { requestPermission = fn; },
   setPermissionCheckHandler: fn => { checkPermission = fn; },
@@ -91,7 +91,7 @@ Object.assign(local, {
     assert.equal(scheme, 'schemka'); assert.equal(handler, assetHandler); events.push('protocol');
   } },
 });
-const channels = ['extensions-list', 'extensions-preview', 'extensions-install', 'extensions-remove', 'palette-open', 'palette-publish', 'palette-dock', 'palette-resolve-drop', 'palette-ready', 'palette-activate', 'palette-child-dock', 'catalog-open', 'catalog-publish', 'catalog-dock', 'help-open', 'help-publish', 'help-close', 'help-ready', 'help-displayed', 'help-select', 'help-child-action', 'help-child-close', 'catalog-ready', 'catalog-activate', 'catalog-child-dock', 'clipboard-write-fragment', 'clipboard-read-fragment', 'clipboard-acknowledge-cut', 'clipboard-claim-cut', 'clipboard-complete-cut', 'clipboard-write-image', 'print-view', 'save-pdf', 'open-external-link', 'open-credential-manager', 'outline-text', 'validate-exchange-xml', 'read-external-files', 'save-external-files', 'read-team-profile', 'document-location', 'app-info', 'open-project', 'save-current-project', 'save-project', 'open-directory', 'save-directory', 'save-mermaid', 'save-svg',
+const channels = ['extensions-list', 'extensions-preview', 'extensions-install', 'extensions-remove', 'palette-open', 'palette-publish', 'palette-dock', 'palette-resolve-drop', 'palette-ready', 'palette-activate', 'palette-child-dock', 'catalog-open', 'catalog-publish', 'catalog-dock', 'help-open', 'help-publish', 'help-close', 'help-ready', 'help-displayed', 'help-select', 'help-child-action', 'help-child-close', 'catalog-ready', 'catalog-activate', 'catalog-child-dock', 'clipboard-write-fragment', 'clipboard-read-fragment', 'clipboard-acknowledge-cut', 'clipboard-claim-cut', 'clipboard-complete-cut', 'clipboard-write-image', 'print-view', 'save-pdf', 'open-external-link', 'open-credential-manager', 'outline-text', 'validate-exchange-xml', 'read-external-files', 'save-external-files', 'prepare-report-export', 'complete-report-export', 'cancel-report-export', 'read-team-profile', 'document-location', 'app-info', 'open-project', 'save-current-project', 'save-project', 'open-directory', 'save-directory', 'save-mermaid', 'save-svg',
   'document-changed', 'save-bound-directory', 'recover-directory', 'git-network-policy', 'git-set-network-policy', 'git-status', 'git-connect', 'git-open',
   'git-adopt', 'git-commit', 'git-push', 'git-receive', 'git-apply', 'git-inspect', 'git-restore', 'git-create-branch', 'git-prepare-branch', 'git-switch-branch', 'git-create-milestone', 'git-publish-milestone', 'git-delete-milestone', 'git-disconnect', 'document-preferences', 'set-document-preferences', 'open-recent', 'recover-backup', 'new-document', 'document-ready', 'open-dropped', 'close-document', 'finish-save-close', 'document-title'].map(name => `schemka:${name}`);
 function assertGuards(window) {
@@ -184,8 +184,10 @@ const modules = {
       assert.deepEqual({ ...schemes[0].privileges }, { standard: true, secure: true, supportFetchAPI: true });
     } },
     shell: {},
-    session: { fromPartition: name => {
-      assert.equal(isReady, true); partitionName = name; partitions++; return local;
+    session: { fromPartition: (name, options) => {
+      assert.equal(isReady, true); partitions++;
+      if (name === 'persist:schemka-local') { partitionName = name; return local; }
+      assert.equal(name, 'arkita-report-export'); reportPartitionOptions = options; return reportSession;
     } },
   }),
   'node:crypto': synthetic({ randomUUID }),
@@ -196,7 +198,7 @@ const modules = {
   './palette-service.mjs': synthetic({ createPaletteService: () => ({ closed() {}, ready: () => ({ status: 'error', code: 'IPC_SENDER' }), activate: () => ({ status: 'error', code: 'IPC_SENDER' }), childDock: () => ({ status: 'error', code: 'IPC_SENDER' }) }) }),
   './catalog-service.mjs': synthetic({ createCatalogService: () => ({ closed() {}, ready: () => ({ status: 'error', code: 'IPC_SENDER' }), activate: () => ({ status: 'error', code: 'IPC_SENDER' }), childDock: () => ({ status: 'error', code: 'IPC_SENDER' }) }) }),
   './help-service.mjs': synthetic({ createHelpService: () => ({ closed() {}, ready: () => ({ status: 'error', code: 'IPC_SENDER' }), displayed: () => ({ status: 'error', code: 'IPC_SENDER' }), select: () => ({ status: 'error', code: 'IPC_SENDER' }), action: () => ({ status: 'error', code: 'IPC_SENDER' }), closeChild: () => ({ status: 'error', code: 'IPC_SENDER' }) }) }),
-  './print-service.mjs': synthetic({ createPrintService: () => async () => ({ status: 'cancelled' }) }),
+  './print-service.mjs': synthetic({ createPrintService: options => { assert.equal(options.session, local); assert.equal(options.reportSession, reportSession); return async () => ({ status: 'cancelled' }); } }),
   './clipboard-service.mjs': synthetic({ createClipboardService: ({ ClipboardItem }) => { assert.equal(typeof ClipboardItem, 'function'); return { closed(record) { clipboardClosed.push(record.window); }, read: async () => { throw Object.assign(Error('native clipboard rejected'), { code: 'CLIPBOARD_DENIED' }); } }; } }),
   './document-preferences.mjs': synthetic({ createDocumentPreferences: () => ({ status: async () => ({ status: 'ok' }), remember: async () => {}, backup: async () => {},
     windowBounds: async name => scenario === 'canvas-pane-bounds' ? name === 'main' ? { x: 0, y: 0, width: 1280, height: 850 } : { x: 5000, y: 5000, width: 1000, height: 700 } : null,
@@ -269,11 +271,16 @@ if (scenario === 'lock-lost') {
   await checkpoint();
   assert.equal(windows.length, 0); assert.equal(loaded.length, 0);
   assert.equal(partitions, scenario === 'ready-fails' ? 0 : 1);
-  if (partitions) assert.match(partitionName, /^persist:.+/, 'Local preferences must use a persistent Electron session');
+  if (partitions) assert.equal(partitionName, 'persist:schemka-local', 'Local preferences must use their existing persistent session');
   assert.equal(assetCalls, scenario === 'ready-fails' ? 0 : 1);
   if (scenario === 'assets-fail') assets.reject(failure);
   else if (scenario !== 'ready-fails') assets.resolve(assetHandler);
   await checkpoint();
+  assert.equal(partitions, scenario === 'ready-fails' ? 0 : scenario === 'assets-fail' ? 1 : 2);
+  if (partitions === 2) {
+    assert.deepEqual(Reflect.ownKeys(reportPartitionOptions), ['cache'], 'Report printing sets only the cache session option');
+    assert.equal(reportPartitionOptions.cache, false, 'Report printing uses a nonpersistent cache-free session');
+  }
   if (launchScenario) {
     if (scenario === 'launch-during-drain') {
       await readStarted.promise; assert.equal(windows.length, 0);
