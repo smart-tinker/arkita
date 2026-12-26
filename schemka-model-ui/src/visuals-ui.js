@@ -213,9 +213,16 @@ export function installVisualsUI({ document, window, model, readDefaults = () =>
       try {
         const shape = [...probe.querySelectorAll(line ? '.line' : '.custom-drawing-shape,.node-box,.junction-core')]
           .find(candidate => candidate.style.display !== 'none' && !candidate.closest('.legend-type-symbol'));
-        label = probe.querySelector('.visual-caption-text,.relationship-label,.node-title,.junction-caption');
+        label = probe.querySelector('.visual-caption-text,.relationship-label,.node-title,.junction-caption,.legend-title,.legend-label');
         const view = canvas.ownerDocument.defaultView;
-        paint = shape && view.getComputedStyle(shape); caption = label && view.getComputedStyle(label);
+        if (shape) {
+          const computed = view.getComputedStyle(shape);
+          paint = { fill: computed.fill, stroke: computed.stroke, strokeWidth: computed.strokeWidth, strokeDasharray: computed.strokeDasharray };
+        }
+        if (label) {
+          const computed = view.getComputedStyle(label);
+          caption = { fill: computed.fill, fontFamily: computed.fontFamily, fontSize: computed.fontSize, fontWeight: computed.fontWeight };
+        }
       } finally { host.remove(); }
     }
     const source = key => Object.hasOwn(style, key) ? 'оформления рисунка' : Object.hasOwn(displayed?.style ?? {}, key) ? 'настройки диаграммы' : 'обозначения или темы';

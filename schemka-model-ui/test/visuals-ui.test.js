@@ -124,6 +124,22 @@ test('style details show effective values and sources, and clearing one override
   h.model.undo();
   assert.deepEqual(h.store.exportFiles(), baseline, 'one Undo restores the exact original bytes');
 });
+test('style details include legend typography from rendered title and labels', t => {
+  const h = fixture(t), legend = h.add('legend', { name: 'Legend' });
+  const group = h.document.createElementNS('http://www.w3.org/2000/svg', 'g'); group.dataset.kind = legend.kind; group.dataset.id = legend.id;
+  const shape = h.document.createElementNS('http://www.w3.org/2000/svg', 'rect'); shape.classList.add('node-box');
+  const title = h.document.createElementNS('http://www.w3.org/2000/svg', 'text'); title.classList.add('legend-title'); title.textContent = 'Legend title';
+  Object.assign(title.style, { fill: '#123456', fontFamily: 'Arial', fontSize: '16px', fontWeight: 'bold' });
+  const item = h.document.createElementNS('http://www.w3.org/2000/svg', 'text'); item.classList.add('legend-label'); item.textContent = 'Legend item';
+  Object.assign(item.style, { fill: '#654321', fontFamily: 'Arial', fontSize: '14px' });
+  group.append(shape, title, item); h.canvas.append(group);
+  h.model.select(legend); h.ui.refresh(); h.$('visual-style').click();
+  const summary = h.$('visual-effective-style').textContent;
+  assert.doesNotMatch(summary, /Подпись на рисунке отсутствует/);
+  assert.match(summary, /Arial/); assert.match(summary, /16px/); assert.match(summary, /bold/); assert.match(summary, /#123456/);
+  h.$('visual-cancel').click();
+});
+
 test("format brush skips a visual actor shape on a semantic occurrence and keeps the sampled style across views", t => {
   const h = fixture(t), sourceView = h.model.viewId, targetView = h.store.snapshot.views.find(entry => entry.view.id !== sourceView).view.id;
   const source = h.add("note");
