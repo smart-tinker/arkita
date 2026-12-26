@@ -123,7 +123,7 @@ async function createDocument(initial = { kind: 'new' }) {
   });
   await next.loadURL(APP_URL); return record;
 }
-documents = createDocumentRegistry({ create: createDocument, dialog, readFile: selected => prepareFileOpen(selected, { dialog }) });
+documents = createDocumentRegistry({ create: createDocument, dialog, readFile: (selected, options) => prepareFileOpen(selected, { dialog, ...options }) });
 for (const name of ['display-removed', 'display-metrics-changed']) screen.on(name, () => {
   const displays = screen.getAllDisplays();
   for (const record of documents.records) if (!record.window.isDestroyed()) record.window.setBounds(visibleWindowBounds(record.window.getNormalBounds(), displays));
