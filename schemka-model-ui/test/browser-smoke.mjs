@@ -68,7 +68,8 @@ function connectionDetailsFixture() {
 }
 
 async function verifyConnectionDetails(browser, url) {
-  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
   let settingsPage = null;
   page.setDefaultTimeout(10_000);
   const errors = [];
@@ -78,7 +79,7 @@ async function verifyConnectionDetails(browser, url) {
     const fixture = connectionDetailsFixture();
     await page.goto(url);
     await page.locator('#canvas .node').first().waitFor();
-    settingsPage = await page.context().newPage();
+    settingsPage = await context.newPage();
     settingsPage.setDefaultTimeout(10_000);
     settingsPage.on('pageerror', error => errors.push('settings page: ' + error.message));
     settingsPage.on('console', message => { if (message.type() === 'error') errors.push('settings page: ' + message.text()); });
@@ -415,7 +416,7 @@ async function verifyConnectionDetails(browser, url) {
     assert.deepEqual(errors, [], 'connection description and route scenarios produce no renderer errors');
 } finally {
       if (settingsPage && !settingsPage.isClosed()) await settingsPage.close();
-      await page.close();
+      await context.close();
     }
 }
 async function setStatusBar(page, value) {
