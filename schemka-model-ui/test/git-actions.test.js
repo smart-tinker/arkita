@@ -8,19 +8,19 @@ import { createProjectSession } from '../src/project-session.js';
 import { installFileActions } from '../src/file-actions.js';
 import { installGitActions } from '../src/git-actions.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
-import { exportFiles, importFiles, mergeProjectFiles } from '../../schemka-model-core/src/index.js';
+import { createStore, exportFiles, importFiles, mergeProjectFiles } from '../../schemka-model-core/src/index.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const target = { remote: '/local/team.git', branch: 'main', directory: 'arkita' };
-function setup(t, overrides = {}, initial = {}) {
+function setup(t, overrides = {}, initial = {}, modelStore = createCurrentFixture()) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), { url: 'https://arkita.test/' });
   t.after(() => dom.window.close());
   const { window } = dom, { document } = window, $ = id => document.getElementById(id);
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')); };
   window.Blob = Blob;
-  const model = createController(createCurrentFixture()), session = createProjectSession(model.store), messages = [], calls = [];
+  const model = createController(modelStore), session = createProjectSession(model.store), messages = [], calls = [];
   const state = { status: 'ok', available: true, target, hasModel: true, attached: true, head: 'abc12345', ahead: 0, behind: 0, history: [], changes: [], ...initial };
   const desktop = {
     gitStatus: async () => ({ ...state }),
@@ -256,7 +256,7 @@ test('Git conflict review shows duplicate V4 property rows by position and appli
         assert.equal(result.structuralError, null);
         return { status: 'ready', bytes: serializeProjectFile(importFiles(result.files)), candidate: 'merge-' + side };
       },
-    });
+    }, {}, createStore(structuredClone(local)));
     const modelBefore = structuredClone(h.model.store.snapshot), historyBefore = h.model.store.history;
     await h.open(); h.$('git-receive').click(); await h.settle();
     const field = h.$('git-conflicts').querySelector('fieldset');
@@ -299,9 +299,16 @@ test('Git conflict review shows duplicate V4 property rows by position and appli
     assert.deepEqual(applied, [{ records: { [conflict.path]: side } }]);
     assert.deepEqual(h.model.store.snapshot.elements.find(item => item.id === elementId).properties, expected[side],
       'Apply keeps the complete ' + side + ' property row order and duplicate keys');
-    assert.deepEqual(h.model.store.history, { undo: 1, redo: 0 }, 'the accepted snapshot remains one undoable model action');
-    h.model.undo();
-    assert.deepEqual(h.model.store.snapshot, modelBefore, 'Undo restores the pre-Apply model');
+    const historyAfterApply = side === 'local' ? historyBefore : { undo: 1, redo: 0 };
+    assert.deepEqual(h.model.store.history, historyAfterApply, 'only a changed remote snapshot adds an undoable action');
+    if (side === 'remote') {
+      h.model.undo();
+      assert.deepEqual(h.model.store.snapshot, modelBefore, 'Undo restores the pre-Apply local model');
+      assert.deepEqual(h.model.store.history, { undo: 0, redo: 1 }, 'Undo retains the remote snapshot as Redo');
+    } else {
+      assert.deepEqual(h.model.store.snapshot, modelBefore, 'the already-current local choice preserves the model');
+      assert.deepEqual(h.model.store.history, historyBefore, 'the already-current local choice preserves history');
+    }
   }
 });
 
