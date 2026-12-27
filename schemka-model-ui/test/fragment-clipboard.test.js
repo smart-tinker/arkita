@@ -301,9 +301,9 @@ test('a cut delivered after main timeout leaves source unchanged and destination
 
 test('clipboard replacement before queued cut delivery cancels deletion in the real source renderer', async t => {
   const native = nativeClipboard({ timeoutMs:50, deferDelivery:true });
-  const deliveryQueued = native.waitForDelivery();
   const source = setup(t, { desktop: native.client() }), destination = setup(t, { desktop: native.client() });
   const before = source.state();
+  const deliveryQueued = native.waitForDelivery();
   await pasteAcrossWindows(source, destination);
   await deliveryQueued;
   native.replaceClipboard('external clipboard replacement');
