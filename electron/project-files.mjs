@@ -98,6 +98,14 @@ async function projectLocation(selected, io, knownGuard) {
   return { target, guard, identity };
 }
 
+/** Compare a selected spelling with an opened file using the writer's path safeguards. */
+export async function sameProjectLocation(selected, openedPath, io = fs) {
+  const comparable = value => process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value);
+  if (comparable(selected) === comparable(openedPath)) return true;
+  const location = await projectLocation(selected, io);
+  return comparable(location.target) === comparable(openedPath);
+}
+
 /** Persist recovery evidence before displacing the actual target; publish without overwrite. */
 export async function atomicWrite(filePath, bytes, io = fs, expected = null, options = {}) {
   const location = await projectLocation(filePath, io, expected?.guard); filePath = location.target;

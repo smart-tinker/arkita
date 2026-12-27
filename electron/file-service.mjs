@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { trustedSender } from './boundary.mjs';
-import { atomicWrite, directoryBoundary, projectBytes, readProject, readProjectSnapshot, writeBoundProject, inspectProjectFileRecovery, recoverProjectFile } from './project-files.mjs';
+import { atomicWrite, directoryBoundary, projectBytes, readProject, readProjectSnapshot, writeBoundProject, sameProjectLocation, inspectProjectFileRecovery, recoverProjectFile } from './project-files.mjs';
 import { createNativeDirectory, readNativeDirectory, INCOMPLETE_MARKER, RECOVERY_MARKER } from './native-directory.mjs';
 import { updateNativeDirectory, recoverNativeDirectory } from './directory-update.mjs';
 import { projectFileName, readProjectFile, serializeProjectFile } from '../schemka-model-io/src/project-file.js';
@@ -196,6 +196,21 @@ export function createFileService({ window, dialog, read = readProject, write = 
     if (currentBinding?.sourceVersion < FORMAT_VERSION && currentBinding.snapshot !== migrationDirectory) await protectSourceDirectory(result.filePath, currentBinding.snapshot);
     if (binding !== currentBinding) fail('DIRECTORY_SESSION', 'Открытая модель уже изменилась.');
     if (extension && path.extname(result.filePath).toLowerCase() !== extension) fail('FILE_EXTENSION', `Выберите отдельный файл с расширением ${extension}.`);
+    if (!exporting && token !== undefined && currentFile?.documentToken === token
+        && currentFile.sourceVersion === FORMAT_VERSION && await sameProjectLocation(result.filePath, currentFile.snapshot.path, fs)) {
+      if (currentFile.blocked) fail('FILE_CHANGED', 'Файл изменён вне Arkita. Откройте его заново или сохраните копию под другим именем.');
+      if (fileBinding !== currentFile || documentToken !== token) fail('FILE_SESSION', 'Открытая модель уже изменилась. Повторите сохранение.');
+      try {
+        const saved = await writeCurrentFile(currentFile.snapshot, bytes, fs, { backup });
+        currentFile.snapshot = saved.snapshot; directoryGeneration++;
+        return { status: 'saved', name: saved.name, bindingId: currentFile.id, warning: saved.warning };
+      } catch (error) {
+        if (error.recoveryRequired || ['FILE_CHANGED', 'FILE_TYPE', 'FILE_LINKS', 'FILE_RECOVERY', 'FILE_RECOVERY_LIMIT', 'DIRECTORY_CHANGED', 'DIRECTORY_TYPE', 'ENOENT'].includes(error.code)) {
+          currentFile.blocked = true; directoryGeneration++;
+        }
+        throw error;
+      }
+    }
     const written = await write(result.filePath, bytes, fs, null, { backup: exporting ? undefined : backup, freshOnly });
     const warning = () => written?.warning ? { warning: written.warning } : {};
     if (token === undefined || forbiddenSource) {
