@@ -8,18 +8,19 @@ import { createProjectSession } from '../src/project-session.js';
 import { installFileActions } from '../src/file-actions.js';
 import { installGitActions } from '../src/git-actions.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
+import { createStore, exportFiles, importFiles, mergeProjectFiles } from '../../schemka-model-core/src/index.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const target = { remote: '/local/team.git', branch: 'main', directory: 'arkita' };
-function setup(t, overrides = {}, initial = {}) {
+function setup(t, overrides = {}, initial = {}, modelStore = createCurrentFixture()) {
   const dom = new JSDOM(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), { url: 'https://arkita.test/' });
   t.after(() => dom.window.close());
   const { window } = dom, { document } = window, $ = id => document.getElementById(id);
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')); };
   window.Blob = Blob;
-  const model = createController(createCurrentFixture()), session = createProjectSession(model.store), messages = [], calls = [];
+  const model = createController(modelStore), session = createProjectSession(model.store), messages = [], calls = [];
   const state = { status: 'ok', available: true, target, hasModel: true, attached: true, head: 'abc12345', ahead: 0, behind: 0, history: [], changes: [], ...initial };
   const desktop = {
     gitStatus: async () => ({ ...state }),
@@ -218,6 +219,97 @@ test('receive requires explicit apply and cancelling a prepared merge preserves 
   assert.equal(h.document.activeElement, h.$('git-merge-cancel'));
   assert.equal(h.$('git-merge').hidden, false); assert.equal(h.$('git-apply').disabled, false); assert.equal(h.calls.some(call => call[0] === 'apply'), false);
   h.$('git-merge-cancel').click(); assert.deepEqual(h.model.store.exportFiles(), before); assert.deepEqual(h.model.store.history, history); assert.equal(h.session.dirty, true);
+});
+
+test('Git conflict review shows duplicate V4 property rows by position and applies the chosen ordered record', async t => {
+  const longLocalValue = '<img src=x> ' + 'owner detail '.repeat(24);
+  const base = structuredClone(createCurrentFixture().snapshot);
+  const elementId = base.elements[0].id;
+  base.elements[0].properties = [
+    { key: 'owner', value: 'base first' },
+    { key: 'owner', value: 'base second' },
+    { key: 'owner', value: 'base third' },
+  ];
+  const local = structuredClone(base), remote = structuredClone(base);
+  local.elements[0].properties = [
+    { key: 'owner', value: longLocalValue },
+    { key: 'owner', value: 'base second' },
+  ];
+  remote.elements[0].properties = [
+    { key: 'owner', value: 'base first' },
+    { key: 'owner', value: 'remote second' },
+    { key: 'owner', value: '' },
+  ];
+  const baseFiles = exportFiles(base), localFiles = exportFiles(local), remoteFiles = exportFiles(remote);
+  const prepared = mergeProjectFiles(baseFiles, localFiles, remoteFiles);
+  assert.equal(prepared.conflicts.length, 1);
+  const conflict = prepared.conflicts[0];
+  assert.equal(conflict.path, 'model/elements/' + elementId + '.json');
+  const expected = { local: local.elements[0].properties, remote: remote.elements[0].properties };
+
+  for (const side of ['local', 'remote']) {
+    const applied = [], h = setup(t, {
+      gitReceive: async () => ({ status: 'ready', plan: 'duplicate-properties', conflicts: prepared.conflicts }),
+      gitApply: async (plan, choice) => {
+        applied.push(choice);
+        const result = mergeProjectFiles(baseFiles, localFiles, remoteFiles, choice);
+        assert.equal(result.structuralError, null);
+        return { status: 'ready', bytes: serializeProjectFile(importFiles(result.files)), candidate: 'merge-' + side };
+      },
+    }, {}, createStore(structuredClone(local)));
+    const modelBefore = structuredClone(h.model.store.snapshot), historyBefore = h.model.store.history;
+    await h.open(); h.$('git-receive').click(); await h.settle();
+    const field = h.$('git-conflicts').querySelector('fieldset');
+    assert.match(field.textContent, /Выбор заменит запись целиком/);
+    assert.match(field.textContent, /не объединяются/);
+    const diff = field.querySelector('pre.git-property-rows');
+    assert.ok(diff, 'changed property rows have a visible comparison');
+    assert.match(diff.textContent, /Строка 1/);
+    assert.match(diff.textContent, /Строка 2/);
+    assert.match(diff.textContent, /Строка 3/);
+    assert.match(diff.textContent, /Общая исходная версия: ключ "owner", значение "base first"/);
+    assert.match(diff.textContent, /Общая исходная версия: ключ "owner", значение "base third"/);
+    assert.match(diff.textContent, /Моя версия: ключ "owner", значение "base second"/);
+    assert.match(diff.textContent, /Полученная версия: ключ "owner", значение "remote second"/);
+    assert.match(diff.textContent, /Моя версия: \(строка отсутствует\)/);
+    assert.match(diff.textContent, /Полученная версия: ключ "owner", значение ""/);
+    assert.ok(diff.textContent.includes(longLocalValue), 'long property text is complete in the comparison');
+    assert.equal(field.querySelector('img,script'), null, 'property text is rendered as text, not markup');
+    const radios = [...field.querySelectorAll('input[type="radio"]')];
+    assert.equal(radios.length, 2);
+    assert.deepEqual(radios.map(input => input.closest('label')?.textContent.trim()), ['Моя версия', 'Полученная версия'],
+      'native radios retain their visible keyboard labels');
+    const details = field.querySelector('details');
+    assert.equal(details.open, false, 'full record comparison remains collapsed');
+    const summary = details.querySelector('summary');
+    assert.equal(summary?.textContent, 'Сравнить записи', 'full record comparison remains keyboard operable');
+    assert.equal(details.querySelectorAll('pre').length, 3, 'all three full records remain available');
+    summary.click();
+    assert.equal(details.open, true, 'the native details summary opens the full comparison');
+    assert.ok([...details.querySelectorAll('pre')].some(pre => pre.textContent.includes(longLocalValue)),
+      'the full local record keeps long property values readable');
+    assert.deepEqual(h.model.store.snapshot, modelBefore, 'preparing and reviewing a choice does not change the model');
+    assert.deepEqual(h.model.store.history, historyBefore, 'review does not change undo history');
+
+    const choice = radios.find(input => input.value === side);
+    choice.checked = true; choice.dispatchEvent(new h.window.Event('change'));
+    assert.deepEqual(h.model.store.snapshot, modelBefore, 'choosing a radio still waits for explicit Apply');
+    assert.deepEqual(h.model.store.history, historyBefore);
+    h.$('git-apply').click(); await h.settle();
+    assert.deepEqual(applied, [{ records: { [conflict.path]: side } }]);
+    assert.deepEqual(h.model.store.snapshot.elements.find(item => item.id === elementId).properties, expected[side],
+      'Apply keeps the complete ' + side + ' property row order and duplicate keys');
+    const historyAfterApply = side === 'local' ? historyBefore : { undo: 1, redo: 0 };
+    assert.deepEqual(h.model.store.history, historyAfterApply, 'only a changed remote snapshot adds an undoable action');
+    if (side === 'remote') {
+      h.model.undo();
+      assert.deepEqual(h.model.store.snapshot, modelBefore, 'Undo restores the pre-Apply local model');
+      assert.deepEqual(h.model.store.history, { undo: 0, redo: 1 }, 'Undo retains the remote snapshot as Redo');
+    } else {
+      assert.deepEqual(h.model.store.snapshot, modelBefore, 'the already-current local choice preserves the model');
+      assert.deepEqual(h.model.store.history, historyBefore, 'the already-current local choice preserves history');
+    }
+  }
 });
 
 test('every conflicting record needs an explicit side, invalid combinations keep choices and allow an explicit whole model', async t => {
