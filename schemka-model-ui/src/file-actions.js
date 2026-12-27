@@ -6,7 +6,7 @@ import { createDownloader } from './browser-files.js';
 import { assertSvgExport } from './svg-export.js';
 
 /** DOM adapter. Model replacement is committed only by project-session. */
-export function installFileActions({ document, window, model, session, inline, cancelGesture, render, status, openDialog, afterLoad, svgSnapshot = null, readDirtyMarker = () => 'circle', canSave = () => true, blocked = () => false, routeImageDrop = () => false, readInteractionGeneration = () => 0 }) {
+export function installFileActions({ document, window, model, session, inline, cancelGesture, render, status, openDialog, afterLoad, svgSnapshot = null, readDirtyMarker = () => 'circle', canSave = () => true, blocked = () => false, routeImageDrop = () => false, readInteractionGeneration = () => 0, afterNativeSave = async () => {} }) {
   const $ = id => document.getElementById(id);
   const dialog = $('file-dialog');
   const desktop = window.schemkaDesktop;
@@ -231,7 +231,7 @@ export function installFileActions({ document, window, model, session, inline, c
     const feedbackId = ++feedbackGeneration, generation = dialogGeneration;
     const current = () => feedbackId === feedbackGeneration && generation === dialogGeneration;
     inline.cancel(false); cancelGesture();
-    let written = false, savedName = '', nativeResult;
+    let written = false, savedName = '', nativeResult, nativeReceipt = null, successful = false;
     const savedToken = session.documentToken;
     try {
       const ticket = session.prepareSave();
@@ -246,15 +246,22 @@ export function installFileActions({ document, window, model, session, inline, c
       const result = session.completeSave(ticket, { saveAs: !desktop || ['saveProject', 'saveDirectory'].includes(method) });
       if (method === 'saveDirectory' || (method === 'saveProject' && nativeResult?.candidate)) await documentCommitted(savedToken, savedToken, nativeResult.candidate, ticket.bytes);
       if (method === 'saveBoundDirectory' && session.documentToken === savedToken && nativeResult.bindingId === directory.binding?.id) directoryBaseline = ticket.bytes.slice();
+      successful = true;
+      if (desktop && written) nativeReceipt = { native:true, token:savedToken, revision:ticket.revision, dirty:result.dirty, method };
       source = 'download'; refresh();
       if (current()) feedback(desktop
         ? (['saveDirectory', 'saveBoundDirectory'].includes(method) ? `Каталог «${savedName}» записан и проверен.${result.dirty ? ' Более новые изменения ещё не сохранены.' : ''}` : result.dirty ? 'Снимок записан на диск. Более новые изменения ещё не сохранены.' : `Модель «${savedName}» записана на диск.`) + (nativeResult.warning ? ` ${nativeResult.warning}` : '')
         : 'Файл передан браузеру; проверьте загрузку. Запись на диск не подтверждается приложением.');
-      return true;
     } catch (error) {
       if (current()) feedback(written ? `Файл записан, но открытая модель уже изменилась: ${error.message}`
         : `${desktop ? 'Сохранение' : 'Скачивание'} не выполнено: ${error.message}`, 'error');
     } finally { saving = false; refresh(); }
+    if (!successful) return;
+    if (nativeReceipt) {
+      try { await afterNativeSave(nativeReceipt); }
+      catch (error) { if (current()) feedback(`Модель записана, но подтверждение переноса не завершено: ${error.message}. Проверьте обе модели.`, 'error'); }
+    }
+    return true;
   }
   for (const [id, method] of [['save-project', 'saveProject'], ['desktop-save-directory', 'saveDirectory'], ['desktop-save-bound-directory', 'saveBoundDirectory']]) $(id).addEventListener('click', () => save(method));
   for (const [id, side] of [['directory-restore-before', 'before'], ['directory-finish-after', 'after']]) $(id).addEventListener('click', async () => {

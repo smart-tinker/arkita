@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProject, createStore } from '../../schemka-model-core/src/index.js';
+import { createProject, createStore, captureFragment, capturePortableFragment } from '../../schemka-model-core/src/index.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/index.js';
+import { serializeFragmentText } from '../../schemka-model-io/src/fragment-file.js';
+import { createClipboardService } from '../../electron/clipboard-service.mjs';
 import { setup, richLifecycleFixture } from './app-test-fixture.js';
 
 function sharedConceptFixture() {
@@ -36,6 +38,56 @@ async function ready(t, data = richLifecycleFixture()) {
   const selected = (kind = 'occurrence') => [...h.$('canvas').querySelectorAll(`.selected[data-kind="${kind}"]`)].map(item => item.dataset.id);
   return { h, data, activate, group, key, select, menu, selected };
 }
+
+test('cross-window Cut waits for the exact destination state to reach native disk before source removal', async t => {
+  const data=richLifecycleFixture(), sourceStore=createStore(data.state), selection=[{ kind:'occurrence',id:data.a.occurrenceId }];
+  const sourceFragment=captureFragment(data.state,data.viewId,selection), portable=capturePortableFragment(data.state,data.viewId,selection);
+  const sourceToken='source-document', events=[], beforeSource=sourceStore.exportFiles(); let clipboardText='', sourceTask=Promise.resolve(), nextSave={ status:'cancelled' }, destinationRecord;
+  const service=createClipboardService({ clipboard:{ readText:() => clipboardText, writeText:value => { clipboardText=value; } } });
+  const sourceRecord={ window:{ isDestroyed:() => false, webContents:{ send(channel,request) {
+    assert.equal(channel,'schemka:clipboard-cut-delivered');
+    sourceTask=(async()=>{
+      const claim=await service.claim(sourceRecord,request.cutId,request.sourceToken); let removed=false,reason='';
+      if (claim.status==='ok') { try { sourceStore.execute({ type:'removeFragment',fragment:sourceFragment },sourceStore.revision); removed=true; events.push('source-removed'); } catch (error) { reason=error.message; } }
+      service.complete(sourceRecord,request.cutId,request.sourceToken,{ removed,reason });
+    })();
+  } } }, files:{ documentToken:sourceToken,busy:false }, git:{ busy:false } };
+  destinationRecord={ window:{ isDestroyed:() => false, webContents:{ send() {} } }, files:{ documentToken:null,busy:false }, git:{ busy:false } };
+  const cut=await service.write(sourceRecord,{ text:serializeFragmentText(portable),token:sourceToken,cut:true });
+  assert.equal(cut.status,'ok'); assert.ok(cut.cutId);
+  const attempts=[], acknowledgements=[];
+  const desktop={
+    async documentReady() { return { status:'opened',bytes:serializeProjectFile(data.state),name:'fragment-fixture.arkita' }; },
+    async clipboardReadFragment() { return service.read(); },
+    async clipboardAcknowledgeCut(id,token) { events.push('acknowledge'); acknowledgements.push({ id,token }); destinationRecord.files.documentToken=token; return service.acknowledge(destinationRecord,id,token); },
+    async saveProject(bytes,token) { const saved=Uint8Array.from(bytes); destinationRecord.files.busy=true; attempts.push({ bytes:saved,token,result:nextSave }); events.push(nextSave.status==='saved'?'native-saved':`native-${nextSave.status}`); destinationRecord.files.busy=false; return nextSave; },
+  };
+  const h=await setup(t,desktop);
+  const fixtureTab=()=>h.$('views').querySelector('[data-view-id="'+data.viewId+'"]');
+  for(let i=0;i<40 && !fixtureTab();i++) await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(fixtureTab(),'documentReady loads the saved synthetic fixture during real app startup');
+  assert.equal(h.$('file-dialog').open,false,h.$('file-feedback').textContent);
+  const activate=id=>h.$('views').querySelector('[data-view-id="'+id+'"]').click(); activate(data.emptyViewId);
+  const sourceCount=sourceStore.snapshot.views.find(item=>item.view.id===data.viewId).occurrences.length;
+  h.$('fragment-paste-clone').click(); for(let i=0;i<8;i++) await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(h.$('fragment-dialog').open,true);
+  h.$('fragment-form').dispatchEvent(new h.window.Event('submit',{ bubbles:true,cancelable:true })); for(let i=0;i<8;i++) await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(acknowledgements.length,0); assert.deepEqual(sourceStore.exportFiles(),beforeSource); assert.equal(h.$('file-state').dataset.dirty,'true');
+  assert.match(h.$('status').textContent,/Сохраните целевую модель.*исходник пока остаётся/);
+  h.$('file-button').click(); assert.equal(h.$('file-dialog').open,true);
+  h.$('save-project').click(); for(let i=0;i<8;i++) await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(acknowledgements.length,0); assert.deepEqual(sourceStore.exportFiles(),beforeSource); assert.match(h.$('file-feedback').textContent,/Сохранение отменено/);
+  nextSave={ status:'error',message:'ENOSPC' }; h.$('save-project').click(); for(let i=0;i<8;i++) await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(acknowledgements.length,0); assert.deepEqual(sourceStore.exportFiles(),beforeSource); assert.match(h.$('file-feedback').textContent,/ENOSPC/);
+  nextSave={ status:'saved',name:'destination.arkita' }; h.$('save-project').click();
+  for(let i=0;i<40 && sourceStore.snapshot.views.find(item=>item.view.id===data.viewId).occurrences.length===sourceCount;i++) await new Promise(resolve=>setImmediate(resolve));
+  await sourceTask;
+  assert.equal(acknowledgements.length,1); assert.equal(sourceStore.snapshot.views.find(item=>item.view.id===data.viewId).occurrences.length,sourceCount-1);
+  const written=deserializeProjectFile(attempts.at(-1).bytes), target=written.views.find(item=>item.view.id===data.emptyViewId);
+  assert.equal(target.occurrences.length,1,'the exact saved B file contains the inserted drawing before A removes its source');
+  assert.ok(events.indexOf('native-saved')<events.indexOf('acknowledge')); assert.ok(events.indexOf('acknowledge')<events.indexOf('source-removed'));
+  assert.match(h.$('status').textContent,/Фрагмент перенесён/);
+});
 
 test('actual Edit menu copies without mutation, reuses concepts in another view and gives each paste one Undo', async t => {
   const { h, data, activate, select, menu, selected } = await ready(t), beforeBytes = await h.download();

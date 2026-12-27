@@ -13,10 +13,10 @@ const selectedCreated = created => Object.entries(DRAWING_COLLECTIONS).flatMap((
 
 /** Local reuse remains exact and stale-checked; portable input always has an explicit clone preview. */
 export function installFragmentClipboard({ document, model, session, blocked, perform, render, status, focus, readPastePoint,
-  desktop = document.defaultView?.schemkaDesktop, openDialog = id => document.getElementById(id).showModal(), imageSnapshot, rasterizeImage = rasterizeViewSvg, readPasteMode = () => 'reuse' }) {
+  desktop = document.defaultView?.schemkaDesktop, openDialog = id => document.getElementById(id).showModal(), imageSnapshot, rasterizeImage = rasterizeViewSvg, readPasteMode = () => 'reuse', acknowledgementTimeoutMs = 5000 }) {
   const $ = id => document.getElementById(id), node = (tag,text) => { const item = document.createElement(tag); if (text !== undefined) item.textContent = text; return item; };
   const defaultPaste=node('button','Вставить');defaultPaste.id='fragment-paste-default';defaultPaste.type='button';const editMenu=[...document.querySelectorAll('.app-menu')].find(item=>item.querySelector('summary')?.textContent.trim()==='Правка');if(editMenu)editMenu.querySelector('.menu-items').append(defaultPaste);else defaultPaste.hidden=true;if(!editMenu)document.body.append(defaultPaste);
-  let clipboard = null, portableBuffer = null, placement = null, pending = null, pendingImage = null, imageAbort = null, lastImageTrigger = null, generation = 0, busy = false;
+  let clipboard = null, portableBuffer = null, placement = null, pending = null, pendingCutTransfer = null, pendingImage = null, imageAbort = null, lastImageTrigger = null, generation = 0, busy = false, acknowledging = false;
   const cuts = new Map(), dialog = node('dialog'), form = node('form'), heading = node('h2','Вставить переносимую копию'), summary = node('p'), warnings = node('ul'), error = node('p'), cancelButton = node('button','Отмена'), applyButton = node('button','Вставить независимую копию');
   dialog.id = 'fragment-dialog'; dialog.className = 'fragment-dialog'; heading.id = 'fragment-heading'; dialog.setAttribute('aria-labelledby',heading.id); form.id = 'fragment-form'; error.id = 'fragment-error'; error.setAttribute('role','alert'); cancelButton.id = 'fragment-cancel'; cancelButton.type = 'button'; applyButton.id = 'fragment-apply'; applyButton.type = 'submit';
   const actions = node('div'); actions.className = 'dialog-actions'; actions.append(cancelButton,applyButton); form.append(heading,summary,warnings,error,actions); dialog.append(form); document.body.append(dialog);
@@ -61,6 +61,10 @@ export function installFragmentClipboard({ document, model, session, blocked, pe
   }
   function refresh() {
     const buffer = currentClipboard();
+    if (pendingCutTransfer && (pendingCutTransfer.store !== model.store || pendingCutTransfer.token !== session.documentToken ||
+        pendingCutTransfer.revision !== model.store.revision || pendingCutTransfer.generation !== generation)) {
+      pendingCutTransfer = null; status('Состояние переноса изменилось после вставки. Перенос не завершён; исходник остаётся.');
+    }
     defaultPaste.disabled=!model.view||!(buffer||portableBuffer||desktop?.clipboardReadFragment);defaultPaste.textContent=readPasteMode()==='clone'?'Вставить: независимые концепты':'Вставить: общие концепты';defaultPaste.title='Выбранная семантика вставки. Изменяется в настройках; явные команды общих и независимых копий остаются доступны.';
     if (pending && !current(pending)) { cancel(); status('Модель или представление изменились. Вставка отменена.', 'blocking'); }
     if (pendingImage && !current(pendingImage) && !pendingImage.writeStarted) { cancel(); status('Представление изменилось. Изображение не скопировано.', 'blocking'); }
@@ -110,7 +114,7 @@ export function installFragmentClipboard({ document, model, session, blocked, pe
     const stage = createStore(model.store.snapshot), result = stage.execute({ type:'pastePortableFragment',viewId:model.viewId,fragment:buffer.fragment,...placementFor(main) },stage.revision);
     summary.textContent = `Модель «${info.projectName}»: объектов ${info.concepts}, отношений ${info.relationships}, аннотаций ${info.drawings.visualNodes}, ресурсов ${info.assets}, профилей ${info.profiles.length}, связанных представлений ${info.referencedViews.length}. Все концепты и ресурсы получат новые ID; совпадения имён не объединяются.`;
     warnings.replaceChildren();
-    for (const text of [...info.warnings,...info.profiles.map(name => `Будет скопирован профиль «${name}».`),...info.referencedViews.map(name => `Представление «${name}» будет скопировано целиком.`),...(buffer.cutId ? ['После успешной вставки исходное окно удалит прежние рисунки, только если исходник не менялся. В разных окнах вставка и удаление имеют отдельные Undo. При недоступном или изменённом исходнике останется копия.'] : [])]) warnings.append(node('li',text));
+    for (const text of [...info.warnings,...info.profiles.map(name => `Будет скопирован профиль «${name}».`),...info.referencedViews.map(name => `Представление «${name}» будет скопировано целиком.`),...(buffer.cutId ? ['После Apply рисунки появятся в целевой модели, а исходник останется. Сохраните целевую модель явно; удаление исходника будет запрошено только после успешной записи точного состояния. В разных окнах отдельные Undo.'] : [])]) warnings.append(node('li',text));
     error.textContent = ''; openDialog(dialog.id); if (!dialog.open) throw Error('Диалог не открылся.');
     pending = { ...request,files:stage.exportFiles(),created:result.created,cutId:buffer.cutId ?? null }; applyButton.focus();
   }
@@ -131,19 +135,38 @@ export function installFragmentClipboard({ document, model, session, blocked, pe
   }
   async function pasteConfirmed() {
     const request = pending; if (!current(request) || !dialog.open) { cancel(); status('Модель или представление изменились. Вставка отменена.', 'blocking'); return; }
-    let committed = false, acknowledgementStarted = false;
+    let committed = false;
     try {
       const result = perform({ type:'applyProjectSnapshot',files:request.files },'Вставлена переносимая копия фрагмента'); if (!result) return;
       committed = true; pending = null; dialog.close(); finishPaste({ created:request.created });
-      const delivered = capture();
       if (request.cutId && desktop?.clipboardAcknowledgeCut) {
-        acknowledgementStarted = true;
-        const response = await desktop.clipboardAcknowledgeCut(request.cutId,request.token);
-        if (!current(delivered)) return;
-        if (response?.sourceRemoved === null) { status(response.reason); return; }
-        status(response?.sourceRemoved ? 'Фрагмент перенесён. Вставка и удаление отменяются в своих окнах.' : `Вставлено как копия; исходник ${response?.reason || 'изменился или недоступен'}.`);
-      }
-    } catch (failure) { if (committed) status(acknowledgementStarted ? `Вставка сохранена. Результат удаления исходника не подтверждён: ${failure.message}. Проверьте обе модели; не повторяйте вставку.` : `Вставка сохранена. Исходник переноса сохранён: ${failure.message}. Не повторяйте вставку.`); else error.textContent = `Не выполнено: ${failure.message}`; }
+        const delivered = capture();
+        pendingCutTransfer = { cutId:request.cutId, store:delivered.store, token:delivered.token, revision:delivered.revision, generation:delivered.generation };
+        status(`Вставка применена. Сохраните целевую модель, чтобы завершить перенос; исходник пока остаётся.`);
+        refresh();
+      } else if (request.cutId) status('Вставлено как копия. Подтверждение переноса недоступно; исходник остаётся.');
+    } catch (failure) { if (committed) status(`Вставка применена, но интерфейс не обновлён полностью: ${failure.message}. Проверьте модель; не повторяйте вставку.`); else error.textContent = `Не выполнено: ${failure.message}`; }
+  }
+  async function afterNativeSave(receipt) {
+    const transfer = pendingCutTransfer;
+    if (!transfer) return;
+    pendingCutTransfer = null;
+    if (transfer.store !== model.store || transfer.token !== session.documentToken || receipt?.native !== true || receipt.token !== transfer.token ||
+        transfer.revision !== model.store.revision || receipt.revision !== transfer.revision || receipt.dirty !== false || session.dirty || transfer.generation !== generation) {
+      status('Сохранение не завершило перенос: состояние изменилось после Apply. Исходник оставлен.'); refresh(); return;
+    }
+    if (!desktop?.clipboardAcknowledgeCut) { status('Модель назначения записана, но подтверждение недоступно. Исходник остаётся.'); refresh(); return; }
+    const delivered = capture(); let timer = null;
+    busy = true; acknowledging = true; refresh();
+    try {
+      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(Error('истёк срок ожидания')), acknowledgementTimeoutMs); });
+      const response = await Promise.race([Promise.resolve().then(() => desktop.clipboardAcknowledgeCut(transfer.cutId,transfer.token)),timeout]);
+      if (!current(delivered)) return;
+      if (response?.sourceRemoved === null) { status(response.reason || 'Результат удаления исходника не подтверждён. Проверьте обе модели.'); return; }
+      status(response?.sourceRemoved ? 'Фрагмент перенесён. Вставка и удаление отменяются отдельно в своих окнах.' : `Сохранённая вставка осталась копией; исходник ${response?.reason || 'изменился или недоступен'}.`);
+    } catch (failure) {
+      if (current(delivered)) status(`Модель назначения записана. Результат удаления исходника не подтверждён: ${failure.message}. Проверьте обе модели; не повторяйте вставку.`);
+    } finally { if (timer !== null) clearTimeout(timer); busy = false; acknowledging = false; refresh(); }
   }
   function updateImagePreview() {
     const request=pendingImage;
@@ -241,5 +264,5 @@ export function installFragmentClipboard({ document, model, session, blocked, pe
   },true);
   cancelButton.addEventListener('click',cancel); dialog.addEventListener('cancel',event => { event.preventDefault(); cancel(); }); form.addEventListener('submit',event => { event.preventDefault(); pasteConfirmed(); });
   imageScale.addEventListener('change',()=>{imageError.textContent='';updateImagePreview();});imageCancelButton.addEventListener('click',cancel);imageDialog.addEventListener('cancel',event=>{event.preventDefault();cancel();});imageForm.addEventListener('submit',event=>{event.preventDefault();saveImage();});
-  refresh(); return { refresh,cancel,run,get active() { return Boolean(pending || pendingImage || busy); },get generation() { return generation; } };
+  refresh(); return { refresh,cancel,run,afterNativeSave,get active() { return Boolean(pending || pendingImage || busy); },get acknowledging() { return acknowledging; },get generation() { return generation; } };
 }

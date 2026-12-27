@@ -1062,7 +1062,7 @@ const historyActionNames = {
   updateDrawingStyle: 'Изменение оформления рисунка', resetDrawingStyle: 'Сброс оформления рисунка', reparentDrawing: 'Изменение вложенности рисунка', resizeDrawing: 'Изменение размера рисунка',
 };
 function history(action) {
-  if (workspace?.active) return;
+  if (workspace?.active || fragmentClipboard?.acknowledging) { status('Дождитесь завершения проверки переноса после сохранения.', 'blocking'); return; }
   whereUsed?.cancel();
   objectProperties?.cancel();
   documentationEditor?.cancel();
@@ -1422,6 +1422,12 @@ files = installFileActions({ document, window, model, readDirtyMarker: () => pre
   blocked: () => Boolean(git?.transient),
   routeImageDrop: (event, file) => visualsUI?.routeImageDrop(event, file),
   canSave: () => !workspace?.active && !hostPolicyUI?.transient && !automationUI?.transient && !git?.transient && !inline.active && !gesture && !internalDrag.active && !smartRelationship.enabled && !layoutEditor.active && !fragmentClipboard?.active && !exportReportUI?.active && !interchangeUI?.transient && !templatesUI?.transient && !editingTools?.active && !visualsUI?.enabled && !model.drag && !objectProperties?.active && !canvasPane.document.querySelector('dialog[open]:not(#file-dialog)'),
+  afterNativeSave: async receipt => {
+    const pending = fragmentClipboard?.afterNativeSave(receipt);
+    files?.refresh();
+    await pending;
+    files?.refresh();
+  },
   readInteractionGeneration: readEditingGeneration,
   render, status, openDialog, afterLoad() { catalogSelection?.reset(); whereUsed?.cancel(); viewport?.clear(); objectProperties?.cancel(); clearPendingCaptions(); documentationEditor.cancel(); viewpointUI.cancel(); customizationUI.cancel(); multiplicityEditor.cancel(); model.afterLoad(); viewTabs?.reset(); modelAnalysis?.reset(); contextHints?.reset(); fragmentClipboard?.refresh(); notationUI.resetStoredGeometry(); layoutEditor.reset(); fit = false; pendingDelete = null; panel('canvas'); } });
 
@@ -1514,7 +1520,7 @@ modelAnalysis = installModelAnalysis({ document: canvasPane.document, window: ca
       if (result) { panel('canvas'); focusSelected(); }
     }
   } });
-installWorkbench({ document, window, canvasPane, preferences, onDefaultPaste: () => fragmentClipboard?.run('paste'), onHelp: target => workspace?.openContextHelp(target), onHistory: action => { if (workspace?.active || inline.active || files.transient || git?.transient || canvasPane.document.querySelector('dialog[open]')) { status('Завершите или отмените текущую правку перед историей.', 'blocking'); return; } history(action); }, files, blocked: workbenchBlocked, status });
+installWorkbench({ document, window, canvasPane, preferences, onDefaultPaste: () => fragmentClipboard?.run('paste'), onHelp: target => workspace?.openContextHelp(target), onHistory: action => { if (workspace?.active || fragmentClipboard?.acknowledging || inline.active || files.transient || git?.transient || canvasPane.document.querySelector('dialog[open]')) { status('Завершите или отмените текущую правку перед историей.', 'blocking'); return; } history(action); }, files, blocked: workbenchBlocked, status });
 workspace = installWorkspace({ document, window, preferences, blocked: workbenchBlocked, status, openDialog, panel, beforeHelp: cancelGesture, readSelection: () => model.selection,
   canHelp: () => !inline.active && !files.transient && !git?.transient && !gesture && !model.drag && !internalDrag?.active && !viewport?.active });
 installExtensionsUI({ document, window, desktop: window.schemkaDesktop, openDialog, blocked: workbenchBlocked, status,

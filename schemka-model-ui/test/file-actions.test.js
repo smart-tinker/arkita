@@ -522,6 +522,30 @@ test('desktop close/cancel invalidates pending picker; duplicate invocation is i
   result = opened(); await h.$('desktop-open-project').event('click'); await h.$('cancel-load').event('click'); await h.$('load-project').event('click'); assert.equal(h.afterLoads, 0);
   await h.$('desktop-open-project').event('click'); await h.$('load-project').event('click'); assert.equal(h.afterLoads, 1);
 });
+test('native save receipt runs only after a successful exact write and after the file busy guard releases', async () => {
+  let result={ status:'cancelled' }, calls=0; const receipts=[]; let h;
+  h=setup({ saveProject:async()=>{ calls++; return result; } },{ afterNativeSave:async receipt=>{ assert.equal(h.actions.transient,false); receipts.push(receipt); } });
+  h.rename('Destination insertion'); const token=h.session.documentToken, revision=h.model.store.revision;
+  assert.equal(await h.actions.save(),undefined); assert.equal(receipts.length,0); assert.equal(h.session.dirty,true);
+  result={ status:'error',message:'ENOSPC' }; assert.equal(await h.actions.save(),undefined); assert.equal(receipts.length,0); assert.equal(h.session.dirty,true);
+  result={ status:'saved',name:'destination.arkita' }; assert.equal(await h.actions.save(),true);
+  assert.deepEqual(receipts,[{ native:true,token,revision,dirty:false,method:'saveProject' }]); assert.equal(calls,3); assert.equal(h.session.dirty,false);
+});
+test('Save and Close waits for the destination receipt before finishing the close', async () => {
+  const acknowledged=deferred(),callbackStarted=deferred(),finished=[]; let result={ status:'cancelled' },closeHandler,h;
+  h=setup({
+    saveProject:async()=>result,
+    onSaveAndClose:callback=>{ closeHandler=callback; return ()=>{}; },
+    finishSaveClose:async(request,token)=>{ finished.push({ request,token }); },
+  },{ afterNativeSave:async receipt=>{ assert.equal(h.actions.transient,false); callbackStarted.resolve(receipt); await acknowledged.promise; } });
+  h.rename('Destination insertion'); const request={ id:'close-request' };
+  await closeHandler(request); assert.deepEqual(finished,[]);
+  result={ status:'saved',name:'destination.arkita' }; const closing=closeHandler(request),receipt=await callbackStarted.promise;
+  assert.equal(receipt.native,true); assert.equal(receipt.dirty,false); assert.deepEqual(finished,[]);
+  acknowledged.resolve(); await closing;
+  assert.deepEqual(finished,[{ request,token:h.session.documentToken }]);
+});
+
 test('desktop save waits for actual acknowledgment; cancellation/failure stays dirty; duplicate save is ignored', async () => {
   let result = { status: 'cancelled' }, calls = 0;
   const h = setup({ saveProject: async () => { calls++; return result; } }); h.rename('Dirty');
