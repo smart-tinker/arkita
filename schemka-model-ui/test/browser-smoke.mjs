@@ -628,6 +628,10 @@ async function verifyFragmentClipboard(browser, url) {
     const summary = menu.locator(':scope > summary');
     if (!(await menu.evaluate(item => item.open))) await summary.click();
     await command.waitFor({ state: 'visible' });
+    await page.waitForFunction(id => {
+      const visible = document.querySelector(`.app-menu[open] [data-command="${id}"]`), source = document.getElementById(id);
+      return visible && source && visible.disabled === source.disabled;
+    }, id);
     assert.equal(await command.isEnabled(), true, `Edit command ${id} is enabled for this step`);
     await command.click();
   };
@@ -697,8 +701,10 @@ async function verifyFragmentClipboard(browser, url) {
     assert.equal(await page.locator('#canvas [data-kind="connection"]').count(), reusedTarget.connections.length, 'the target renders its reused connection');
 
     await page.locator('#undo').click();
-    await page.waitForFunction(() => document.querySelector('#undo')?.disabled && document.querySelector('#file-state')?.dataset.dirty === 'false');
+    await page.waitForFunction(() => document.querySelector('#undo')?.disabled && document.querySelector('#file-state')?.dataset.dirty === 'true');
+    assert.equal(await page.locator('#redo').isDisabled(), false, 'Undo makes Redo available before the restored model is saved');
     assert.deepEqual(await saveBytes(), fixture.bytes, 'one Undo after reuse restores the exact original project bytes');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'saving the restored bytes returns the model to a clean baseline');
 
     await editCommand('fragment-paste-clone');
     assert.equal(await page.locator('#undo').isDisabled(), false, 'clone is one undoable model action');
@@ -734,8 +740,10 @@ async function verifyFragmentClipboard(browser, url) {
     assert.equal(await page.locator('#canvas [data-kind="connection"]').count(), cloneTarget.connections.length, 'the target renders the cloned connection');
 
     await page.locator('#undo').click();
-    await page.waitForFunction(() => document.querySelector('#undo')?.disabled && document.querySelector('#file-state')?.dataset.dirty === 'false');
+    await page.waitForFunction(() => document.querySelector('#undo')?.disabled && document.querySelector('#file-state')?.dataset.dirty === 'true');
+    assert.equal(await page.locator('#redo').isDisabled(), false, 'Undo makes Redo available before the restored model is saved');
     assert.deepEqual(await saveBytes(), fixture.bytes, 'one Undo after clone restores the exact original project bytes');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'saving the restored bytes returns the model to a clean baseline');
     assert.deepEqual(errors, [], 'real renderer clipboard actions report no page or console errors');
     console.log('PASS: Chromium fragment clipboard · visible Edit Copy → reuse → exact Undo → clone → exact Undo; rendered drawings, relationship identity, cloned concepts and endpoint refs verified');
   } finally { await page.close(); }
