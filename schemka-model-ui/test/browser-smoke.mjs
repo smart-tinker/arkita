@@ -162,6 +162,7 @@ async function verifyConnectionDetails(browser, url) {
     const bendHandle = page.locator('#canvas .layout-handle[data-layout-kind="bend"]');
     await bendHandle.waitFor({ state: 'visible' });
     const ensureLayoutInspector = async () => {
+      await page.bringToFront();
       const panel = page.locator('#inspector-panel');
       if (!await panel.isVisible()) {
         const trigger = page.locator('[data-command="inspector-button"]');
@@ -174,6 +175,21 @@ async function verifyConnectionDetails(browser, url) {
       if (!await advancedInspector.evaluate(element => element.open)) await advancedInspectorSummary.click();
       await layoutToggle.waitFor({ state: 'visible' });
     };
+    const readLayoutUi = async () => page.evaluate(() => {
+      const panel = document.querySelector('#inspector-panel');
+      const toggle = document.querySelector('#layout-edit-toggle');
+      const bends = [...document.querySelectorAll('#canvas .layout-handle[data-layout-kind="bend"]')];
+      return {
+        inspectorVisible: Boolean(panel?.getClientRects().length),
+        toggleVisible: Boolean(toggle?.getClientRects().length),
+        layoutMode: toggle?.getAttribute('aria-pressed') ?? 'missing',
+        bendCount: bends.length,
+        bendVisible: bends.some(item => item.getClientRects().length > 0),
+        dirty: document.querySelector('#file-state')?.dataset.dirty ?? 'missing',
+        undoDisabled: document.querySelector('#undo')?.disabled ?? null,
+        redoDisabled: document.querySelector('#redo')?.disabled ?? null
+      };
+    });
 
     const openSelectionEffectSetting = async () => {
       const trigger = page.locator('#preferences-button');
@@ -278,9 +294,14 @@ async function verifyConnectionDetails(browser, url) {
     assert.deepEqual(await liveTitleTexts(), [], 'off removes native SVG titles from the live canvas');
     assert.deepEqual(await page.locator('#canvas [data-hover-title]').evaluateAll(items => items.map(item => item.dataset.hoverTitle).sort()), liveTitleTextsBefore, 'renderer-only title storage retains every live SVG title');
     assert.equal((await readState()).dirty, 'false', 'the tooltip preference leaves the model clean before route editing');
-    await layoutToggle.waitFor({ state: 'visible' });
-    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'true', 'route-edit mode remains active after hover descriptions are disabled');
+    await page.bringToFront();
     await bendHandle.waitFor({ state: 'visible' });
+    const beforeDragUi = await readLayoutUi();
+    assert.equal(beforeDragUi.inspectorVisible, false, `the existing layout mode has closed its inspector before route drag: ${JSON.stringify(beforeDragUi)}`);
+    assert.equal(beforeDragUi.toggleVisible, false, `the route toggle remains hidden while layout mode stays active: ${JSON.stringify(beforeDragUi)}`);
+    assert.equal(beforeDragUi.layoutMode, 'true', `route-edit mode remains active after hover descriptions are disabled: ${JSON.stringify(beforeDragUi)}`);
+    assert.equal(beforeDragUi.bendVisible, true, `the stored bend remains draggable with tooltips disabled: ${JSON.stringify(beforeDragUi)}`);
+    assert.equal(beforeDragUi.dirty, 'false', `route drag starts from a clean fixture: ${JSON.stringify(beforeDragUi)}`);
     const beforeDrag = Buffer.from(fixture.bytes);
     const bend = await bendHandle.boundingBox();
     assert.ok(bend, 'the selected connection has a draggable stored route bend while hover descriptions are disabled');
@@ -289,8 +310,17 @@ async function verifyConnectionDetails(browser, url) {
     await page.mouse.move(bend.x + bend.width / 2 + 34, bend.y + bend.height / 2 + 22, { steps: 5 });
     await page.mouse.up();
     await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'true');
+    await ensureLayoutInspector();
+    const afterDragUi = await readLayoutUi();
+    assert.equal(afterDragUi.inspectorVisible, true, `the inspector is open only to exit route-edit mode before Save: ${JSON.stringify(afterDragUi)}`);
+    assert.equal(afterDragUi.layoutMode, 'true', `the drag preserves layout-edit mode until the normal toggle is used: ${JSON.stringify(afterDragUi)}`);
+    assert.equal(afterDragUi.bendVisible, true, `the dragged route remains visible before Undo: ${JSON.stringify(afterDragUi)}`);
     await layoutToggle.click();
-    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'false', 'route-edit mode is exited before Save');
+    await page.locator('#inspector-panel').waitFor({ state: 'hidden' });
+    const afterLayoutExitUi = await readLayoutUi();
+    assert.equal(afterLayoutExitUi.inspectorVisible, false, `the route toggle closes the inspector through the normal UI path: ${JSON.stringify(afterLayoutExitUi)}`);
+    assert.equal(afterLayoutExitUi.layoutMode, 'false', `route-edit mode exits before Save: ${JSON.stringify(afterLayoutExitUi)}`);
+    assert.equal(afterLayoutExitUi.bendVisible, false, `layout handles disappear after route-edit mode exits: ${JSON.stringify(afterLayoutExitUi)}`);
     const afterDrag = await saveModelBytes();
     assert.notDeepEqual(afterDrag, beforeDrag, 'dragging the route changes serialized model bytes while hover descriptions are disabled');
     await page.locator('#undo').click();
@@ -398,10 +428,15 @@ async function verifyConnectionDetails(browser, url) {
         assert.deepEqual(await readState(), selectedBaseline, theme + ': preference and export preserve selection, dirty state and history');
       }
     }
-    await layoutToggle.waitFor({ state: 'visible' });
-    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'true', 'layout edit mode remains active through both theme bend-focus checks');
+    await ensureLayoutInspector();
+    const beforePersistLayoutExit = await readLayoutUi();
+    assert.equal(beforePersistLayoutExit.layoutMode, 'true', `layout edit mode remains active through both theme bend-focus checks: ${JSON.stringify(beforePersistLayoutExit)}`);
     await layoutToggle.click();
-    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'false', 'layout edit mode exits before persistence Save');
+    await page.locator('#inspector-panel').waitFor({ state: 'hidden' });
+    const afterPersistLayoutExit = await readLayoutUi();
+    assert.equal(afterPersistLayoutExit.inspectorVisible, false, `the route toggle closes the inspector through the normal UI path: ${JSON.stringify(afterPersistLayoutExit)}`);
+    assert.equal(afterPersistLayoutExit.layoutMode, 'false', `layout edit mode exits before persistence Save: ${JSON.stringify(afterPersistLayoutExit)}`);
+    assert.deepEqual(await readState(), selectedBaseline, 'exiting layout edit mode preserves selection and history');
 
     const persistenceTitleTexts = titlesInSvg(await exportSvg());
     const beforePersist = await readState();
