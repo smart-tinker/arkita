@@ -536,14 +536,34 @@ test('Save and Close waits for the destination receipt before finishing the clos
   h=setup({
     saveProject:async()=>result,
     onSaveAndClose:callback=>{ closeHandler=callback; return ()=>{}; },
-    finishSaveClose:async(request,token)=>{ finished.push({ request,token }); },
+    finishSaveClose:async(request,token)=>{ finished.push({ request,token }); return { status:'ok' }; },
   },{ afterNativeSave:async receipt=>{ assert.equal(h.actions.transient,false); callbackStarted.resolve(receipt); await acknowledged.promise; } });
-  h.rename('Destination insertion'); const request={ id:'close-request' };
-  await closeHandler(request); assert.deepEqual(finished,[]);
-  result={ status:'saved',name:'destination.arkita' }; const closing=closeHandler(request),receipt=await callbackStarted.promise;
+  h.rename('Destination insertion'); const first={ id:'close-request-1' }, second={ id:'close-request-2' };
+  await closeHandler(first); assert.deepEqual(finished,[]);
+  result={ status:'saved',name:'destination.arkita' }; const closing=closeHandler(second),receipt=await callbackStarted.promise;
   assert.equal(receipt.native,true); assert.equal(receipt.dirty,false); assert.deepEqual(finished,[]);
   acknowledged.resolve(); await closing;
-  assert.deepEqual(finished,[{ request,token:h.session.documentToken }]);
+  assert.deepEqual(finished,[{ request:second,token:h.session.documentToken }]);
+});
+test('Save and Close leaves a successfully saved destination open when transfer status needs review', async () => {
+  const finished=[]; let closeHandler,h,keepOpen=true,saveCalls=0;
+  h=setup({
+    saveProject:async()=>{ saveCalls++; return { status:'saved',name:'destination.arkita' }; },
+    onSaveAndClose:callback=>{ closeHandler=callback; return ()=>{}; },
+    finishSaveClose:async(request,token)=>{ finished.push({ request,token }); return { status:'ok' }; },
+  },{ afterNativeSave:async()=>keepOpen ? { keepOpen:true,message:'Результат удаления исходника не подтверждён. Проверьте обе модели; не повторяйте вставку.' } : undefined });
+  h.rename('Destination insertion');
+  const first={ id:'close-review' };
+  await closeHandler(first);
+  assert.equal(saveCalls,1); assert.equal(h.session.dirty,false); assert.deepEqual(finished,[]);
+  assert.equal(h.$('file-dialog').open,true);
+  assert.match(h.$('file-feedback').textContent,/Результат удаления исходника не подтверждён/);
+  keepOpen=false;
+  const second={ id:'close-confirmed' };
+  await closeHandler(second);
+  assert.equal(saveCalls,2);
+  assert.deepEqual(finished,[{ request:second,token:h.session.documentToken }]);
+  assert.equal(h.$('file-dialog').open,false);
 });
 
 test('desktop save waits for actual acknowledgment; cancellation/failure stays dirty; duplicate save is ignored', async () => {

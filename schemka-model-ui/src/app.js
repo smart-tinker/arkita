@@ -1425,8 +1425,9 @@ files = installFileActions({ document, window, model, readDirtyMarker: () => pre
   afterNativeSave: async receipt => {
     const pending = fragmentClipboard?.afterNativeSave(receipt);
     files?.refresh();
-    await pending;
+    const outcome = await pending;
     files?.refresh();
+    return outcome;
   },
   readInteractionGeneration: readEditingGeneration,
   render, status, openDialog, afterLoad() { catalogSelection?.reset(); whereUsed?.cancel(); viewport?.clear(); objectProperties?.cancel(); clearPendingCaptions(); documentationEditor.cancel(); viewpointUI.cancel(); customizationUI.cancel(); multiplicityEditor.cancel(); model.afterLoad(); viewTabs?.reset(); modelAnalysis?.reset(); contextHints?.reset(); fragmentClipboard?.refresh(); notationUI.resetStoredGeometry(); layoutEditor.reset(); fit = false; pendingDelete = null; panel('canvas'); } });

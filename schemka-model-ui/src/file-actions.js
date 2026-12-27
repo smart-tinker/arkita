@@ -10,7 +10,7 @@ export function installFileActions({ document, window, model, session, inline, c
   const $ = id => document.getElementById(id);
   const dialog = $('file-dialog');
   const desktop = window.schemkaDesktop;
-  let saving = false, initializing = false, titleKey = null;
+  let saving = false, initializing = false, titleKey = null, closeAfterSaveMessage = null;
   let directory = { binding: null, issues: [] }, directoryBaseline = null;
   const bound = () => directory.binding?.documentToken === session.documentToken;
   const mismatch = () => Boolean(bound() && (!directoryBaseline || !session.matchesProject(directoryBaseline)));
@@ -223,6 +223,7 @@ export function installFileActions({ document, window, model, session, inline, c
   }
   $('load-project').addEventListener('click', commitLoad);
   async function save(method = session.requiresSaveAs ? 'saveProject' : desktop?.saveCurrentProject && fileBound() ? 'saveCurrentProject' : desktop?.saveBoundDirectory && bound() ? 'saveBoundDirectory' : 'saveProject') {
+    closeAfterSaveMessage = null;
     if (pending?.busy || saving || blocked() || (method !== 'saveProject' && !desktop?.[method])) return;
     if (!canSave()) { feedback('Завершите или отмените текущую правку перед сохранением.', 'blocking'); return; }
     if (session.requiresSaveAs && !['saveProject', 'saveDirectory'].includes(method)) { feedback('Формат модели обновлён. Сохраните отдельную копию через «Сохранить как».', 'blocking'); return; }
@@ -258,8 +259,18 @@ export function installFileActions({ document, window, model, session, inline, c
     } finally { saving = false; refresh(); }
     if (!successful) return;
     if (nativeReceipt) {
-      try { await afterNativeSave(nativeReceipt); }
-      catch (error) { if (current()) feedback(`Модель записана, но подтверждение переноса не завершено: ${error.message}. Проверьте обе модели.`, 'error'); }
+      try {
+        const outcome = await afterNativeSave(nativeReceipt);
+        if (outcome?.keepOpen) {
+          closeAfterSaveMessage = outcome.message || 'Модель записана. Результат переноса требует проверки; окно оставлено открытым.';
+          feedback(closeAfterSaveMessage);
+          if (!dialog.open) openDialog('file-dialog');
+        }
+      } catch (error) {
+        closeAfterSaveMessage = `Модель записана, но подтверждение переноса не завершено: ${error.message}. Проверьте обе модели.`;
+        feedback(closeAfterSaveMessage);
+        if (!dialog.open) openDialog('file-dialog');
+      }
     }
     return true;
   }
@@ -378,7 +389,7 @@ export function installFileActions({ document, window, model, session, inline, c
   const unsubscribeClose = desktop?.onSaveAndClose?.(async request => {
     if (saving || initializing || copying || pending?.busy || blocked()) return;
     const token = session.documentToken, generation = dialogGeneration;
-    if (!await save() || token !== session.documentToken || generation !== dialogGeneration ||
+    if (!await save() || closeAfterSaveMessage || token !== session.documentToken || generation !== dialogGeneration ||
         session.dirty || directoryWarning() || saving || initializing || pending || copying || blocked()) return;
     if (dialog.open) dialog.close();
     await desktop.finishSaveClose(request, token);

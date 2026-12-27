@@ -195,7 +195,7 @@ test('changed, busy or reopened Cut source remains recoverable after destination
     if (change === 'blocked') a.setBlocked(true);
     if (change === 'reopen') { await a.session.loadFile(a.session.beginLoad(),new Blob([serializeProjectFile(a.model.store.snapshot)])); a.model.afterLoad(); a.ui.refresh(); }
     const before = a.model.store.exportFiles(); b.$('fragment-paste-clone').click(); await settle(); b.$('fragment-form').dispatchEvent(new b.window.Event('submit',{ bubbles:true,cancelable:true })); await settle(); await saveTransfer(b); await settle(); await new Promise(resolve => setTimeout(resolve,25));
-    assert.deepEqual(a.model.store.exportFiles(),before); assert.equal(b.model.store.history.undo,1); assert.match(b.message,/копия/);
+    assert.deepEqual(a.model.store.exportFiles(),before); assert.equal(b.model.store.history.undo,1); assert.match(b.message,/Сохранённая вставка осталась копией/);
   }
   let finish,writes=0; const h = setup(t,{ desktop:{ clipboardWriteImage:async () => { writes++; return { status:'ok' }; } },imageSnapshot:() => new Promise(resolve => { finish = resolve; }) });
   h.$('fragment-copy-image').focus(); h.$('fragment-copy-image').click(); h.model.execute({ type:'renameProject',name:'Changed during raster' }); finish(validClipboardSvg()); await settle(); assert.equal(writes,0); assert.match(h.message,/изменилось/); assert.equal(h.$('fragment-image-dialog').open,false);
