@@ -161,6 +161,19 @@ async function verifyConnectionDetails(browser, url) {
     assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'true');
     const bendHandle = page.locator('#canvas .layout-handle[data-layout-kind="bend"]');
     await bendHandle.waitFor({ state: 'visible' });
+    const ensureLayoutInspector = async () => {
+      const panel = page.locator('#inspector-panel');
+      if (!await panel.isVisible()) {
+        const trigger = page.locator('[data-command="inspector-button"]');
+        const group = page.locator('.app-menu').filter({ has: trigger });
+        const summary = group.locator(':scope > summary');
+        if (!await group.evaluate(element => element.open)) await summary.click();
+        await trigger.click();
+      }
+      await panel.waitFor({ state: 'visible' });
+      if (!await advancedInspector.evaluate(element => element.open)) await advancedInspectorSummary.click();
+      await layoutToggle.waitFor({ state: 'visible' });
+    };
 
     const openSelectionEffectSetting = async () => {
       const trigger = page.locator('#preferences-button');
@@ -264,12 +277,35 @@ async function verifyConnectionDetails(browser, url) {
     assert.equal(await connection.getAttribute('aria-label'), details, 'turning tooltips off preserves the complete accessible label');
     assert.deepEqual(await liveTitleTexts(), [], 'off removes native SVG titles from the live canvas');
     assert.deepEqual(await page.locator('#canvas [data-hover-title]').evaluateAll(items => items.map(item => item.dataset.hoverTitle).sort()), liveTitleTextsBefore, 'renderer-only title storage retains every live SVG title');
+    assert.equal((await readState()).dirty, 'false', 'the tooltip preference leaves the model clean before route editing');
+    await layoutToggle.waitFor({ state: 'visible' });
+    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'true', 'route-edit mode remains active after hover descriptions are disabled');
+    await bendHandle.waitFor({ state: 'visible' });
+    const beforeDrag = Buffer.from(fixture.bytes);
+    const bend = await bendHandle.boundingBox();
+    assert.ok(bend, 'the selected connection has a draggable stored route bend while hover descriptions are disabled');
+    await page.mouse.move(bend.x + bend.width / 2, bend.y + bend.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bend.x + bend.width / 2 + 34, bend.y + bend.height / 2 + 22, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'true');
+    await layoutToggle.click();
+    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'false', 'route-edit mode is exited before Save');
+    const afterDrag = await saveModelBytes();
+    assert.notDeepEqual(afterDrag, beforeDrag, 'dragging the route changes serialized model bytes while hover descriptions are disabled');
+    await page.locator('#undo').click();
+    await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'true');
+    const afterUndo = await saveModelBytes();
+    assert.deepEqual(afterUndo, fixture.bytes, 'Undo restores the exact original fixture bytes after the route drag');
+    await saveModelBytes();
+    await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'false');
+    selectedBaseline = await readState();
     await settingsPage.close();
     settingsPage = null;
     const svgWhileDisabled = await exportSvg();
     assert.deepEqual(titlesInSvg(svgWhileDisabled), enabledTitleTexts, 'SVG export restores the same complete title set while live hover is disabled');
     assert.equal(svgWhileDisabled, originalTooltipSvg, 'the tooltip preference leaves exported artwork unchanged');
-    assert.deepEqual(await readState(), settingBaseline, 'SVG title restoration and export do not change selection or history');
+    assert.deepEqual(await readState(), selectedBaseline, 'SVG title restoration and export preserve the post-Undo selection and history state');
 
     const occurrence = page.locator(`#canvas [data-kind="occurrence"][data-id="${fixture.sourceOccurrenceId}"]`);
     const occurrenceDetails = await occurrence.getAttribute('aria-label');
@@ -301,32 +337,10 @@ async function verifyConnectionDetails(browser, url) {
     await tooltip.waitFor({ state: 'visible' });
     assert.equal(await tooltip.textContent(), occurrenceDetails, 'keyboard focus shows the complete object description while disabled');
 
-    await focusByKeyboard(connection, 'the selected connection before route edit');
+    await focusByKeyboard(connection, 'the selected connection before restoring hover descriptions');
     await page.keyboard.press('Enter');
-    assert.equal(await connection.getAttribute('aria-pressed'), 'true', 'the relationship is selected for the route edit');
-    await layoutToggle.waitFor({ state: 'visible' });
-    if (await layoutToggle.getAttribute('aria-pressed') !== 'true') await layoutToggle.click();
-    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'true', 'route-edit mode is active again after pointer selection checks');
-    await bendHandle.waitFor({ state: 'visible' });
-    const beforeDrag = await saveModelBytes();
-    assert.deepEqual(beforeDrag, fixture.bytes, 'preference and pointer/focus checks leave exact model bytes unchanged');
-    const bend = await bendHandle.boundingBox();
-    assert.ok(bend, 'the selected connection has a draggable stored route bend');
-    await page.mouse.move(bend.x + bend.width / 2, bend.y + bend.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(bend.x + bend.width / 2 + 34, bend.y + bend.height / 2 + 22, { steps: 5 });
-    await page.mouse.up();
-    await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'true');
-    const afterDrag = await saveModelBytes();
-    assert.notDeepEqual(afterDrag, beforeDrag, 'dragging the route changes serialized model bytes');
-    await page.locator('#undo').click();
-    await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'true');
-    const afterUndo = await saveModelBytes();
-    assert.deepEqual(afterUndo, beforeDrag, 'Undo restores the exact serialized model bytes after the route drag');
-    await saveModelBytes();
-    await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'false');
+    assert.equal(await connection.getAttribute('aria-pressed'), 'true', 'the relationship is selected before restoring hover descriptions');
     selectedBaseline = await readState();
-
     const beforeEnable = await readState();
     await setCanvasTooltips(true);
     assert.deepEqual(await readState(), beforeEnable, 'enabling hover descriptions preserves selection and history');
@@ -335,6 +349,11 @@ async function verifyConnectionDetails(browser, url) {
     await tooltip.waitFor({ state: 'visible' });
     assert.equal(await tooltip.textContent(), details, 'the pointer description returns when the setting is enabled');
     assert.equal(await exportSvg(), originalTooltipSvg, 'restoring hover descriptions leaves the complete SVG export byte-for-byte unchanged');
+    await ensureLayoutInspector();
+    if (await layoutToggle.getAttribute('aria-pressed') !== 'true') await layoutToggle.click();
+    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'true', 'layout edit mode is available for the existing bend-focus theme checks');
+    await bendHandle.waitFor({ state: 'visible' });
+    assert.deepEqual(await readState(), selectedBaseline, 'reopening layout controls leaves the post-Undo model and history unchanged');
     const themeControl = page.locator('#theme-mode');
     for (const theme of ['light', 'dark']) {
       await themeControl.selectOption(theme);
@@ -379,6 +398,10 @@ async function verifyConnectionDetails(browser, url) {
         assert.deepEqual(await readState(), selectedBaseline, theme + ': preference and export preserve selection, dirty state and history');
       }
     }
+    await layoutToggle.waitFor({ state: 'visible' });
+    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'true', 'layout edit mode remains active through both theme bend-focus checks');
+    await layoutToggle.click();
+    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'false', 'layout edit mode exits before persistence Save');
 
     const persistenceTitleTexts = titlesInSvg(await exportSvg());
     const beforePersist = await readState();
