@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { trustedSender } from './boundary.mjs';
-import { atomicWrite, directoryBoundary, projectBytes, readProject, readProjectSnapshot, writeBoundProject, inspectProjectFileRecovery, recoverProjectFile } from './project-files.mjs';
+import { atomicWrite, directoryBoundary, projectBytes, readProject, readProjectSnapshot, writeBoundProject, sameProjectLocation, inspectProjectFileRecovery, recoverProjectFile } from './project-files.mjs';
 import { createNativeDirectory, readNativeDirectory, INCOMPLETE_MARKER, RECOVERY_MARKER } from './native-directory.mjs';
 import { updateNativeDirectory, recoverNativeDirectory } from './directory-update.mjs';
 import { projectFileName, readProjectFile, serializeProjectFile } from '../schemka-model-io/src/project-file.js';
@@ -13,10 +13,6 @@ import { readExternalFiles, saveExternalFiles, inspectExternalTarget, writeExter
 import { assertSvgExport } from '../schemka-model-ui/src/svg-export.js';
 
 const tokenOK = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
-const sameFilePath = (left, right) => {
-  const comparable = value => process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value);
-  return comparable(left) === comparable(right);
-};
 const inside = (target, root) => { const relative = path.relative(root, target); return !relative || relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative); };
 const fail = (code, message) => { throw Object.assign(Error(message), { code }); };
 
@@ -201,7 +197,7 @@ export function createFileService({ window, dialog, read = readProject, write = 
     if (binding !== currentBinding) fail('DIRECTORY_SESSION', 'Открытая модель уже изменилась.');
     if (extension && path.extname(result.filePath).toLowerCase() !== extension) fail('FILE_EXTENSION', `Выберите отдельный файл с расширением ${extension}.`);
     if (!exporting && token !== undefined && currentFile?.documentToken === token
-        && currentFile.sourceVersion === FORMAT_VERSION && sameFilePath(result.filePath, currentFile.snapshot.path)) {
+        && currentFile.sourceVersion === FORMAT_VERSION && await sameProjectLocation(result.filePath, currentFile.snapshot.path, fs)) {
       if (currentFile.blocked) fail('FILE_CHANGED', 'Файл изменён вне Arkita. Откройте его заново или сохраните копию под другим именем.');
       if (fileBinding !== currentFile || documentToken !== token) fail('FILE_SESSION', 'Открытая модель уже изменилась. Повторите сохранение.');
       try {

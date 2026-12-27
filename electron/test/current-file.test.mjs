@@ -6,7 +6,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { APP_URL } from '../boundary.mjs';
 import { createFileService } from '../file-service.mjs';
-import { readProjectSnapshot, writeBoundProject } from '../project-files.mjs';
+import { readProjectSnapshot, writeBoundProject, sameProjectLocation } from '../project-files.mjs';
 import { createProject } from '../../schemka-model-core/src/index.js';
 import { serializeProjectFile, deserializeProjectFile } from '../../schemka-model-io/src/project-file.js';
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
@@ -31,6 +31,23 @@ async function open(f) {
   assert.equal(ack.status, 'bound'); assert.equal(ack.directory.file.name, path.basename(f.file)); assert.equal((await f.service.documentLocation(f.event, current)).path, f.file); assert.equal(ack.directory.binding, null); f.token = current;
   return ack;
 }
+test('same project location canonicalizes aliases and retains unsafe-path refusals', async t => {
+  const f = await fixture(t), alias = path.join(f.dir, 'model-short.arkita');
+  const aliasFs = {
+    ...fs,
+    lstat: (target, options) => path.resolve(target) === alias ? fs.lstat(f.file, options) : fs.lstat(target, options),
+    realpath: target => path.resolve(target) === alias ? fs.realpath(f.file) : fs.realpath(target),
+  };
+  assert.equal(await sameProjectLocation(alias, f.file, aliasFs), true);
+  assert.equal(await sameProjectLocation(path.join(f.dir, 'new-model.arkita'), f.file, fs), false);
+  const symlink = path.join(f.dir, 'linked-model.arkita');
+  await fs.symlink(f.file, symlink);
+  await assert.rejects(sameProjectLocation(symlink, f.file, fs), { code: 'FILE_TYPE' });
+  const hardlink = path.join(f.dir, 'hardlinked-model.arkita');
+  await fs.link(f.file, hardlink);
+  await assert.rejects(sameProjectLocation(hardlink, f.file, fs), { code: 'FILE_LINKS' });
+});
+
 test('open binds only committed file; normal Save uses no picker and preserves model IDs', async t => {
   const f = await fixture(t); await open(f);
   f.state.project.name = 'Edited'; const bytes = serializeProjectFile(f.state);
@@ -93,6 +110,27 @@ test('Save As to the opened v4 path checks the current snapshot and preserves an
   assert.deepEqual(deserializeProjectFile(await fs.readFile(copy)), draft);
   const ack = f.service.documentChanged(f.event, f.token, f.token, copied.candidate);
   assert.equal(ack.directory.file.name, 'copy.arkita');
+});
+
+test('Save As to a deleted current path refuses recreation and still permits a new copy', async t => {
+  const f = await fixture(t), opened = await open(f), bindingId = opened.directory.file.id;
+  await fs.unlink(f.file);
+  f.state.project.name = 'Keep this draft'; const draft = f.state, bytes = serializeProjectFile(draft);
+  f.saveAt(f.file);
+  const refused = await f.service.saveProject(f.event, bytes, f.token);
+  assert.equal(refused.status, 'error'); assert.equal(refused.code, 'FILE_CHANGED');
+  assert.equal(refused.directory.file.id, bindingId); assert.equal(refused.directory.file.blocked, true);
+  assert.equal((await f.service.documentLocation(f.event, f.token)).path, f.file);
+  await assert.rejects(fs.stat(f.file), { code: 'ENOENT' });
+
+  const copy = path.join(f.dir, 'new-copy.arkita'); f.saveAt(copy);
+  const saved = await f.service.saveProject(f.event, bytes, f.token);
+  assert.equal(saved.status, 'saved'); assert.ok(saved.candidate);
+  assert.equal((await f.service.documentLocation(f.event, f.token)).path, f.file);
+  await assert.rejects(fs.stat(f.file), { code: 'ENOENT' });
+  assert.deepEqual(deserializeProjectFile(await fs.readFile(copy)), draft);
+  const ack = f.service.documentChanged(f.event, f.token, f.token, saved.candidate);
+  assert.equal(ack.directory.file.name, 'new-copy.arkita');
 });
 
 test('Save As binds only after acknowledgment and old binding remains until then', async t => {
