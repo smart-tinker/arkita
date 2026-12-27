@@ -1183,6 +1183,182 @@ async function verifyCatalogCategoryVisibility(browser, url) {
     assert.equal(await page.locator('#file-state').getAttribute('data-dirty'),dirty,'category recovery preserves dirty state');
     assert.deepEqual(await save(),bytes,'category recovery preserves exact model bytes');
     assert.deepEqual(failures,[],'Chromium renders hidden and restored catalog records as expected');
+    const paletteModelState = async () => page.evaluate(() => ({
+      dirty: document.querySelector('#file-state')?.dataset.dirty ?? 'missing',
+      history: document.querySelector('#history-state')?.textContent ?? 'missing',
+      undoDisabled: document.querySelector('#undo')?.disabled ?? null,
+      redoDisabled: document.querySelector('#redo')?.disabled ?? null,
+      selected: [...document.querySelectorAll('#canvas [aria-pressed="true"]')]
+        .map(item => `${item.dataset.kind}:${item.dataset.id}`).sort()
+    }));
+    const paletteMetrics = async () => page.evaluate(() => {
+      const group = document.querySelector('#palette-items-relationships');
+      const tool = document.querySelector('#create-flow');
+      const glyph = tool.querySelector('.palette-glyph');
+      const label = tool.querySelector('strong');
+      const labelBox = label.parentElement;
+      const glyphBounds = glyph.getBoundingClientRect();
+      return {
+        mode: document.body.dataset.paletteMode,
+        visible: document.body.dataset.workspacePalette,
+        groupDisplay: getComputedStyle(group).display,
+        toolDisplay: getComputedStyle(tool).display,
+        toolMinHeight: getComputedStyle(tool).minHeight,
+        glyphWidth: Math.round(glyphBounds.width),
+        glyphHeight: Math.round(glyphBounds.height),
+        labelFont: getComputedStyle(label).fontSize,
+        labelPosition: getComputedStyle(labelBox).position,
+        labelBoxWidth: Math.round(labelBox.getBoundingClientRect().width),
+        labelHasLayout: label.getClientRects().length > 0
+      };
+    });
+    const tabTo = async (locator, label) => {
+      for (let index = 0; index < 24; index += 1) {
+        if (await locator.evaluate(element => element === document.activeElement)) return;
+        await page.keyboard.press('Tab');
+      }
+      assert.fail('Keyboard Tab did not reach ' + label);
+    };
+    const viewSummary = viewMenu.locator(':scope > summary');
+    const openViewMenu = async () => {
+      await viewSummary.focus();
+      if (!(await viewMenu.evaluate(menu => menu.open))) {
+        await page.keyboard.press('Enter');
+        assert.equal(await viewMenu.evaluate(menu => menu.open), true, 'Enter opens the View menu');
+      }
+    };
+    const activateViewCommand = async command => {
+      await openViewMenu();
+      const target = viewMenu.locator('[data-command="' + command + '"]');
+      await tabTo(target, command);
+      assert.equal(await target.evaluate(element => element.matches(':focus-visible')), true, command + ' receives visible keyboard focus');
+      await page.keyboard.press('Enter');
+    };
+    const openWorkspaceDialog = async () => {
+      await activateViewCommand('workspace-button');
+      await page.locator('#workspace-dialog').waitFor({ state: 'visible' });
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'workspace-catalog', 'opening workspace settings focuses its first control');
+    };
+    const paletteSummary = page.locator('#palette-relationships-title');
+    const relationshipDetails = page.locator('details[data-palette-group="relationships"]');
+    const flowTool = page.getByRole('button', { name: 'Flow', exact: true });
+    const startingPaletteState = await paletteModelState();
+    assert.equal(startingPaletteState.dirty, 'false');
+    assert.deepEqual(await save(), bytes, 'palette settings start from the unchanged synthetic model bytes');
+    const listMetrics = await paletteMetrics();
+    assert.equal(listMetrics.mode, 'list');
+    assert.equal(listMetrics.visible, 'true');
+    assert.equal(listMetrics.groupDisplay, 'block');
+    assert.equal(listMetrics.toolDisplay, 'inline-flex');
+    assert.equal(listMetrics.toolMinHeight, '34px');
+    assert.deepEqual([listMetrics.glyphWidth, listMetrics.glyphHeight], [24, 24]);
+    assert.equal(listMetrics.labelFont, '12px');
+    assert.equal(listMetrics.labelPosition, 'static');
+    assert.ok(listMetrics.labelBoxWidth > 1 && listMetrics.labelHasLayout, 'list mode visibly renders the tool label');
+    assert.equal(await relationshipDetails.evaluate(element => element.open), false, 'relationship palette starts folded');
+    await paletteSummary.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await relationshipDetails.evaluate(element => element.open), true, 'Enter unfolds the relationship palette');
+    await tabTo(flowTool, 'Flow tool in list mode');
+    assert.equal(await flowTool.evaluate(element => element.matches(':focus-visible')), true, 'list tool is reachable by keyboard');
+    assert.equal(await flowTool.count(), 1, 'Flow keeps its accessible name in list mode');
+
+    await openWorkspaceDialog();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'workspace-catalogWidth', 'catalog width follows the focused tree visibility control');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'workspace-palette');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'workspace-paletteWidth');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'workspace-order');
+    await page.keyboard.press('Tab');
+    const paletteMode = page.locator('#workspace-paletteMode');
+    assert.equal(await paletteMode.evaluate(element => element === document.activeElement), true, 'palette mode follows workspace order');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await paletteMode.inputValue(), 'compact', 'ArrowDown selects compact mode');
+    const paletteSize = page.locator('#workspace-paletteSize');
+    await tabTo(paletteSize, 'palette icon size');
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('40');
+    const paletteFont = page.locator('#workspace-paletteFont');
+    await tabTo(paletteFont, 'palette label font size');
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('16');
+    const applyWorkspace = page.locator('#workspace-form button[type="submit"]');
+    await tabTo(applyWorkspace, 'workspace Apply');
+    assert.equal(await applyWorkspace.evaluate(element => element.matches(':focus-visible')), true);
+    await page.keyboard.press('Enter');
+    await page.locator('#workspace-dialog').waitFor({ state: 'hidden' });
+    const compactMetrics = await paletteMetrics();
+    assert.equal(compactMetrics.mode, 'compact');
+    assert.equal(compactMetrics.visible, 'true');
+    assert.equal(compactMetrics.groupDisplay, 'grid');
+    assert.equal(compactMetrics.toolDisplay, 'flex');
+    assert.equal(compactMetrics.toolMinHeight, '54px');
+    assert.deepEqual([compactMetrics.glyphWidth, compactMetrics.glyphHeight], [40, 40]);
+    assert.equal(compactMetrics.labelFont, '16px');
+    assert.equal(compactMetrics.labelPosition, 'absolute');
+    assert.equal(compactMetrics.labelBoxWidth, 1, 'compact mode clips the visual label while retaining its accessible name');
+    assert.equal(await flowTool.count(), 1, 'compact Flow remains exposed to accessibility');
+    assert.equal(await flowTool.getAttribute('aria-labelledby'), 'create-flow-label');
+    assert.equal(await relationshipDetails.evaluate(element => element.open), true, 'workspace Apply preserves the relationship fold');
+    await paletteSummary.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await relationshipDetails.evaluate(element => element.open), false, 'the relationship fold is keyboard-operable in compact mode');
+    await page.keyboard.press('Enter');
+    assert.equal(await relationshipDetails.evaluate(element => element.open), true);
+    await tabTo(flowTool, 'Flow tool in compact mode');
+    assert.equal(await flowTool.evaluate(element => element.matches(':focus-visible')), true, 'compact tool remains keyboard reachable');
+
+    await activateViewCommand('workspace-toggle-palette');
+    assert.equal(await page.evaluate(() => document.body.dataset.workspacePalette), 'false', 'View menu hides the palette');
+    assert.equal(await page.locator('.toolbox').isVisible(), false, 'hidden palette pane is not rendered as visible');
+    assert.equal(await relationshipDetails.evaluate(element => element.open), true, 'hiding the palette preserves its expanded group');
+    await activateViewCommand('workspace-toggle-palette');
+    assert.equal(await page.evaluate(() => document.body.dataset.workspacePalette), 'true', 'View menu restores the palette');
+    assert.equal(await page.locator('.toolbox').isVisible(), true);
+    assert.deepEqual(await paletteMetrics(), compactMetrics, 'hide and show preserve compact rendered dimensions');
+    assert.equal(await relationshipDetails.evaluate(element => element.open), true, 'show preserves the relationship fold');
+    await paletteSummary.focus();
+    await tabTo(flowTool, 'Flow tool after showing the palette');
+    assert.equal(await flowTool.evaluate(element => element.matches(':focus-visible')), true, 'restored palette tools remain keyboard reachable');
+
+    await openWorkspaceDialog();
+    const defaults = page.locator('#workspace-defaults');
+    await tabTo(defaults, 'workspace defaults draft');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#workspace-paletteMode').inputValue(), 'list', 'dialog defaults update the draft palette mode');
+    assert.equal(await page.locator('#workspace-paletteSize').inputValue(), '24');
+    assert.equal(await page.locator('#workspace-paletteFont').inputValue(), '12');
+    assert.equal(await page.locator('#workspace-palette').isChecked(), true);
+    assert.deepEqual(await paletteMetrics(), compactMetrics, 'draft defaults do not apply before confirmation');
+    const cancelWorkspace = page.locator('#workspace-cancel');
+    await tabTo(cancelWorkspace, 'workspace Cancel');
+    await page.keyboard.press('Enter');
+    await page.locator('#workspace-dialog').waitFor({ state: 'hidden' });
+    assert.deepEqual(await paletteMetrics(), compactMetrics, 'Cancel keeps the applied compact layout');
+    assert.equal(await relationshipDetails.evaluate(element => element.open), true, 'Cancel preserves the expanded relationship group');
+
+    await activateViewCommand('workspace-reset');
+    await page.waitForFunction(() => document.body.dataset.workspacePalette === 'true' && document.body.dataset.paletteMode === 'list');
+    const resetMetrics = await paletteMetrics();
+    assert.equal(resetMetrics.groupDisplay, 'block');
+    assert.equal(resetMetrics.toolDisplay, 'inline-flex');
+    assert.equal(resetMetrics.toolMinHeight, '34px');
+    assert.deepEqual([resetMetrics.glyphWidth, resetMetrics.glyphHeight], [24, 24]);
+    assert.equal(resetMetrics.labelFont, '12px');
+    assert.equal(resetMetrics.labelPosition, 'static');
+    assert.ok(resetMetrics.labelBoxWidth > 1 && resetMetrics.labelHasLayout, 'Reset restores visible list labels');
+    assert.equal(await page.locator('.toolbox').isVisible(), true, 'workspace Reset restores the palette pane');
+    assert.equal(await relationshipDetails.evaluate(element => element.open), true, 'workspace Reset preserves the relationship fold');
+    await paletteSummary.focus();
+    await tabTo(flowTool, 'Flow tool after workspace Reset');
+    assert.equal(await flowTool.evaluate(element => element.matches(':focus-visible')), true, 'Reset palette tools remain keyboard reachable');
+
+    assert.deepEqual(await paletteModelState(), startingPaletteState, 'palette settings preserve model history, dirty state, undo/redo availability and selection');
+    assert.deepEqual(await save(), bytes, 'palette settings, fold, hide/show and Reset preserve exact model bytes');
+
   } finally { await page.close(); }
 }
 
