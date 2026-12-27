@@ -13,6 +13,24 @@ export function installGitActions({ document, window, model, session, files, ope
   function element(tag, text) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; }
   const types = { model: 'Модель', element: 'Элемент', junction: 'Junction', relationship: 'Отношение', view: 'Представление', occurrence: 'Размещение', connection: 'Связь на представлении', viewpoint: 'Viewpoint', 'visual-node': 'Визуальный объект', 'visual-connector': 'Визуальный коннектор', asset: 'Изображение', folder: 'Папка' };
   const valueText = (value, present = true) => !present ? '(отсутствует)' : JSON.stringify(value);
+  function propertyRows(value) {
+    const record = value == null ? null : typeof value === 'string' ? JSON.parse(value) : value;
+    return Array.isArray(record?.properties) ? record.properties : [];
+  }
+  function changedPropertyRows(conflict) {
+    const rows = Object.fromEntries(['base', 'local', 'remote'].map(side => [side, propertyRows(conflict[side])]));
+    const count = Math.max(rows.base.length, rows.local.length, rows.remote.length);
+    const same = (left, right) => left === undefined ? right === undefined
+      : right !== undefined && left.key === right.key && left.value === right.value;
+    const changed = [];
+    for (let index = 0; index < count; index++) {
+      const sides = { base: rows.base[index], local: rows.local[index], remote: rows.remote[index] };
+      if (!same(sides.base, sides.local) || !same(sides.base, sides.remote) || !same(sides.local, sides.remote)) {
+        changed.push({ index, sides });
+      }
+    }
+    return changed;
+  }
   const changePages = new Map(), emptyChanges = [], changePageSize = 100;
   function changeItem(change) {
     const item = element('li'), title = `${({ added: 'Добавлен', modified: 'Изменён', deleted: 'Удалён' })[change.kind] || change.kind}: ${change.label}`;
@@ -171,6 +189,21 @@ export function installGitActions({ document, window, model, session, files, ope
     renderChanges('git-merge-changes', result.changes);
     $('git-conflicts').replaceChildren(...pending.conflicts.map((conflict, index) => {
       const field = element('fieldset'); field.append(element('legend', conflict.label));
+      field.append(element('p', 'Выбор заменит запись целиком; изменения другой стороны внутри неё не объединяются.'));
+      const propertyChanges = changedPropertyRows(conflict);
+      if (propertyChanges.length) {
+        field.append(element('p', 'Изменённые строки свойств (сопоставление по позиции):'));
+        const lines = [];
+        for (const { index, sides } of propertyChanges) {
+          lines.push('Строка ' + (index + 1));
+          for (const [side, label] of [['base', 'Общая исходная версия'], ['local', 'Моя версия'], ['remote', 'Полученная версия']]) {
+            const row = sides[side];
+            const value = row ? 'ключ ' + JSON.stringify(row.key) + ', значение ' + JSON.stringify(row.value) : '(строка отсутствует)';
+            lines.push(label + ': ' + value);
+          }
+        }
+        const diff = element('pre', lines.join('\n')); diff.className = 'git-property-rows'; field.append(diff);
+      }
       for (const [side, label] of [['local', 'Моя версия'], ['remote', 'Полученная версия']]) {
         const row = element('label'), input = element('input'); input.type = 'radio'; input.name = `git-conflict-${index}`;
         input.value = side; input.dataset.path = conflict.path; input.addEventListener('change', () => { pending.structuralError = null; refresh(); });
