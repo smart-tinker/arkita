@@ -594,6 +594,161 @@ async function verifyOfflineContextHints(browser, url) {
   }
 }
 
+function fragmentClipboardFixture() {
+  const store = createStore(createProject('Synthetic fragment clipboard'));
+  const execute = command => store.execute(command, store.revision).created;
+  const { viewId: sourceViewId } = execute({ type: 'createView', name: 'Fragment source' });
+  const { viewId: targetViewId } = execute({ type: 'createView', name: 'Paste target' });
+  const service = execute({ type: 'createElementAndOccurrence', viewId: sourceViewId, elementType: 'ApplicationComponent', name: 'Shared service', bounds: { x: 80, y: 80, width: 180, height: 80 } });
+  const repeatedService = execute({ type: 'addOccurrence', viewId: sourceViewId, concept: { kind: 'element', id: service.elementId }, bounds: { x: 80, y: 220, width: 180, height: 80 } });
+  const customer = execute({ type: 'createElementAndOccurrence', viewId: sourceViewId, elementType: 'ApplicationComponent', name: 'Customer', bounds: { x: 420, y: 150, width: 180, height: 80 } });
+  const relation = execute({ type: 'createRelationshipAndConnection', viewId: sourceViewId, relationshipType: 'Association', label: 'serves', source: { kind: 'occurrence', id: service.occurrenceId }, target: { kind: 'occurrence', id: customer.occurrenceId } });
+  const existing = execute({ type: 'addOccurrence', viewId: targetViewId, concept: { kind: 'element', id: service.elementId }, bounds: { x: 800, y: 100, width: 180, height: 80 } });
+  return {
+    bytes: Buffer.from(serializeProjectFile(store.snapshot)), sourceViewId, targetViewId,
+    sourceOccurrenceIds: [service.occurrenceId, repeatedService.occurrenceId, customer.occurrenceId],
+    serviceElementId: service.elementId, customerElementId: customer.elementId,
+    relationshipId: relation.relationshipId, connectionId: relation.connectionId,
+    existingTargetOccurrenceId: existing.occurrenceId
+  };
+}
+
+async function verifyFragmentClipboard(browser, url) {
+  const fixture = fragmentClipboardFixture(), before = deserializeProjectFile(fixture.bytes);
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(10_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const viewFor = (state, id) => state.views.find(entry => entry.view.id === id);
+  const sorted = values => values.slice().sort();
+  const selectedIds = () => page.locator('#canvas .selected[data-kind]').evaluateAll(items => items.map(item => `${item.dataset.kind}:${item.dataset.id}`).sort());
+  const editCommand = async id => {
+    const command = page.locator(`[data-command="${id}"]`), menu = page.locator('.app-menu').filter({ has: command });
+    const summary = menu.locator(':scope > summary');
+    if (!(await menu.evaluate(item => item.open))) await summary.click();
+    await command.waitFor({ state: 'visible' });
+    await page.waitForFunction(id => {
+      const visible = document.querySelector(`.app-menu[open] [data-command="${id}"]`), source = document.getElementById(id);
+      return visible && source && visible.disabled === source.disabled;
+    }, id);
+    assert.equal(await command.isEnabled(), true, `Edit command ${id} is enabled for this step`);
+    await command.click();
+  };
+  const saveBytes = async () => {
+    await openFileDialog(page);
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-project').click();
+    const download = await pending;
+    assert.equal(await download.failure(), null, 'browser download completed');
+    const bytes = await readFile(await download.path());
+    await page.locator('#file-dialog [data-close]').click();
+    return bytes;
+  };
+  try {
+    await page.goto(url);
+    await page.locator('#canvas .node').first().waitFor();
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({ name: 'fragment-clipboard.arkita', mimeType: 'application/json', buffer: fixture.bytes });
+    await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    await page.waitForFunction(name => document.querySelector('#project-name')?.textContent === name, 'Synthetic fragment clipboard');
+    assert.deepEqual(await saveBytes(), fixture.bytes, 'loading the synthetic two-view clipboard fixture preserves its exact baseline bytes');
+
+    await page.locator('#open-all-views').click();
+    const openViews = page.locator('#open-views-dialog');
+    await openViews.waitFor({ state: 'visible' });
+    await openViews.locator('[data-confirm]').click();
+    await openViews.waitFor({ state: 'hidden' });
+    const sourceTab = page.locator(`#tab-${fixture.sourceViewId}`), targetTab = page.locator(`#tab-${fixture.targetViewId}`);
+    await sourceTab.waitFor({ state: 'visible' });
+    await targetTab.waitFor({ state: 'visible' });
+    await sourceTab.click();
+    const sourceDrawings = fixture.sourceOccurrenceIds.map(id => page.locator(`#canvas [data-kind="occurrence"][data-id="${id}"]`));
+    for (const drawing of sourceDrawings) await drawing.waitFor({ state: 'visible' });
+    await sourceDrawings[0].click();
+    for (const drawing of sourceDrawings.slice(1)) await drawing.click({ modifiers: ['Shift'] });
+    assert.deepEqual(await selectedIds(), sorted(fixture.sourceOccurrenceIds.map(id => `occurrence:${id}`)), 'real pointer and Shift-click select the three intended source drawings');
+    await editCommand('fragment-copy');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'Copy does not dirty the model');
+    assert.equal(await page.locator('#undo').isDisabled(), true, 'Copy does not create model history');
+
+    await targetTab.click();
+    await editCommand('fragment-paste-reuse');
+    assert.equal(await page.locator('#undo').isDisabled(), false, 'reuse is one undoable model action');
+    assert.equal(await page.locator('#redo').isDisabled(), true);
+    const reusedBytes = await saveBytes(), reused = deserializeProjectFile(reusedBytes);
+    const sourceBefore = viewFor(before, fixture.sourceViewId), targetBefore = viewFor(before, fixture.targetViewId);
+    const reusedSource = viewFor(reused, fixture.sourceViewId), reusedTarget = viewFor(reused, fixture.targetViewId);
+    assert.deepEqual(reusedSource, sourceBefore, 'reuse leaves the source view unchanged');
+    assert.deepEqual(reused.elements, before.elements, 'reuse retains the model concept set and IDs');
+    assert.deepEqual(reused.relationships, before.relationships, 'reuse retains the relationship set and IDs');
+    assert.equal(reusedTarget.occurrences.length, targetBefore.occurrences.length + 3);
+    assert.deepEqual(reusedTarget.occurrences.find(item => item.id === fixture.existingTargetOccurrenceId), targetBefore.occurrences[0], 'the target’s preexisting shared concept drawing is preserved');
+    const reusedDrawings = reusedTarget.occurrences.filter(item => item.id !== fixture.existingTargetOccurrenceId);
+    const originalOccurrenceIds = new Set(before.views.flatMap(entry => entry.occurrences.map(item => item.id)));
+    assert.equal(reusedDrawings.length, 3);
+    assert.ok(reusedDrawings.every(item => !originalOccurrenceIds.has(item.id)), 'reuse allocates fresh occurrence IDs');
+    assert.equal(reusedDrawings.filter(item => item.concept.id === fixture.serviceElementId).length, 2, 'both selected service drawings reuse one existing concept');
+    assert.equal(reusedDrawings.filter(item => item.concept.id === fixture.customerElementId).length, 1);
+    assert.deepEqual(sorted([...new Set(reusedDrawings.map(item => item.concept.id))]), sorted([fixture.serviceElementId, fixture.customerElementId]));
+    assert.equal(reusedTarget.connections.length, 1);
+    const reusedConnection = reusedTarget.connections[0];
+    assert.equal(reusedConnection.relationshipId, fixture.relationshipId, 'reuse retains the exact relationship identity');
+    assert.notEqual(reusedConnection.id, fixture.connectionId, 'reuse creates a new view connection identity');
+    assert.ok(reusedDrawings.some(item => item.id === reusedConnection.source.id) && reusedDrawings.some(item => item.id === reusedConnection.target.id), 'the internal connection targets the pasted drawings');
+    assert.equal(await page.locator('#canvas [data-kind="occurrence"]').count(), reusedTarget.occurrences.length, 'the target renders its existing and reused drawings');
+    assert.equal(await page.locator('#canvas [data-kind="connection"]').count(), reusedTarget.connections.length, 'the target renders its reused connection');
+
+    await page.locator('#undo').click();
+    await page.waitForFunction(() => document.querySelector('#undo')?.disabled && document.querySelector('#file-state')?.dataset.dirty === 'true');
+    assert.equal(await page.locator('#redo').isDisabled(), false, 'Undo makes Redo available before the restored model is saved');
+    assert.deepEqual(await saveBytes(), fixture.bytes, 'one Undo after reuse restores the exact original project bytes');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'saving the restored bytes returns the model to a clean baseline');
+
+    await editCommand('fragment-paste-clone');
+    assert.equal(await page.locator('#undo').isDisabled(), false, 'clone is one undoable model action');
+    assert.equal(await page.locator('#redo').isDisabled(), true, 'new clone clears the undone reuse branch');
+    const clonedBytes = await saveBytes(), cloned = deserializeProjectFile(clonedBytes);
+    const cloneTarget = viewFor(cloned, fixture.targetViewId), cloneSource = viewFor(cloned, fixture.sourceViewId);
+    assert.deepEqual(cloneSource, sourceBefore, 'clone leaves the source view unchanged');
+    assert.deepEqual(cloneTarget.occurrences.find(item => item.id === fixture.existingTargetOccurrenceId), targetBefore.occurrences[0], 'clone preserves the target’s preexisting drawing');
+    const clonedDrawings = cloneTarget.occurrences.filter(item => item.id !== fixture.existingTargetOccurrenceId);
+    assert.equal(clonedDrawings.length, 3);
+    const originalElementIds = new Set(before.elements.map(item => item.id));
+    const clonedElements = cloned.elements.filter(item => !originalElementIds.has(item.id));
+    assert.equal(clonedElements.length, 2, 'clone creates one new concept for each selected source concept');
+    const clonedService = clonedElements.find(item => item.name === 'Shared service'), clonedCustomer = clonedElements.find(item => item.name === 'Customer');
+    assert.ok(clonedService && clonedCustomer);
+    assert.notEqual(clonedService.id, fixture.serviceElementId);
+    assert.notEqual(clonedCustomer.id, fixture.customerElementId);
+    assert.equal(clonedDrawings.filter(item => item.concept.id === clonedService.id).length, 2, 'repeated source drawings share one new cloned concept');
+    assert.equal(clonedDrawings.filter(item => item.concept.id === clonedCustomer.id).length, 1);
+    const originalRelationshipIds = new Set(before.relationships.map(item => item.id));
+    const clonedRelationships = cloned.relationships.filter(item => !originalRelationshipIds.has(item.id));
+    assert.equal(clonedRelationships.length, 1, 'clone creates a new internal relationship');
+    const clonedRelationship = clonedRelationships[0];
+    assert.notEqual(clonedRelationship.id, fixture.relationshipId);
+    assert.equal(clonedRelationship.source.id, clonedService.id);
+    assert.equal(clonedRelationship.target.id, clonedCustomer.id);
+    assert.equal(cloneTarget.connections.length, 1);
+    const clonedConnection = cloneTarget.connections[0], clonedOccurrenceIds = new Set(clonedDrawings.map(item => item.id));
+    assert.equal(clonedConnection.relationshipId, clonedRelationship.id, 'the cloned connection references the cloned relationship');
+    assert.notEqual(clonedConnection.id, fixture.connectionId);
+    assert.ok(clonedOccurrenceIds.has(clonedConnection.source.id) && clonedOccurrenceIds.has(clonedConnection.target.id), 'cloned endpoints reference cloned drawings');
+    assert.equal(await page.locator('#canvas [data-kind="occurrence"]').count(), cloneTarget.occurrences.length, 'the target renders the preexisting and cloned drawings');
+    assert.equal(await page.locator('#canvas [data-kind="connection"]').count(), cloneTarget.connections.length, 'the target renders the cloned connection');
+
+    await page.locator('#undo').click();
+    await page.waitForFunction(() => document.querySelector('#undo')?.disabled && document.querySelector('#file-state')?.dataset.dirty === 'true');
+    assert.equal(await page.locator('#redo').isDisabled(), false, 'Undo makes Redo available before the restored model is saved');
+    assert.deepEqual(await saveBytes(), fixture.bytes, 'one Undo after clone restores the exact original project bytes');
+    assert.equal(await page.locator('#file-state').getAttribute('data-dirty'), 'false', 'saving the restored bytes returns the model to a clean baseline');
+    assert.deepEqual(errors, [], 'real renderer clipboard actions report no page or console errors');
+    console.log('PASS: Chromium fragment clipboard · visible Edit Copy → reuse → exact Undo → clone → exact Undo; rendered drawings, relationship identity, cloned concepts and endpoint refs verified');
+  } finally { await page.close(); }
+}
+
 function clipboardScaleFixture() {
   const store=createStore(createProject('Synthetic clipboard scale')),execute=command=>store.execute(command,store.revision).created;
   const {viewId}=execute({type:'createView',name:'Known clipboard bounds'});
@@ -2762,6 +2917,7 @@ async function run() {
     await page.locator('#load-project').click();
     await page.locator('#file-dialog').waitFor({ state: 'hidden' });
     assert.deepEqual(await saveThroughBrowser(), replacedBytes, 'ordinary Save → Open → Save preserves the replaced shared image bytes, ID and references');
+    await verifyFragmentClipboard(browser,url);
     await verifyClipboardImageScale(browser,url);
     await verifyReportPdf(browser);
     await verifyReportQueryNavigation(browser);
