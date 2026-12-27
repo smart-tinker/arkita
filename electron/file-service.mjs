@@ -13,6 +13,10 @@ import { readExternalFiles, saveExternalFiles, inspectExternalTarget, writeExter
 import { assertSvgExport } from '../schemka-model-ui/src/svg-export.js';
 
 const tokenOK = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+const sameFilePath = (left, right) => {
+  const comparable = value => process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value);
+  return comparable(left) === comparable(right);
+};
 const inside = (target, root) => { const relative = path.relative(root, target); return !relative || relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative); };
 const fail = (code, message) => { throw Object.assign(Error(message), { code }); };
 
@@ -196,6 +200,21 @@ export function createFileService({ window, dialog, read = readProject, write = 
     if (currentBinding?.sourceVersion < FORMAT_VERSION && currentBinding.snapshot !== migrationDirectory) await protectSourceDirectory(result.filePath, currentBinding.snapshot);
     if (binding !== currentBinding) fail('DIRECTORY_SESSION', 'Открытая модель уже изменилась.');
     if (extension && path.extname(result.filePath).toLowerCase() !== extension) fail('FILE_EXTENSION', `Выберите отдельный файл с расширением ${extension}.`);
+    if (!exporting && token !== undefined && currentFile?.documentToken === token
+        && currentFile.sourceVersion === FORMAT_VERSION && sameFilePath(result.filePath, currentFile.snapshot.path)) {
+      if (currentFile.blocked) fail('FILE_CHANGED', 'Файл изменён вне Arkita. Откройте его заново или сохраните копию под другим именем.');
+      if (fileBinding !== currentFile || documentToken !== token) fail('FILE_SESSION', 'Открытая модель уже изменилась. Повторите сохранение.');
+      try {
+        const saved = await writeCurrentFile(currentFile.snapshot, bytes, fs, { backup });
+        currentFile.snapshot = saved.snapshot; directoryGeneration++;
+        return { status: 'saved', name: saved.name, bindingId: currentFile.id, warning: saved.warning };
+      } catch (error) {
+        if (error.recoveryRequired || ['FILE_CHANGED', 'FILE_TYPE', 'FILE_LINKS', 'FILE_RECOVERY', 'FILE_RECOVERY_LIMIT', 'DIRECTORY_CHANGED', 'DIRECTORY_TYPE', 'ENOENT'].includes(error.code)) {
+          currentFile.blocked = true; directoryGeneration++;
+        }
+        throw error;
+      }
+    }
     const written = await write(result.filePath, bytes, fs, null, { backup: exporting ? undefined : backup, freshOnly });
     const warning = () => written?.warning ? { warning: written.warning } : {};
     if (token === undefined || forbiddenSource) {

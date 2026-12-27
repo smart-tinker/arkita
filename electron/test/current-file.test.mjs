@@ -65,6 +65,36 @@ test('cancelled/uncommitted file selection and Save As cannot retarget current S
   const newer = randomUUID(); assert.equal(f.service.documentChanged(f.event, f.token, newer).status, 'detached'); f.token = newer;
   assert.equal((await f.service.saveCurrentProject(f.event, edited, newer)).code, 'FILE_SESSION');
 });
+test('Save As to the opened v4 path checks the current snapshot and preserves an external replacement', async t => {
+  const f = await fixture(t); const opened = await open(f), bindingId = opened.directory.file.id;
+  f.state.project.name = 'Save As to the current file'; const samePathState = f.state, samePathBytes = serializeProjectFile(samePathState);
+  f.saveAt(f.file);
+  const saved = await f.service.saveProject(f.event, samePathBytes, f.token);
+  assert.equal(saved.status, 'saved'); assert.equal(saved.bindingId, bindingId); assert.equal(saved.candidate, undefined);
+  assert.equal(saved.directory.file.id, bindingId); assert.equal((await f.service.documentLocation(f.event, f.token)).path, f.file);
+  assert.deepEqual(deserializeProjectFile(await fs.readFile(f.file)), samePathState);
+
+  const external = Buffer.from('external replacement');
+  await fs.writeFile(f.file, external);
+  f.state.project.name = 'Unsaved draft after external replacement'; const draft = f.state, draftBytes = serializeProjectFile(draft);
+  const blocked = await f.service.saveProject(f.event, draftBytes, f.token);
+  assert.equal(blocked.status, 'error'); assert.equal(blocked.code, 'FILE_CHANGED');
+  assert.equal(blocked.directory.file.id, bindingId); assert.equal(blocked.directory.file.blocked, true);
+  assert.equal((await f.service.documentLocation(f.event, f.token)).path, f.file);
+  assert.deepEqual(await fs.readFile(f.file), external);
+  assert.deepEqual(serializeProjectFile(f.state), draftBytes);
+  assert.deepEqual(deserializeProjectFile(draftBytes), draft);
+
+  const copy = path.join(f.dir, 'copy.arkita'); f.saveAt(copy);
+  const copied = await f.service.saveProject(f.event, draftBytes, f.token);
+  assert.equal(copied.status, 'saved'); assert.ok(copied.candidate);
+  assert.equal(copied.directory.file.id, bindingId);
+  assert.deepEqual(await fs.readFile(f.file), external);
+  assert.deepEqual(deserializeProjectFile(await fs.readFile(copy)), draft);
+  const ack = f.service.documentChanged(f.event, f.token, f.token, copied.candidate);
+  assert.equal(ack.directory.file.name, 'copy.arkita');
+});
+
 test('Save As binds only after acknowledgment and old binding remains until then', async t => {
   const f = await fixture(t); await open(f); const copy = path.join(f.dir, 'copy.arkita'); f.saveAt(copy);
   const saved = await f.service.saveProject(f.event, f.bytes, f.token); assert.equal(saved.status, 'saved'); assert.equal(saved.directory.file.name, 'model.arkita');
