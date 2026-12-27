@@ -454,7 +454,7 @@ test('Exchange import reports losses and proposed linked model survives a .arkit
     <relationships>
       <relationship identifier="${relationId}" xsi:type="Association" source="${sourceId}" target="${targetId}"><name>Linked</name></relationship>
     </relationships>
-    <propertyDefinitions><propertyDefinition identifier="definition-tag" type="string"><name>tag</name></propertyDefinition></propertyDefinitions>
+    <propertyDefinitions><propertyDefinition identifier="definition-tag" type="string"><name xml:lang="ru">tag</name></propertyDefinition></propertyDefinitions>
     <views><diagrams><view identifier="${viewId}" xsi:type="Diagram"><name>Linked view</name>
       <node identifier="${sourceDrawingId}" xsi:type="Element" elementRef="${sourceId}" x="0" y="10" w="120" h="60"/>
       <node identifier="${targetDrawingId}" xsi:type="Element" elementRef="${targetId}" x="240" y="40" w="90" h="50"/>
