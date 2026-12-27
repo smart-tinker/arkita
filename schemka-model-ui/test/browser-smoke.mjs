@@ -304,9 +304,12 @@ async function verifyConnectionDetails(browser, url) {
     await focusByKeyboard(connection, 'the selected connection before route edit');
     await page.keyboard.press('Enter');
     assert.equal(await connection.getAttribute('aria-pressed'), 'true', 'the relationship is selected for the route edit');
+    await layoutToggle.waitFor({ state: 'visible' });
+    if (await layoutToggle.getAttribute('aria-pressed') !== 'true') await layoutToggle.click();
+    assert.equal(await layoutToggle.getAttribute('aria-pressed'), 'true', 'route-edit mode is active again after pointer selection checks');
+    await bendHandle.waitFor({ state: 'visible' });
     const beforeDrag = await saveModelBytes();
     assert.deepEqual(beforeDrag, fixture.bytes, 'preference and pointer/focus checks leave exact model bytes unchanged');
-    await bendHandle.waitFor({ state: 'visible' });
     const bend = await bendHandle.boundingBox();
     assert.ok(bend, 'the selected connection has a draggable stored route bend');
     await page.mouse.move(bend.x + bend.width / 2, bend.y + bend.height / 2);
@@ -331,6 +334,7 @@ async function verifyConnectionDetails(browser, url) {
     await page.mouse.move(pointerTarget.x, pointerTarget.y);
     await tooltip.waitFor({ state: 'visible' });
     assert.equal(await tooltip.textContent(), details, 'the pointer description returns when the setting is enabled');
+    assert.equal(await exportSvg(), originalTooltipSvg, 'restoring hover descriptions leaves the complete SVG export byte-for-byte unchanged');
     const themeControl = page.locator('#theme-mode');
     for (const theme of ['light', 'dark']) {
       await themeControl.selectOption(theme);
