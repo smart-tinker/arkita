@@ -90,7 +90,7 @@ const projectSession = createProjectSession(model.store);
 const svg = $('canvas');
 canvasPane = installCanvasPaneWindow({ document, window, pane: $('view-panel'), onStatus: status });
 const connectionDetailsTooltip = $('connection-details-tooltip');
-let hoveredConnection = null, focusedConnection = null;
+let hoveredConnection = null, focusedCanvasItem = null;
 const NS = 'http://www.w3.org/2000/svg';
 installTheme(document, window, preferences, () => { if (model.view) refreshDrawingTextColors(svg, model.view); });
 applyPreferencePresentation(document, window, preferenceState);
@@ -635,7 +635,7 @@ function updateGeometry(view, radiusFor = occurrenceContourFor(), state = null, 
     group.dataset.geometryDiagnostics = (geometry.diagnostics || []).map(item => item.ruleId).join(' ');
     geometryWarnings += geometry.diagnostics?.length || 0;
     const stereotype = group.querySelector('.stereotype-label');
-    group.querySelector('title').textContent = `${linkName(relationships.get(connection.relationshipId))}${stereotype ? ' · ' + stereotype.getAttribute('aria-label') : ''}${geometry.diagnostics?.length ? ' · Геометрия: ' + geometry.diagnostics.map(item => item.ruleId).join(', ') : ''}`;
+    setCanvasTooltipTitle(group, `${linkName(relationships.get(connection.relationshipId))}${stereotype ? ' · ' + stereotype.getAttribute('aria-label') : ''}${geometry.diagnostics?.length ? ' · Геометрия: ' + geometry.diagnostics.map(item => item.ruleId).join(', ') : ''}`);
     if (geometry.routeMode === 'automatic-fallback') fallbacks++;
     if (connection.labelPosition !== null) labels++;
     for (const path of group?.querySelectorAll('path') || []) path.setAttribute('d', geometry.d);
@@ -666,6 +666,7 @@ function updateGeometry(view, radiusFor = occurrenceContourFor(), state = null, 
   if (geometryWarnings) $('stored-geometry-status').textContent += ` Предупреждений геометрии: ${geometryWarnings}; якоря сохранены. Выберите соединение для подробностей.`;
   applyDrawingGeometryStyles(svg, view);
   if (!isolated) layoutEditor?.update(view);
+  syncCanvasTooltipTitles();
 }
 function displayedLabelBounds(connection) {
   const label = svg.querySelector(`[data-id="${connection.id}"] .relationship-label`);
@@ -688,8 +689,31 @@ function appendStereotype(group, label, x, y, limit) {
   group.querySelector('title').textContent += ` · ${label}`;
 }
 function connectionGroup(target) { return target?.closest?.('.connection[data-kind="connection"]') ?? null; }
+function canvasItem(target) { return target?.closest?.('[data-id][tabindex]') ?? null; }
+function setCanvasTooltipTitle(owner, text) {
+  const title = [...owner.children].find(child => child.localName === 'title');
+  if (title) title.textContent = text;
+  else if (owner.hasAttribute('data-hover-title')) owner.dataset.hoverTitle = text;
+}
+function syncCanvasTooltipTitles() {
+  if (preferenceState.display.canvasTooltips) {
+    for (const owner of svg.querySelectorAll('[data-hover-title]')) {
+      owner.insertBefore(vector('title', {}, owner.dataset.hoverTitle), owner.firstChild);
+      owner.removeAttribute('data-hover-title');
+    }
+    return;
+  }
+  for (const title of [...svg.querySelectorAll('title')]) {
+    const owner = title.parentElement;
+    if (owner && !owner.hasAttribute('data-hover-title')) owner.dataset.hoverTitle = title.textContent;
+    title.remove();
+  }
+}
 function updateConnectionDetailsTooltip() {
-  const group = (hoveredConnection?.isConnected && hoveredConnection) || (focusedConnection?.isConnected && focusedConnection) || null;
+  const keyboardDescription = focusedCanvasItem?.isConnected && focusedCanvasItem.matches(':focus-visible') ? focusedCanvasItem : null;
+  const group = preferenceState.display.canvasTooltips
+    ? (hoveredConnection?.isConnected && hoveredConnection) || (connectionGroup(focusedCanvasItem)?.isConnected && connectionGroup(focusedCanvasItem)) || null
+    : keyboardDescription;
   if (!group) { connectionDetailsTooltip.hidden = true; connectionDetailsTooltip.textContent = ''; return; }
   connectionDetailsTooltip.textContent = group.getAttribute('aria-label') || group.querySelector('title')?.textContent || '';
   connectionDetailsTooltip.hidden = false;
@@ -703,7 +727,7 @@ function updateConnectionDetailsTooltip() {
   connectionDetailsTooltip.style.top = `${Math.max(8, top)}px`;
 }
 function clearConnectionDetailsTooltip() {
-  hoveredConnection = null; focusedConnection = null;
+  hoveredConnection = null; focusedCanvasItem = null;
   connectionDetailsTooltip.hidden = true; connectionDetailsTooltip.textContent = '';
 }
 function renderCanvas(snapshot = null, entry = null, isolated = false) {
@@ -1207,14 +1231,14 @@ svg.addEventListener('pointerout', event => {
   updateConnectionDetailsTooltip();
 });
 svg.addEventListener('focusin', event => {
-  const group = connectionGroup(event.target);
-  if (!group) return;
-  focusedConnection = group; updateConnectionDetailsTooltip();
+  const item = canvasItem(event.target);
+  if (!item) return;
+  focusedCanvasItem = item; updateConnectionDetailsTooltip();
 });
 svg.addEventListener('focusout', event => {
-  const group = connectionGroup(event.target);
-  if (!group || connectionGroup(event.relatedTarget) === group) return;
-  if (focusedConnection === group) focusedConnection = null;
+  const item = canvasItem(event.target);
+  if (!item || canvasItem(event.relatedTarget) === item) return;
+  if (focusedCanvasItem === item) focusedCanvasItem = null;
   updateConnectionDetailsTooltip();
 });
 canvasPane.listenDocumentBoth('keydown', event => {
@@ -1542,7 +1566,7 @@ function activatePaletteEntry(entry, point = null) {
 specializationTools = installSpecializationTools({ document, model, enabled: () => preferenceState.behavior.specializations, activate: activatePaletteEntry });
 detachedPalette = installDetachedPalette({ document, window, model, session: projectSession, canvas: svg, blocked: workbenchBlocked, status, activate: activatePaletteEntry, readSpecializations: () => preferenceState.behavior.specializations });
 preferencesUI = installPreferencesUI({ document, window, preferences, session: projectSession, openDialog, blocked: workbenchBlocked, status,
-  capabilities: ['roundedLines','dirtyMarker','lazyTree','treePageSize','resizeChildren','pasteMode','viewLabelTemplate','viewNames','explainTypeChange','animateGraph','renameAfterCreate','magicOrder','proposeNestingCreate','proposeNestingReuse','proposeNestingMove','nestingParentTypes','nestingChildTypes','selectionEffect','linkedSelection','width','height','nodeStyle','lineStyle','legend','zoomAtPointer','motion','duration','deleteWarning','quickAdd','viewpointHints','specializations','statusBar','hints','uiFont','diagramFont','diagramFontSize','borderFromFill','colors','searchTrigger','naturalSort','captionWrap'] });
+  capabilities: ['roundedLines','dirtyMarker','lazyTree','treePageSize','resizeChildren','pasteMode','viewLabelTemplate','viewNames','explainTypeChange','animateGraph','renameAfterCreate','magicOrder','proposeNestingCreate','proposeNestingReuse','proposeNestingMove','nestingParentTypes','nestingChildTypes','selectionEffect','linkedSelection','width','height','nodeStyle','lineStyle','legend','zoomAtPointer','motion','duration','deleteWarning','quickAdd','viewpointHints','specializations','statusBar','hints','canvasTooltips','uiFont','diagramFont','diagramFontSize','borderFromFill','colors','searchTrigger','naturalSort','captionWrap'] });
 if (teamProfile || teamProfileError) { const note = document.createElement('p'); note.className = 'inspector-note'; note.textContent = teamProfileError || `Командный профиль: ${teamProfile.name} · ${teamProfile.revision}. Личные сохранённые настройки имеют приоритет.`; $('preferences-dialog').append(note); }
 preferences.subscribe(settings => { preferenceState = settings; cancelGesture(); applyPreferencePresentation(document, window, settings); paintStatus(); document.body.dataset.preferenceQuickAdd = String(settings.behavior.quickAdd); document.body.dataset.preferenceViewpointHints = String(settings.behavior.viewpointHints); contourCache = null; render(); if (preferenceStorageError) status(preferenceStorageError, 'error'); });
 $('inspector-button').addEventListener('click', openCurrentProperties);
