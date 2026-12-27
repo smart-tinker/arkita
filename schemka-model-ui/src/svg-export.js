@@ -26,6 +26,10 @@ export function exportViewSvg({ canvas, bounds, title = '' }) {
   // Keep #canvas while resolving the existing stylesheet. The detached snapshot never receives focus.
   clone.style.cssText = 'position:fixed;left:-100000px;top:0;opacity:0;pointer-events:none;width:900px;height:640px;';
   for (const child of canvas.children) if (child.localName === 'defs' || child.matches('g.node[data-kind="occurrence"],g.connection[data-kind="connection"],g.node[data-kind="visualNode"],g.connection[data-kind="visualConnector"]')) clone.append(child.cloneNode(true));
+  for (const owner of clone.querySelectorAll('[data-hover-title]')) {
+    owner.insertBefore(element(document, 'title', {}, owner.getAttribute('data-hover-title')), owner.firstChild);
+    owner.removeAttribute('data-hover-title');
+  }
   for (const child of [...clone.querySelectorAll('*')]) {
     if (!tags.has(child.localName) || child.matches(transient)) { child.remove(); continue; }
     child.classList.remove(...stateClasses);

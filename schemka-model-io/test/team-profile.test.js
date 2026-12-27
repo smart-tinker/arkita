@@ -14,5 +14,6 @@ test('team profile roundtrip preserves palette/settings/templates while rejectin
   assert.throws(()=>readTeamProfile(text.replace('"version":1','"version":2')),e=>e.code==='TEAM_PROFILE_VERSION');
   assert.throws(()=>readTeamProfile(JSON.stringify({...JSON.parse(text),script:'fetch("https://example.com")'})));
   assert.throws(()=>serializeTeamProfile({...profile,templates:[template,template]}),e=>e.code==='TEAM_PROFILE');
+  const previousProfile=JSON.parse(text);delete previousProfile.preferences.display.canvasTooltips;assert.equal(readTeamProfile(JSON.stringify(previousProfile)).preferences.display.canvasTooltips,true);
   assert.throws(()=>readTeamProfile(new Uint8Array([255])));
 });

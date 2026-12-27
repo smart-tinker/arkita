@@ -195,7 +195,7 @@ function styledCaption(document,group,item,style,raw,defs,header='',captionMode=
   const signature = JSON.stringify([item.bounds.width,item.bounds.height,style,raw,header,captionMode,corner]);
   if (captionState.get(group) === signature) return;
   captionState.set(group, signature);
-  const title = group.querySelector('title'); if (title) title.textContent = `${raw}${item.instruction ? '\n' + item.instruction : ''}`;
+  const description = `${raw}${item.instruction ? '\n' + item.instruction : ''}`; const title = group.querySelector('title'); if (title) title.textContent = description; else if (group.hasAttribute('data-hover-title')) group.dataset.hoverTitle = description;
   for (const old of group.querySelectorAll('.node-type,.node-title,.visual-caption')) old.remove();
   const font = style.fontSize ?? 14, top = header ? Math.min(18, item.bounds.height / 3) : 0;
   const available = { ...item.bounds, height: Math.max(0, item.bounds.height - top) };

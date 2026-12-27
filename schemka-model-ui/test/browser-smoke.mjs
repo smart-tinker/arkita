@@ -134,7 +134,7 @@ async function verifyConnectionDetails(browser, url) {
 
     await page.keyboard.press('Enter');
     assert.equal(await connection.getAttribute('aria-pressed'), 'true', 'Enter selects the focused semantic connection');
-    const selectedBaseline = await readState();
+    let selectedBaseline = await readState();
     assert.deepEqual(selectedBaseline.selected, ['connection:' + fixture.connectionId]);
     const comparison = page.locator('#canvas [data-kind="connection"][data-id="' + fixture.comparisonConnectionId + '"]');
     assert.equal(await comparison.getAttribute('aria-pressed'), 'false');
@@ -190,6 +190,129 @@ async function verifyConnectionDetails(browser, url) {
       exported.window.close();
       return text;
     };
+    const titlesInSvg = text => {
+      const exported = new JSDOM(text, { contentType: 'image/svg+xml' });
+      const titles = [...exported.window.document.querySelectorAll('title')].map(item => item.textContent).sort();
+      exported.window.close();
+      return titles;
+    };
+    const liveTitleTexts = async () => (await page.locator('#canvas title').allTextContents()).sort();
+    const openCanvasTooltipsSetting = async () => {
+      const trigger = page.locator('#preferences-button');
+      const group = page.locator('.app-menu').filter({ has: trigger });
+      const summary = group.locator(':scope > summary');
+      await summary.focus();
+      if (!await group.evaluate(element => element.open)) await page.keyboard.press('Enter');
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      const dialog = page.locator('#preferences-dialog');
+      const checkbox = dialog.locator('#preferences-display-canvasTooltips');
+      await dialog.waitFor({ state: 'visible' });
+      const section = checkbox.locator('xpath=ancestor::details[1]');
+      if (!await section.evaluate(element => element.open)) {
+        await section.locator(':scope > summary').focus();
+        await page.keyboard.press('Enter');
+      }
+      return { dialog, checkbox };
+    };
+    const setCanvasTooltips = async (value, { expectActiveTooltip = false } = {}) => {
+      const { dialog, checkbox } = await openCanvasTooltipsSetting();
+      if (await checkbox.isChecked() !== value) {
+        await checkbox.focus();
+        await page.keyboard.press('Space');
+      }
+      await dialog.locator('#preferences-apply').focus();
+      if (expectActiveTooltip) assert.equal(await tooltip.isVisible(), true, 'the already open hover description stays visible through keyboard navigation to Apply');
+      await page.keyboard.press('Enter');
+      await dialog.waitFor({ state: 'hidden' });
+    };
+    const saveModelBytes = async () => {
+      await openFileDialog(page);
+      const pending = page.waitForEvent('download');
+      await page.locator('#save-project').click();
+      const bytes = Buffer.from(await readFile(await (await pending).path()));
+      await page.locator('#file-dialog [data-close]').click();
+      return bytes;
+    };
+    const originalTooltipSvg = await exportSvg();
+    const enabledTitleTexts = titlesInSvg(originalTooltipSvg);
+    const liveTitleTextsBefore = await liveTitleTexts();
+    assert.ok(enabledTitleTexts.length > 0, 'the synthetic diagram has SVG titles to preserve');
+    await page.mouse.move(pointerTarget.x, pointerTarget.y);
+    await tooltip.waitFor({ state: 'visible' });
+    assert.equal(await tooltip.textContent(), details, 'the default setting keeps the complete pointer description');
+    const settingBaseline = await readState();
+    await setCanvasTooltips(false, { expectActiveTooltip: true });
+    assert.equal(await tooltip.isHidden(), true, 'turning hover descriptions off hides an already open tooltip without moving the pointer');
+    assert.deepEqual(await readState(), settingBaseline, 'changing only the tooltip preference preserves selection and history');
+    assert.equal(await connection.getAttribute('aria-label'), details, 'turning tooltips off preserves the complete accessible label');
+    assert.deepEqual(await liveTitleTexts(), [], 'off removes native SVG titles from the live canvas');
+    assert.deepEqual(await page.locator('#canvas [data-hover-title]').evaluateAll(items => items.map(item => item.dataset.hoverTitle).sort()), liveTitleTextsBefore, 'renderer-only title storage retains every live SVG title');
+    const svgWhileDisabled = await exportSvg();
+    assert.deepEqual(titlesInSvg(svgWhileDisabled), enabledTitleTexts, 'SVG export restores the same complete title set while live hover is disabled');
+    assert.equal(svgWhileDisabled, originalTooltipSvg, 'the tooltip preference leaves exported artwork unchanged');
+    assert.deepEqual(await readState(), settingBaseline, 'SVG title restoration and export do not change selection or history');
+
+    const occurrence = page.locator(`#canvas [data-kind="occurrence"][data-id="${fixture.sourceOccurrenceId}"]`);
+    const occurrenceDetails = await occurrence.getAttribute('aria-label');
+    assert.ok(occurrenceDetails && occurrenceDetails.includes(fixture.endpointName), 'the object exposes its full accessible description');
+    const occurrencePoint = await occurrence.evaluate(item => {
+      const shape = item.querySelector('.node-box') || item;
+      const box = shape.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      return { x, y, hitsOccurrence: document.elementFromPoint(x, y)?.closest('[data-kind="occurrence"]') === item };
+    });
+    assert.equal(occurrencePoint.hitsOccurrence, true, 'pointer coordinates hit the actual object');
+    await page.locator('#canvas').focus();
+    await page.mouse.move(pointerTarget.x, pointerTarget.y);
+    await tooltip.waitFor({ state: 'hidden' });
+    await page.mouse.click(pointerTarget.x, pointerTarget.y);
+    assert.equal(await tooltip.isHidden(), true, 'clicking a connection with the pointer does not show a tooltip while disabled');
+    await page.mouse.move(occurrencePoint.x, occurrencePoint.y);
+    await tooltip.waitFor({ state: 'hidden' });
+    await page.mouse.click(occurrencePoint.x, occurrencePoint.y);
+    assert.equal(await tooltip.isHidden(), true, 'hovering and clicking an object do not show a tooltip while disabled');
+    assert.deepEqual(await liveTitleTexts(), [], 'pointer interaction does not recreate SVG titles while disabled');
+
+    await focusByKeyboard(connection, 'the disabled connection description');
+    assert.equal(await connection.evaluate(item => item.matches(':focus-visible')), true, 'the connection remains visibly keyboard focused while tooltips are disabled');
+    await tooltip.waitFor({ state: 'visible' });
+    assert.equal(await tooltip.textContent(), details, 'keyboard focus retains the complete connection description while disabled');
+    await focusByKeyboard(occurrence, 'the disabled object description');
+    assert.equal(await occurrence.evaluate(item => item.matches(':focus-visible')), true, 'the object remains visibly keyboard focused while tooltips are disabled');
+    await tooltip.waitFor({ state: 'visible' });
+    assert.equal(await tooltip.textContent(), occurrenceDetails, 'keyboard focus shows the complete object description while disabled');
+
+    await focusByKeyboard(connection, 'the selected connection before route edit');
+    await page.keyboard.press('Enter');
+    assert.equal(await connection.getAttribute('aria-pressed'), 'true', 'the relationship is selected for the route edit');
+    const beforeDrag = await saveModelBytes();
+    assert.deepEqual(beforeDrag, fixture.bytes, 'preference and pointer/focus checks leave exact model bytes unchanged');
+    await bendHandle.waitFor({ state: 'visible' });
+    const bend = await bendHandle.boundingBox();
+    assert.ok(bend, 'the selected connection has a draggable stored route bend');
+    await page.mouse.move(bend.x + bend.width / 2, bend.y + bend.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bend.x + bend.width / 2 + 34, bend.y + bend.height / 2 + 22, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'true');
+    const afterDrag = await saveModelBytes();
+    assert.notDeepEqual(afterDrag, beforeDrag, 'dragging the route changes serialized model bytes');
+    await page.locator('#undo').click();
+    await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'true');
+    const afterUndo = await saveModelBytes();
+    assert.deepEqual(afterUndo, beforeDrag, 'Undo restores the exact serialized model bytes after the route drag');
+    await saveModelBytes();
+    await page.waitForFunction(() => document.querySelector('#file-state').dataset.dirty === 'false');
+    selectedBaseline = await readState();
+
+    const beforeEnable = await readState();
+    await setCanvasTooltips(true);
+    assert.deepEqual(await readState(), beforeEnable, 'enabling hover descriptions preserves selection and history');
+    assert.deepEqual(await liveTitleTexts(), liveTitleTextsBefore, 'turning hover descriptions back on restores native SVG titles');
+    await page.mouse.move(pointerTarget.x, pointerTarget.y);
+    await tooltip.waitFor({ state: 'visible' });
+    assert.equal(await tooltip.textContent(), details, 'the pointer description returns when the setting is enabled');
     const themeControl = page.locator('#theme-mode');
     for (const theme of ['light', 'dark']) {
       await themeControl.selectOption(theme);
@@ -235,21 +358,44 @@ async function verifyConnectionDetails(browser, url) {
       }
     }
 
-    await openFileDialog(page);
-    const savedModel = page.waitForEvent('download');
-    await page.locator('#save-project').click();
-    assert.deepEqual(Buffer.from(await readFile(await (await savedModel).path())), fixture.bytes, 'preference changes preserve exact model bytes');
-    await page.locator('#file-dialog [data-close]').click();
-    assert.deepEqual(await readState(), selectedBaseline, 'ordinary Save leaves selection and history unchanged');
+    const persistenceTitleTexts = titlesInSvg(await exportSvg());
+    const beforePersist = await readState();
+    await setCanvasTooltips(false);
+    assert.deepEqual(await readState(), beforePersist, 'persisting the disabled hover setting preserves selection and history');
+    assert.deepEqual(titlesInSvg(await exportSvg()), persistenceTitleTexts, 'turning hover descriptions off preserves exported SVG titles');
+    assert.deepEqual(await saveModelBytes(), fixture.bytes, 'preference changes preserve exact model bytes');
+    assert.deepEqual(await readState(), beforePersist, 'ordinary Save leaves selection and history unchanged');
 
     await page.reload();
     await page.locator('#canvas').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#canvas').getAttribute('data-selection-effect'), 'false', 'the disabled preference persists through reload');
-    const { dialog: restoredSettings, checkbox: restoredEffect } = await openSelectionEffectSetting();
-    assert.equal(await restoredEffect.isChecked(), false, 'the existing preference route restores the saved value');
-    await restoredSettings.getByRole('button', { name: 'Отмена' }).click();
+    assert.equal(await page.locator('#canvas').getAttribute('data-selection-effect'), 'false', 'the existing preference persists through reload');
+    await openFileDialog(page);
+    await page.locator('#project-file').setInputFiles({ name: 'connection-details-after-reload.arkita', mimeType: 'application/json', buffer: fixture.bytes });
+    await page.locator('#load-project').click();
+    await page.locator('#file-dialog').waitFor({ state: 'hidden' });
+    const restoredConnection = page.locator(`#canvas [data-kind="connection"][data-id="${fixture.connectionId}"]`);
+    await restoredConnection.waitFor({ state: 'visible' });
+    assert.equal(await restoredConnection.getAttribute('aria-label'), details, 'reloading and reinstalling the fixture preserves the complete accessible description');
+    assert.deepEqual(await page.locator('#canvas title').allTextContents(), [], 'the disabled preference remains applied to the reloaded fixture');
+    const restoredPointer = await restoredConnection.locator('.hit').evaluate(path => {
+      const middle = path.getPointAtLength(path.getTotalLength() / 2);
+      const point = new DOMPoint(middle.x, middle.y).matrixTransform(path.getScreenCTM());
+      return { x: point.x, y: point.y };
+    });
+    await page.mouse.move(restoredPointer.x, restoredPointer.y);
+    await tooltip.waitFor({ state: 'hidden' });
+    const { dialog: restoredSettings, checkbox: restoredTooltips } = await openCanvasTooltipsSetting();
+    assert.equal(await restoredTooltips.isChecked(), false, 'the disabled hover preference is restored from local storage');
+    await restoredSettings.getByRole('button', { name: 'Отмена' }).focus();
+    await page.keyboard.press('Enter');
     await restoredSettings.waitFor({ state: 'hidden' });
-    assert.deepEqual(errors, [], 'connection selection effect produces no renderer errors');
+    const restoredSvg = await exportSvg();
+    assert.deepEqual(titlesInSvg(restoredSvg), persistenceTitleTexts, 'SVG export after reload retains the original fixture title set');
+    const { dialog: restoredEffectSettings, checkbox: restoredEffect } = await openSelectionEffectSetting();
+    assert.equal(await restoredEffect.isChecked(), false, 'the existing selection-effect preference also persists through reload');
+    await restoredEffectSettings.getByRole('button', { name: 'Отмена' }).click();
+    await restoredEffectSettings.waitFor({ state: 'hidden' });
+    assert.deepEqual(errors, [], 'connection description and route scenarios produce no renderer errors');
 } finally { await page.close(); }
 }
 async function setStatusBar(page, value) {
