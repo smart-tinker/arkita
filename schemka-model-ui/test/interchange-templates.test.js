@@ -513,8 +513,8 @@ test('Exchange import reports losses and proposed linked model survives a .arkit
   assert.match(report.firstElementChild.textContent, /^Добавить:/);
   assert.deepEqual([...report.querySelectorAll(':scope > p:not(:first-child)')].map(row => row.textContent), [
     'Exchange XSD 3.1 (Preliminary): проверка схемы не подтверждает семантическую эквивалентность ArchiMate 3.1/3.2 и 4. UNKNOWN отношения не объявляются допустимыми.',
-    languageFallback(projectId),
     'Метки xml:lang не хранятся в native модели; текст выбранного языка сохранён.',
+    languageFallback(projectId),
     `${sourceId}/name: дополнительный язык en не перенесён: Source translation.`,
     languageFallback(targetId),
     languageFallback(relationId),
