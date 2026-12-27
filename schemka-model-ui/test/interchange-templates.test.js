@@ -435,7 +435,7 @@ test('XML validation gates preview/new unsaved document; cancelled and late vali
  const {exportExchangeXml}=await import('../../schemka-model-io/src/exchange-xml.js');const incoming=createProject('From XML'),xml=exportExchangeXml(incoming).bytes;let finish;const h=setup(t,'interchange',{readExternalFiles:async()=>({status:'opened',files:[{name:'model.xml',bytes:xml}]}),validateExchangeXml:()=>new Promise(resolve=>{finish=resolve;})});h.change('interchange-action','xml');const before=h.capture();h.$('interchange-prepare').click();await tick();assert.equal(h.$('interchange-apply').disabled,true);h.$('interchange-close').click();finish({status:'ok'});await tick();assert.deepEqual(h.capture(),before);assert.equal(h.calls.length,0);
  h.dom.window.schemkaDesktop.validateExchangeXml=async bytes=>{assert.deepEqual(bytes,xml);return{status:'ok'};};h.ui.open();h.$('interchange-prepare').click();await tick();assert.equal(h.$('interchange-apply').disabled,true);const generation=h.ui.generation;h.change('interchange-loss-consent',true,true);assert.ok(h.ui.generation>generation);h.$('interchange-apply').click();await tick();assert.equal(h.calls[0][0],'propose');assert.equal(h.calls[0][1].source,'import');assert.equal(h.calls[0][1].unsaved,true);assert.deepEqual(h.capture(),before);
 });
-test('Exchange import validates exact XML before preview and proposes a separate linked model', async t => {
+test('Exchange import reports losses and proposed linked model survives a .arkita session save/reopen roundtrip', async t => {
   const projectId = newId('prj'), sourceId = newId('el'), targetId = newId('el');
   const viewId = newId('view'), relationId = newId('rel'), lineId = newId('conn');
   const sourceDrawingId = newId('occ'), targetDrawingId = newId('occ');
@@ -444,12 +444,17 @@ test('Exchange import validates exact XML before preview and proposes a separate
     <elements>
       <element identifier="${sourceId}" xsi:type="ApplicationComponent">
         <name xml:lang="en">Source translation</name><name xml:lang="ru">Источник</name>
+        <properties>
+          <property propertyDefinitionRef="definition-tag"><value>first value</value></property>
+          <property propertyDefinitionRef="definition-tag"><value>second value</value></property>
+        </properties>
       </element>
       <element identifier="${targetId}" xsi:type="ApplicationComponent"><name>Endpoint</name></element>
     </elements>
     <relationships>
       <relationship identifier="${relationId}" xsi:type="Association" source="${sourceId}" target="${targetId}"><name>Linked</name></relationship>
     </relationships>
+    <propertyDefinitions><propertyDefinition identifier="definition-tag" type="string"><name>tag</name></propertyDefinition></propertyDefinitions>
     <views><diagrams><view identifier="${viewId}" xsi:type="Diagram"><name>Linked view</name>
       <node identifier="${sourceDrawingId}" xsi:type="Element" elementRef="${sourceId}" x="0" y="10" w="120" h="60"/>
       <node identifier="${targetDrawingId}" xsi:type="Element" elementRef="${targetId}" x="240" y="40" w="90" h="50"/>
@@ -515,6 +520,7 @@ test('Exchange import validates exact XML before preview and proposes a separate
     languageFallback(relationId),
     languageFallback(viewId),
   ]);
+  assert.ok(!report.textContent.includes(`${sourceId}: properties не переносится`));
   assert.equal(apply.disabled, true);
   assert.deepEqual(h.calls, []);
   assert.deepEqual(h.capture(), before);
@@ -531,6 +537,9 @@ test('Exchange import validates exact XML before preview and proposes a separate
   assert.notEqual(proposed.project.id, h.store.snapshot.project.id);
   assert.deepEqual(proposed.elements.map(({ id, name }) => [id, name]).sort(),
     [[sourceId, 'Источник'], [targetId, 'Endpoint']].sort());
+  assert.deepEqual(proposed.elements.find(({ id }) => id === sourceId).properties, [
+    { key: 'tag', value: 'first value' }, { key: 'tag', value: 'second value' },
+  ]);
   assert.deepEqual(proposed.relationships.map(({ id, type, label, source, target }) => ({ id, type, label, source, target })), [{
     id: relationId, type: 'Association', label: 'Linked', source: { kind: 'element', id: sourceId }, target: { kind: 'element', id: targetId },
   }]);
@@ -545,6 +554,33 @@ test('Exchange import validates exact XML before preview and proposes a separate
     id: lineId, relationshipId: relationId, source: { kind: 'occurrence', id: sourceDrawingId },
     target: { kind: 'occurrence', id: targetDrawingId }, routePoints: [{ kind: 'bend', point: { x: 180, y: 30 } }],
   }]);
+
+  const importedStore = createStore(createProject('New document'));
+  const importedSession = createProjectSession(importedStore);
+  const importedTicket = importedSession.beginLoad();
+  const proposalFile = { name: 'exchange.arkita', size: proposal.bytes.byteLength, arrayBuffer: async () => proposal.bytes.slice().buffer };
+  await importedSession.loadFile(importedTicket, proposalFile);
+  importedSession.clearSavedBaseline();
+  assert.equal(importedSession.dirty, true);
+  const saveTicket = importedSession.prepareSave();
+  const savedBytes = saveTicket.bytes.slice();
+  assert.deepEqual(savedBytes, proposal.bytes);
+  importedSession.completeSave(saveTicket);
+  assert.equal(importedSession.dirty, false);
+
+  const reopenedStore = createStore(createProject('Reopen'));
+  const reopenedSession = createProjectSession(reopenedStore);
+  const reopenedTicket = reopenedSession.beginLoad();
+  await reopenedSession.loadFile(reopenedTicket, {
+    name: 'saved.arkita', size: savedBytes.byteLength, arrayBuffer: async () => savedBytes.slice().buffer,
+  });
+  assert.deepEqual(reopenedStore.exportFiles(), importedStore.exportFiles());
+  assert.deepEqual(reopenedStore.exportFiles(), exportFiles(proposed));
+  assert.deepEqual(reopenedStore.snapshot.elements.find(({ id }) => id === sourceId).properties, [
+    { key: 'tag', value: 'first value' }, { key: 'tag', value: 'second value' },
+  ]);
+  assert.equal(reopenedSession.dirty, false);
+
   assert.deepEqual(valid, encode(xml));
   assert.deepEqual(h.capture(), before);
 });
