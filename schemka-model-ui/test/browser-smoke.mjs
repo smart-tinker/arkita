@@ -69,6 +69,7 @@ function connectionDetailsFixture() {
 
 async function verifyConnectionDetails(browser, url) {
   const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 800 } });
+  let settingsPage = null;
   page.setDefaultTimeout(10_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -77,6 +78,13 @@ async function verifyConnectionDetails(browser, url) {
     const fixture = connectionDetailsFixture();
     await page.goto(url);
     await page.locator('#canvas .node').first().waitFor();
+    settingsPage = await page.context().newPage();
+    settingsPage.setDefaultTimeout(10_000);
+    settingsPage.on('pageerror', error => errors.push('settings page: ' + error.message));
+    settingsPage.on('console', message => { if (message.type() === 'error') errors.push('settings page: ' + message.text()); });
+    await settingsPage.goto(url);
+    await settingsPage.locator('#canvas .node').first().waitFor();
+    await page.bringToFront();
     await openFileDialog(page);
     await page.locator('#project-file').setInputFiles({ name: 'connection-details.arkita', mimeType: 'application/json', buffer: fixture.bytes });
     await page.locator('#load-project').click();
@@ -197,34 +205,39 @@ async function verifyConnectionDetails(browser, url) {
       return titles;
     };
     const liveTitleTexts = async () => (await page.locator('#canvas title').allTextContents()).sort();
-    const openCanvasTooltipsSetting = async () => {
-      const trigger = page.locator('#preferences-button');
-      const group = page.locator('.app-menu').filter({ has: trigger });
+    const openCanvasTooltipsSetting = async (targetPage = page) => {
+      await targetPage.bringToFront();
+      const trigger = targetPage.locator('#preferences-button');
+      const group = targetPage.locator('.app-menu').filter({ has: trigger });
       const summary = group.locator(':scope > summary');
       await summary.focus();
-      if (!await group.evaluate(element => element.open)) await page.keyboard.press('Enter');
+      if (!await group.evaluate(element => element.open)) await targetPage.keyboard.press('Enter');
       await trigger.focus();
-      await page.keyboard.press('Enter');
-      const dialog = page.locator('#preferences-dialog');
+      await targetPage.keyboard.press('Enter');
+      const dialog = targetPage.locator('#preferences-dialog');
       const checkbox = dialog.locator('#preferences-display-canvasTooltips');
       await dialog.waitFor({ state: 'visible' });
       const section = checkbox.locator('xpath=ancestor::details[1]');
       if (!await section.evaluate(element => element.open)) {
         await section.locator(':scope > summary').focus();
-        await page.keyboard.press('Enter');
+        await targetPage.keyboard.press('Enter');
       }
       return { dialog, checkbox };
     };
-    const setCanvasTooltips = async (value, { expectActiveTooltip = false } = {}) => {
-      const { dialog, checkbox } = await openCanvasTooltipsSetting();
+    const setCanvasTooltips = async (value, { targetPage = page, expectActiveTooltip = false } = {}) => {
+      const { dialog, checkbox } = await openCanvasTooltipsSetting(targetPage);
       if (await checkbox.isChecked() !== value) {
         await checkbox.focus();
-        await page.keyboard.press('Space');
+        await targetPage.keyboard.press('Space');
       }
       await dialog.locator('#preferences-apply').focus();
-      if (expectActiveTooltip) assert.equal(await tooltip.isVisible(), true, 'the already open hover description stays visible through keyboard navigation to Apply');
-      await page.keyboard.press('Enter');
+      if (expectActiveTooltip) assert.equal(await tooltip.isVisible(), true, 'the primary page keeps its live hover description through keyboard navigation to the peer page Apply button');
+      await targetPage.keyboard.press('Enter');
       await dialog.waitFor({ state: 'hidden' });
+      if (!value) {
+        await page.waitForFunction(() => document.querySelector('#canvas')?.querySelectorAll('title').length === 0);
+        await tooltip.waitFor({ state: 'hidden' });
+      }
     };
     const saveModelBytes = async () => {
       await openFileDialog(page);
@@ -238,16 +251,20 @@ async function verifyConnectionDetails(browser, url) {
     const enabledTitleTexts = titlesInSvg(originalTooltipSvg);
     const liveTitleTextsBefore = await liveTitleTexts();
     assert.ok(enabledTitleTexts.length > 0, 'the synthetic diagram has SVG titles to preserve');
+    await page.bringToFront();
     await page.mouse.move(pointerTarget.x, pointerTarget.y);
     await tooltip.waitFor({ state: 'visible' });
     assert.equal(await tooltip.textContent(), details, 'the default setting keeps the complete pointer description');
     const settingBaseline = await readState();
-    await setCanvasTooltips(false, { expectActiveTooltip: true });
+    // The same-window preferences modal clears its own hover on entry. Use the peer same-origin renderer's public UI to test live storage adoption without moving the primary pointer.
+    await setCanvasTooltips(false, { targetPage: settingsPage, expectActiveTooltip: true });
     assert.equal(await tooltip.isHidden(), true, 'turning hover descriptions off hides an already open tooltip without moving the pointer');
     assert.deepEqual(await readState(), settingBaseline, 'changing only the tooltip preference preserves selection and history');
     assert.equal(await connection.getAttribute('aria-label'), details, 'turning tooltips off preserves the complete accessible label');
     assert.deepEqual(await liveTitleTexts(), [], 'off removes native SVG titles from the live canvas');
     assert.deepEqual(await page.locator('#canvas [data-hover-title]').evaluateAll(items => items.map(item => item.dataset.hoverTitle).sort()), liveTitleTextsBefore, 'renderer-only title storage retains every live SVG title');
+    await settingsPage.close();
+    settingsPage = null;
     const svgWhileDisabled = await exportSvg();
     assert.deepEqual(titlesInSvg(svgWhileDisabled), enabledTitleTexts, 'SVG export restores the same complete title set while live hover is disabled');
     assert.equal(svgWhileDisabled, originalTooltipSvg, 'the tooltip preference leaves exported artwork unchanged');
@@ -396,7 +413,10 @@ async function verifyConnectionDetails(browser, url) {
     await restoredEffectSettings.getByRole('button', { name: 'Отмена' }).click();
     await restoredEffectSettings.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, [], 'connection description and route scenarios produce no renderer errors');
-} finally { await page.close(); }
+} finally {
+      if (settingsPage && !settingsPage.isClosed()) await settingsPage.close();
+      await page.close();
+    }
 }
 async function setStatusBar(page, value) {
   const trigger = page.locator('#preferences-button');
@@ -3129,7 +3149,7 @@ const canvas = canvasFixture();
     await verifyPartialCatalogProperties(browser, url);
     assert.deepEqual(pageErrors, [], 'renderer reports no uncaught errors');
     assert.deepEqual(failedRequests, [], 'renderer reports no failed or HTTP error requests');
-    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, same-name gallery Tab/ArrowDown/Enter exact-ID focus/accessibility/bytes/history, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints, selection-effect and bend-focus visibility in both themes, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes, editable zoom/shortcuts/limits/pointer anchor; partial catalog property scope/cancel/Apply/Undo at narrow width; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
+    console.log(`PASS: browser renderer smoke · Chromium ${browser.version()} · shared-image Save/Open/Save, A4 report PDF, query navigation, same-name gallery Tab/ArrowDown/Enter exact-ID focus/accessibility/bytes/history, Magic Connector Shift-drop/hit/exact-parent/Undo, Automation batch preview/Apply/Save/Open/Save/Undo, Canvas line-label diagnostics/Undo, hover/focus connection endpoints and cross-window tooltip preference adoption, selection-effect and bend-focus visibility in both themes, keyboard Canvas instructions, native scope details, keyboard/focus, global unused marker across views/Delete/Undo, UI Add/Undo and ellipse notation paint/focus/SVG in both themes, editable zoom/shortcuts/limits/pointer anchor; partial catalog property scope/cancel/Apply/Undo at narrow width; tutorial handoffs and New/Example Cancel preserve dirty-model bytes/history`);
   } finally {
     await browser?.close();
     if (server.exitCode === null) {
