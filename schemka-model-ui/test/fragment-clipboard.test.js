@@ -29,7 +29,7 @@ function setup(t,options = {}) {
   model.switchView(f.viewId); model.selectMany([{ kind: 'occurrence', id: f.a.occurrenceId }, { kind: 'occurrence', id: f.b.occurrenceId }]);
   let blocked = false, message = '', focused = 0, renders = 0, ui, postCommitFailure = '';
   const $ = id => document.getElementById(id);
-  ui = installFragmentClipboard({ document, model, session, desktop:options.desktop, imageSnapshot:options.imageSnapshot, rasterizeImage:options.rasterizeImage, readPasteMode:options.readPasteMode, blocked: () => blocked, status: value => { message = value; }, readPastePoint: () => ({ x: 40, y: 40 }),
+  ui = installFragmentClipboard({ document, model, session, desktop:options.desktop, imageSnapshot:options.imageSnapshot, rasterizeImage:options.rasterizeImage, readPasteMode:options.readPasteMode, acknowledgementTimeoutMs:options.acknowledgementTimeoutMs, blocked: () => blocked, status: value => { message = value; }, readPastePoint: () => ({ x: 40, y: 40 }),
     focus: () => { focused++; if (postCommitFailure === 'focus') throw Error('focus failed'); $('canvas').focus(); },
     render: () => { renders++; if (postCommitFailure === 'render') throw Error('render failed'); ui?.refresh(); },
     perform: (command, text) => { try { const result = model.execute(command); message = text; return result; } catch (error) { message = error.message; return null; } } });
@@ -116,27 +116,31 @@ test('a failed post-commit render or focus reports the saved paste and leaves on
 
 
 const settle = async () => { for (let i=0;i<4;i++) await new Promise(resolve => setImmediate(resolve)); };
+async function saveTransfer(destination) {
+  const ticket=destination.session.prepareSave(),result=destination.session.completeSave(ticket,{ saveAs:true });
+  await destination.ui.afterNativeSave({ native:true, token:destination.session.documentToken, revision:ticket.revision, dirty:result.dirty, method:'saveProject' });
+}
 function nativeClipboard({ timeoutMs = 3000, deferDelivery = false, afterClaim = async () => {} } = {}) {
-  let text = ''; const deliveries = [], acknowledgements = [], completions = [];
+  let text = ''; const deliveries = [], acknowledgements = [], completions = [], deliveryWaiters = [], acknowledgementWaiters = [];
   const service = createClipboardService({ clipboard: { readText: () => text, writeText: value => { text = value; } }, timeoutMs });
   function client() {
     let delivered = null, session;
     const record = { window: { isDestroyed: () => false, webContents: { send(channel, request) {
       assert.equal(channel, 'schemka:clipboard-cut-delivered');
-      if (deferDelivery) deliveries.push(() => delivered(request)); else void delivered(request);
+      if (deferDelivery) { deliveries.push(() => delivered(request)); for (const resolve of deliveryWaiters.splice(0)) resolve(); } else void delivered(request);
     } } }, files: { get documentToken() { return session.documentToken; }, busy: false }, git: { busy: false } };
     return {
       bindSession: value => { session = value; },
       close: () => service.closed(record),
       async clipboardWriteFragment(input) { return service.write(record, input); },
       async clipboardReadFragment() { return service.read(); },
-      async clipboardAcknowledgeCut(id, token) { const result = await service.acknowledge(record, id, token); acknowledgements.push(result); return result; },
+      async clipboardAcknowledgeCut(id, token) { const result = await service.acknowledge(record, id, token); acknowledgements.push(result); for (const resolve of acknowledgementWaiters.splice(0)) resolve(result); return result; },
       async clipboardClaimCut(id, token) { const result = service.claim(record, id, token); await afterClaim(result); return result; },
       onClipboardCutDelivered(callback) { delivered = callback; },
       async clipboardCompleteCut(id, token, result) { const completed = service.complete(record, id, token, result); completions.push(completed); return completed; },
     };
   }
-  return { client, acknowledgements, completions, async deliver() { for (const run of deliveries.splice(0)) await run(); } };
+  return { client, acknowledgements, completions, replaceClipboard(value) { text = value; }, waitForDelivery() { return deliveries.length ? Promise.resolve() : new Promise((resolve,reject) => { const waiter = () => { clearTimeout(timer); resolve(); }; const timer = setTimeout(() => { const index = deliveryWaiters.indexOf(waiter); if (index >= 0) deliveryWaiters.splice(index,1); reject(Error('Cut delivery was not queued within the host timeout')); },timeoutMs); deliveryWaiters.push(waiter); }); }, waitForAcknowledgement() { return acknowledgements.length ? Promise.resolve(acknowledgements.at(-1)) : new Promise(resolve => acknowledgementWaiters.push(resolve)); }, async deliver() { for (const run of deliveries.splice(0)) await run(); } };
 }
 
 test('native portable clone previews dependencies before Apply; cancel, stale read and stale confirmation preserve bytes and history', async t => {
@@ -165,8 +169,23 @@ test('cross-window Cut removes only acknowledged unchanged source and each docum
   const native = nativeClipboard(), a = setup(t,{ desktop:native.client() }), b = setup(t,{ desktop:native.client() }); const sourceBefore = a.state(), destinationBefore = b.state();
   a.$('fragment-cut').click(); await settle(); assert.deepEqual(a.state(),sourceBefore); b.$('fragment-paste-clone').click(); await settle(); assert.match(b.$('fragment-dialog').textContent,/отдельные Undo/);
   b.$('fragment-form').dispatchEvent(new b.window.Event('submit',{ bubbles:true,cancelable:true })); await settle();
+  assert.equal(native.acknowledgements.length,0); assert.deepEqual(a.state(),sourceBefore); assert.match(b.message,/Сохраните целевую модель/);
+  await saveTransfer(b); await settle();
   assert.equal(a.model.store.history.undo,1); assert.equal(b.model.store.history.undo,1); assert.equal(a.model.store.snapshot.views.find(entry => entry.view.id === a.viewId).occurrences.length,0); assert.match(b.message,/Фрагмент перенесён/);
   a.model.undo(); b.model.undo(); assert.deepEqual(a.model.store.exportFiles(),sourceBefore.files); assert.deepEqual(b.model.store.exportFiles(),destinationBefore.files);
+});
+
+test('Undo before saving the destination leaves a cross-window Cut source untouched', async t => {
+  const native=nativeClipboard(), source=setup(t,{ desktop:native.client() }), destination=setup(t,{ desktop:native.client() });
+  const sourceBefore=source.state(), destinationBefore=destination.state();
+  source.$('fragment-cut').click(); await settle(); destination.$('fragment-paste-clone').click(); await settle();
+  destination.$('fragment-form').dispatchEvent(new destination.window.Event('submit',{ bubbles:true,cancelable:true })); await settle();
+  assert.equal(native.acknowledgements.length,0); assert.deepEqual(source.state(),sourceBefore);
+  destination.model.undo(); destination.ui.refresh();
+  const ticket=destination.session.prepareSave(), saved=destination.session.completeSave(ticket,{ saveAs:true });
+  await destination.ui.afterNativeSave({ native:true, token:destination.session.documentToken, revision:ticket.revision, dirty:saved.dirty, method:'saveProject' });
+  assert.equal(native.acknowledgements.length,0); assert.deepEqual(source.state(),sourceBefore);
+  assert.deepEqual(destination.model.store.exportFiles(),destinationBefore.files); assert.match(destination.message,/состояние переноса изменилось после вставки/i);
 });
 
 test('changed, busy or reopened Cut source remains recoverable after destination success; stale image capture never overwrites clipboard', async t => {
@@ -175,8 +194,16 @@ test('changed, busy or reopened Cut source remains recoverable after destination
     if (change === 'edit') a.model.execute({ type:'renameProject',name:'New edit' });
     if (change === 'blocked') a.setBlocked(true);
     if (change === 'reopen') { await a.session.loadFile(a.session.beginLoad(),new Blob([serializeProjectFile(a.model.store.snapshot)])); a.model.afterLoad(); a.ui.refresh(); }
-    const before = a.model.store.exportFiles(); b.$('fragment-paste-clone').click(); await settle(); b.$('fragment-form').dispatchEvent(new b.window.Event('submit',{ bubbles:true,cancelable:true })); await settle();
-    assert.deepEqual(a.model.store.exportFiles(),before); assert.equal(b.model.store.history.undo,1); assert.match(b.message, change === 'reopen' ? /копия/ : /Вставлено как копия/);
+    const before = a.model.store.exportFiles(); b.$('fragment-paste-clone').click(); await settle(); b.$('fragment-form').dispatchEvent(new b.window.Event('submit',{ bubbles:true,cancelable:true })); await settle(); await saveTransfer(b); await settle();
+    assert.deepEqual(a.model.store.exportFiles(),before); assert.equal(b.model.store.history.undo,1);
+    if (change === 'reopen') {
+      assert.equal(native.acknowledgements.length,0);
+      assert.equal(b.message,'Вставлена переносимая копия фрагмента');
+    } else {
+      assert.equal(native.acknowledgements.length,1);
+      assert.equal(native.acknowledgements[0].sourceRemoved,false);
+      assert.equal(b.message,'Сохранённая вставка осталась копией; исходник изменился или недоступен.');
+    }
   }
   let finish,writes=0; const h = setup(t,{ desktop:{ clipboardWriteImage:async () => { writes++; return { status:'ok' }; } },imageSnapshot:() => new Promise(resolve => { finish = resolve; }) });
   h.$('fragment-copy-image').focus(); h.$('fragment-copy-image').click(); h.model.execute({ type:'renameProject',name:'Changed during raster' }); finish(validClipboardSvg()); await settle(); assert.equal(writes,0); assert.match(h.message,/изменилось/); assert.equal(h.$('fragment-image-dialog').open,false);
@@ -256,7 +283,7 @@ async function pasteAcrossWindows(source, destination) {
   source.$('fragment-cut').click(); await settle();
   destination.$('fragment-paste-clone').click(); await settle();
   destination.$('fragment-form').dispatchEvent(new destination.window.Event('submit', { bubbles: true, cancelable: true }));
-  await settle();
+  await settle(); saveTransfer(destination); await settle();
 }
 
 test('a cut delivered after main timeout leaves source unchanged and destination copy undoable', async t => {
@@ -273,13 +300,19 @@ test('a cut delivered after main timeout leaves source unchanged and destination
 });
 
 test('clipboard replacement before queued cut delivery cancels deletion in the real source renderer', async t => {
-  const native = nativeClipboard({ deferDelivery: true });
+  const native = nativeClipboard({ timeoutMs:50, deferDelivery:true });
+  const deliveryQueued = native.waitForDelivery();
   const source = setup(t, { desktop: native.client() }), destination = setup(t, { desktop: native.client() });
   const before = source.state();
   await pasteAcrossWindows(source, destination);
-  destination.$('fragment-copy').click(); await settle();
-  assert.equal(native.acknowledgements[0].sourceRemoved, false);
-  await native.deliver(); assert.deepEqual(source.state(), before);
+  await deliveryQueued;
+  native.replaceClipboard('external clipboard replacement');
+  await native.deliver();
+  const acknowledgement = await native.waitForAcknowledgement();
+  await settle();
+  assert.equal(acknowledgement.sourceRemoved,false);
+  assert.deepEqual(source.state(), before);
+  assert.equal(destination.model.store.history.undo,1);
 });
 
 test('source edit, replacement or busy state while awaiting claim is checked before deletion and claim always completes', async t => {
@@ -303,7 +336,7 @@ test('a claimed cut survives later clipboard replacement and timeout with exact 
   const source = setup(t, { desktop: native.client() }), destination = setup(t, { desktop: native.client() });
   const before = source.state(), destinationBefore = destination.state();
   await pasteAcrossWindows(source, destination); assert.equal(typeof release, 'function');
-  destination.$('fragment-copy').click(); await settle();
+  native.replaceClipboard('external clipboard replacement'); await settle();
   await new Promise(resolve => setTimeout(resolve, 25));
   assert.equal(native.acknowledgements.length, 0);
   release(); await settle();
@@ -315,6 +348,18 @@ test('a claimed cut survives later clipboard replacement and timeout with exact 
   assert.deepEqual(destination.model.store.exportFiles(), destinationBefore.files);
 });
 
+
+test('an unanswered post-save acknowledgement releases the clipboard busy guard after a bounded wait', async t => {
+  const native=nativeClipboard({ timeoutMs:50 }), source=setup(t,{ desktop:native.client() }), destinationDesktop=native.client();
+  const sourceBefore=source.state(); destinationDesktop.clipboardAcknowledgeCut=() => new Promise(()=>{});
+  const destination=setup(t,{ desktop:destinationDesktop,acknowledgementTimeoutMs:5 });
+  source.$('fragment-cut').click(); await settle(); destination.$('fragment-paste-clone').click(); await settle();
+  destination.$('fragment-form').dispatchEvent(new destination.window.Event('submit',{ bubbles:true,cancelable:true })); await settle();
+  const ticket=destination.session.prepareSave(),saved=destination.session.completeSave(ticket,{ saveAs:true });
+  await destination.ui.afterNativeSave({ native:true,token:destination.session.documentToken,revision:ticket.revision,dirty:saved.dirty,method:'saveProject' });
+  assert.equal(destination.ui.active,false); assert.deepEqual(source.state(),sourceBefore);
+  assert.match(destination.message,/Результат удаления исходника не подтверждён/);
+});
 
 test('closing destination after a claim resolves acknowledgement without claiming source preservation', async t => {
   let release; const native = nativeClipboard({ afterClaim: () => new Promise(resolve => { release = resolve; }) });

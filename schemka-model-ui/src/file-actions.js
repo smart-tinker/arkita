@@ -6,11 +6,11 @@ import { createDownloader } from './browser-files.js';
 import { assertSvgExport } from './svg-export.js';
 
 /** DOM adapter. Model replacement is committed only by project-session. */
-export function installFileActions({ document, window, model, session, inline, cancelGesture, render, status, openDialog, afterLoad, svgSnapshot = null, readDirtyMarker = () => 'circle', canSave = () => true, blocked = () => false, routeImageDrop = () => false, readInteractionGeneration = () => 0 }) {
+export function installFileActions({ document, window, model, session, inline, cancelGesture, render, status, openDialog, afterLoad, svgSnapshot = null, readDirtyMarker = () => 'circle', canSave = () => true, blocked = () => false, routeImageDrop = () => false, readInteractionGeneration = () => 0, afterNativeSave = async () => {} }) {
   const $ = id => document.getElementById(id);
   const dialog = $('file-dialog');
   const desktop = window.schemkaDesktop;
-  let saving = false, initializing = false, titleKey = null;
+  let saving = false, initializing = false, titleKey = null, closeAfterSaveMessage = null;
   let directory = { binding: null, issues: [] }, directoryBaseline = null;
   const bound = () => directory.binding?.documentToken === session.documentToken;
   const mismatch = () => Boolean(bound() && (!directoryBaseline || !session.matchesProject(directoryBaseline)));
@@ -223,6 +223,7 @@ export function installFileActions({ document, window, model, session, inline, c
   }
   $('load-project').addEventListener('click', commitLoad);
   async function save(method = session.requiresSaveAs ? 'saveProject' : desktop?.saveCurrentProject && fileBound() ? 'saveCurrentProject' : desktop?.saveBoundDirectory && bound() ? 'saveBoundDirectory' : 'saveProject') {
+    closeAfterSaveMessage = null;
     if (pending?.busy || saving || blocked() || (method !== 'saveProject' && !desktop?.[method])) return;
     if (!canSave()) { feedback('Завершите или отмените текущую правку перед сохранением.', 'blocking'); return; }
     if (session.requiresSaveAs && !['saveProject', 'saveDirectory'].includes(method)) { feedback('Формат модели обновлён. Сохраните отдельную копию через «Сохранить как».', 'blocking'); return; }
@@ -231,7 +232,7 @@ export function installFileActions({ document, window, model, session, inline, c
     const feedbackId = ++feedbackGeneration, generation = dialogGeneration;
     const current = () => feedbackId === feedbackGeneration && generation === dialogGeneration;
     inline.cancel(false); cancelGesture();
-    let written = false, savedName = '', nativeResult;
+    let written = false, savedName = '', nativeResult, nativeReceipt = null, successful = false;
     const savedToken = session.documentToken;
     try {
       const ticket = session.prepareSave();
@@ -246,15 +247,32 @@ export function installFileActions({ document, window, model, session, inline, c
       const result = session.completeSave(ticket, { saveAs: !desktop || ['saveProject', 'saveDirectory'].includes(method) });
       if (method === 'saveDirectory' || (method === 'saveProject' && nativeResult?.candidate)) await documentCommitted(savedToken, savedToken, nativeResult.candidate, ticket.bytes);
       if (method === 'saveBoundDirectory' && session.documentToken === savedToken && nativeResult.bindingId === directory.binding?.id) directoryBaseline = ticket.bytes.slice();
+      successful = true;
+      if (desktop && written) nativeReceipt = { native:true, token:savedToken, revision:ticket.revision, dirty:result.dirty, method };
       source = 'download'; refresh();
       if (current()) feedback(desktop
         ? (['saveDirectory', 'saveBoundDirectory'].includes(method) ? `Каталог «${savedName}» записан и проверен.${result.dirty ? ' Более новые изменения ещё не сохранены.' : ''}` : result.dirty ? 'Снимок записан на диск. Более новые изменения ещё не сохранены.' : `Модель «${savedName}» записана на диск.`) + (nativeResult.warning ? ` ${nativeResult.warning}` : '')
         : 'Файл передан браузеру; проверьте загрузку. Запись на диск не подтверждается приложением.');
-      return true;
     } catch (error) {
       if (current()) feedback(written ? `Файл записан, но открытая модель уже изменилась: ${error.message}`
         : `${desktop ? 'Сохранение' : 'Скачивание'} не выполнено: ${error.message}`, 'error');
     } finally { saving = false; refresh(); }
+    if (!successful) return;
+    if (nativeReceipt) {
+      try {
+        const outcome = await afterNativeSave(nativeReceipt);
+        if (outcome?.keepOpen) {
+          closeAfterSaveMessage = outcome.message || 'Модель записана. Результат переноса требует проверки; окно оставлено открытым.';
+          feedback(closeAfterSaveMessage);
+          if (!dialog.open) openDialog('file-dialog');
+        }
+      } catch (error) {
+        closeAfterSaveMessage = `Модель записана, но подтверждение переноса не завершено: ${error.message}. Проверьте обе модели.`;
+        feedback(closeAfterSaveMessage);
+        if (!dialog.open) openDialog('file-dialog');
+      }
+    }
+    return true;
   }
   for (const [id, method] of [['save-project', 'saveProject'], ['desktop-save-directory', 'saveDirectory'], ['desktop-save-bound-directory', 'saveBoundDirectory']]) $(id).addEventListener('click', () => save(method));
   for (const [id, side] of [['directory-restore-before', 'before'], ['directory-finish-after', 'after']]) $(id).addEventListener('click', async () => {
@@ -371,7 +389,7 @@ export function installFileActions({ document, window, model, session, inline, c
   const unsubscribeClose = desktop?.onSaveAndClose?.(async request => {
     if (saving || initializing || copying || pending?.busy || blocked()) return;
     const token = session.documentToken, generation = dialogGeneration;
-    if (!await save() || token !== session.documentToken || generation !== dialogGeneration ||
+    if (!await save() || closeAfterSaveMessage || token !== session.documentToken || generation !== dialogGeneration ||
         session.dirty || directoryWarning() || saving || initializing || pending || copying || blocked()) return;
     if (dialog.open) dialog.close();
     await desktop.finishSaveClose(request, token);
