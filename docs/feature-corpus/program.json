@@ -3,7 +3,7 @@
   "scope": "All applicable recorded Archi → Arkita requirements before final local Windows acceptance; no new exclusions by implementation difficulty.",
   "review_base": "26afafab4d4875abd28dddda89a8ba0e550482a4",
   "historical_baseline": "d075e67c7ca6e7720f537102e245a59f53808b32",
-  "updated_at": "2026-12-24",
+  "updated_at": "2026-12-27",
   "record_count": 339,
   "method": "Current release preparation separates source implementation from acceptance. previous_inventory preserves the prior eb643c46-era current_status/evidence/remaining/verification without rewriting coverage.json/cards. acceptance-pending does not mean implemented or accepted; follow implementation_ledger for current routes, tests and limits. closed_criteria still requires criterion-level exact-source checks and reviewed/merged PR evidence.",
   "issues": {
@@ -92,13 +92,19 @@
       "evidence": [
         "schemka-model-ui/src/workspace-ui.js",
         "schemka-model-ui/test/workspace-ui.test.js",
-        "electron/window-bounds.mjs"
+        "electron/window-bounds.mjs",
+        "https://github.com/smart-tinker/arkita/issues/264",
+        "https://github.com/smart-tinker/arkita/pull/268",
+        "schemka-model-ui/src/canvas-pane-window.js",
+        "schemka-model-ui/src/workbench.js",
+        "schemka-model-ui/test/browser-smoke.mjs",
+        "electron/window-guards.mjs"
       ],
-      "remaining": "General panes still lack detach/reattach; native second-monitor recovery requires Windows acceptance.",
+      "remaining": "Installed Windows acceptance under #264 remains UNRUN: verify detach/resize/reattach of the complete canvas, recovery after secondary-display removal, minimum usable dimensions, preserved selection/current data, and unchanged model bytes/history.",
       "issue": 45,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Source/test review against public main f648a7570ea29fea4ea5a4166e0c741d68191886 on 2026-11-10; see current criterion report. Windows acceptance remains unrun where noted.",
+      "verification": "PR #268 exact head 7679cbdfbc0e0546bc06f282b9f3e3bed9ae1cf7 merged as a776bc8ed220ec39b2477b12d4afe705a822eff6. CI 49475598465 passed Ubuntu Chromium and Windows PR profile/NSIS verify-install-launch; native multi-monitor/DPI acceptance was not exercised.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -1427,13 +1433,17 @@
       "current_status": "acceptance-pending",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#workspace",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/issues/375",
+        "https://github.com/smart-tinker/arkita/pull/454",
+        "schemka-model-ui/test/browser-smoke.mjs",
+        "schemka-model-ui/test/palette-actions.test.js"
       ],
-      "remaining": "Windows DPI и отсутствие обрезания не проверены на установленном приложении. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Chromium covered the named palette settings; no defect was established in that scope. Installed large-icon clipping at real Windows DPI remains UNRUN under #375.",
       "issue": 43,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "PR #454 exact head b0dfac38674bf5203d20a6c2c5dd6f4f400fcca7 merged as e676f13b167c4b374261f43139b549bcfbb970a2. Independent review passed; CI 52067521074 passed Ubuntu and Windows. Chromium covered keyboard settings, rendered geometry and labels, group fold, Flow access, hide/show, reset, and unchanged model bytes/history; hosted Windows install/launch passed.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -3640,13 +3650,18 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#visual"
+        "docs/feature-corpus/RELEASE-0.6.0.md#visual",
+        "https://github.com/smart-tinker/arkita/issues/436",
+        "https://github.com/smart-tinker/arkita/pull/439",
+        "schemka-model-ui/src/visuals-ui.js",
+        "schemka-model-ui/test/visuals-ui.test.js",
+        "schemka-model-ui/test/browser-smoke.mjs"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows dialog interaction for the full A-EDITOR-109 criterion remains UNRUN under #15.",
       "issue": 49,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "PR #439 exact head e7b8c56c70a3a41280737dabbf52e2703f0c644f merged as baab52a043698b1fd141a0ecaa2c492d1c3305e3. Independent review passed; CI 51956306541 passed both platforms. Checks covered effective values/sources, mixed selection, one-field reset and Undo; Ubuntu Chromium checked rendering. Hosted Windows NSIS install/launch passed.",
       "source": "docs/feature-corpus/editor.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5546,16 +5561,20 @@
         "electron/test/document-registry.test.mjs",
         "electron/file-service.mjs",
         "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
-        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461",
+        "https://github.com/smart-tinker/arkita/issues/447",
+        "https://github.com/smart-tinker/arkita/pull/450",
+        "electron/single-file-recovery.mjs",
+        "electron/test/file-recovery-service.test.mjs"
       ],
-      "remaining": "Installed verification on main remains UNRUN. Installed RC6 exercised case-equivalent paths. Other native alias types and file association were outside this scenario.",
+      "remaining": "The new open-owner/recovery-journal scenario in #447 remains UNRUN on an installed package containing #450. The prior RC6 PASS remains scoped to its recorded earlier scenario.",
       "issue": 45,
       "closed_criteria": [
         "Ошибочный файл не заменяет текущую рабочую модель.",
         "Для поддерживаемых путей эквивалентные обращения к одному файлу не создают независимые писатели."
       ],
       "windows_acceptance": "pass",
-      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. The native Open picker rejected a malformed file while preserving the draft, history and original bytes. A case-equivalent path activated the same window and retained the draft without creating a second writer. Retained receipt SHA-256 f421992906e1547168477559026aea7dbfad5b199bfbf4c538bb995a2fa7810b. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main preserves the document registry, file service, file actions and registry tests. Those tests cover invalid input and queued duplicate opens. Native alias coverage was limited to a case-equivalent path.",
+      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. The native Open picker rejected a malformed file while preserving the draft, history and original bytes. A case-equivalent path activated the same window and retained the draft without creating a second writer. Retained receipt SHA-256 f421992906e1547168477559026aea7dbfad5b199bfbf4c538bb995a2fa7810b. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main preserves the document registry, file service, file actions and registry tests. Those tests cover invalid input and queued duplicate opens. Native alias coverage was limited to a case-equivalent path. Current-main regression: PR #450 exact head f0873b5eb8e0134685345cfa3dee7a3308892385 merged as bcfd7629f929c96eb98d1e0898fe04a214a93ccb. CI 51985430333 passed Ubuntu and Windows profiles, including ownership, hard links, Save As, delayed binding, recovery, cancellation and stale-request tests. Hosted installer verification/launch passed; installed multi-window acceptance is separate.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -5800,16 +5819,21 @@
         "electron/test/document-registry.test.mjs",
         "electron/main.mjs",
         "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
-        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461",
+        "https://github.com/smart-tinker/arkita/issues/447",
+        "https://github.com/smart-tinker/arkita/pull/450",
+        "electron/file-service.mjs",
+        "electron/single-file-recovery.mjs",
+        "electron/test/file-recovery-service.test.mjs"
       ],
-      "remaining": "Installed verification on main remains UNRUN.",
+      "remaining": "The new recovery-journal interaction between two open model windows in #447 remains UNRUN on an installed package containing #450. The prior RC6 PASS remains scoped to its recorded earlier scenario.",
       "issue": 45,
       "closed_criteria": [
         "Dirty, Undo, путь и сохранение изолированы по документу.",
         "Переключение и закрытие одного документа не воздействуют на другой."
       ],
       "windows_acceptance": "pass",
-      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Two same-name models with shared local IDs kept separate drafts, dirty state, paths and history. Saving A and Undo/Redo in B affected only their own documents. Discard closed only B and preserved A and both final file hashes. Retained receipt SHA-256 a8bc8b2976f4baa8e75bed8955fed8c4b457977a41251a4918d87899bf01c16d. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main preserves the registry, window guards, file actions and project session. The Electron main/preload delta adds detached-catalog wiring, including cleanup on window close.",
+      "verification": "Both clauses passed independent review on 2026-12-11. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Two same-name models with shared local IDs kept separate drafts, dirty state, paths and history. Saving A and Undo/Redo in B affected only their own documents. Discard closed only B and preserved A and both final file hashes. Retained receipt SHA-256 a8bc8b2976f4baa8e75bed8955fed8c4b457977a41251a4918d87899bf01c16d. Source review at main dc51360429a38a9c186c17f32a638009ce2201f5. Main preserves the registry, window guards, file actions and project session. The Electron main/preload delta adds detached-catalog wiring, including cleanup on window close. Current-main regression: PR #450 exact head f0873b5eb8e0134685345cfa3dee7a3308892385 merged as bcfd7629f929c96eb98d1e0898fe04a214a93ccb. CI 51985430333 passed Ubuntu and Windows profiles for isolated owners, delayed recovery binding, competing opens and failure cleanup. Hosted installer verification/launch passed; installed multi-window acceptance is separate.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -7080,13 +7104,21 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#output"
+        "docs/feature-corpus/RELEASE-0.6.0.md#output",
+        "https://github.com/smart-tinker/arkita/issues/435",
+        "https://github.com/smart-tinker/arkita/pull/442",
+        "https://github.com/smart-tinker/arkita/pull/445",
+        "schemka-model-io/src/report.js",
+        "schemka-model-io/test/report.test.js",
+        "schemka-model-ui/src/export-report-ui.js",
+        "schemka-model-ui/test/export-report-ui.test.js",
+        "schemka-model-ui/test/browser-smoke.mjs"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed Windows interaction and printing for both built-in report styles remain UNRUN. Direct report-PDF acceptance is tracked separately under #441; office formats are deferred.",
       "issue": 52,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "PR #442 merged as e4a3c0dc81f2b550cfcae8e691323141bcdb5404 and PR #445 as 9d7818ce0eefb59dd253734d077867cebd47ac56. CI 51960737071 passed both platforms; Ubuntu Chromium verified standard/compact preview and offline HTML, page counters and model invariants. Hosted Windows NSIS install/launch passed.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -7111,13 +7143,25 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#output"
+        "docs/feature-corpus/RELEASE-0.6.0.md#output",
+        "https://github.com/smart-tinker/arkita/issues/441",
+        "https://github.com/smart-tinker/arkita/issues/435",
+        "https://github.com/smart-tinker/arkita/pull/444",
+        "https://github.com/smart-tinker/arkita/pull/449",
+        "https://github.com/smart-tinker/arkita/pull/442",
+        "https://github.com/smart-tinker/arkita/pull/445",
+        "electron/print-service.mjs",
+        "electron/test/report-export.test.mjs",
+        "electron/test/export-native-guard.test.mjs",
+        "schemka-model-ui/src/export-report-ui.js",
+        "schemka-model-ui/test/export-report-ui.test.js",
+        "schemka-model-ui/test/browser-smoke.mjs"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed NSIS and Portable acceptance under #441 remains UNRUN: exercise native destination dialogs, read back HTML and PDF, a large Cyrillic report, exclusions, pagination and independent/partial failure outcomes. Alpha.3 predates these changes.",
       "issue": 52,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "For the 0.8.0 HTML/direct-PDF scope, PR #444 merged as 9d7818ce0eefb59dd253734d077867cebd47ac56 (host CI 51968518905); PR #449 exact head e2f55ca64d49d4679d87bca4bfb50680e1ba3eee merged as 957addaa8f00264548704f40cd7b53508c2be2dc (CI 51981055377). Chromium and Poppler verified a 16-page A4 report and page counters; the Electron print boundary was mocked. Hosted Windows installer verification/launch passed. Office formats are deferred by #441.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -9204,13 +9248,23 @@
       "historical_status": "partial",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#preferences"
+        "docs/feature-corpus/RELEASE-0.6.0.md#preferences",
+        "https://github.com/smart-tinker/arkita/issues/437",
+        "https://github.com/smart-tinker/arkita/pull/453",
+        "schemka-model-io/src/preferences-profile.js",
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/src/preferences-ui.js",
+        "schemka-model-ui/src/visual-drawings.js",
+        "schemka-model-ui/src/svg-export.js",
+        "schemka-model-ui/test/preferences.test.js",
+        "schemka-model-ui/test/browser-smoke.mjs",
+        "schemka-model-io/test/team-profile.test.js"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Native tooltip presentation and multi-window behavior on an installed package containing #453 remain UNRUN under #22.",
       "issue": 56,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "PR #453 exact head 4464d6006f4eba84d234ae38821f933c638177ad merged as ddfc514744efa80822f6e13ed5e074639fee399a. Independent review passed; CI 52060959796 passed Ubuntu and Windows. Chromium covered two same-origin pages, active-tooltip dismissal, pointer/keyboard descriptions, drag plus exact Undo, persistence and SVG-title preservation; hosted Windows install/launch passed.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -9564,16 +9618,22 @@
         "electron/test/document-preferences.test.mjs",
         "electron/file-service.mjs",
         "docs/feature-corpus/REVIEW-ISSUE-11-2026-11-10.md",
-        "https://github.com/smart-tinker/arkita/actions/runs/48728352461"
+        "https://github.com/smart-tinker/arkita/actions/runs/48728352461",
+        "https://github.com/smart-tinker/arkita/issues/447",
+        "https://github.com/smart-tinker/arkita/pull/450",
+        "electron/document-registry.mjs",
+        "electron/single-file-recovery.mjs",
+        "electron/test/document-registry.test.mjs",
+        "electron/test/file-recovery-service.test.mjs"
       ],
-      "remaining": "Installed verification on main remains UNRUN.",
+      "remaining": "The new #447 installed scenario remains UNRUN: selecting A's recovery journal from B must not change A's open file before ownership is resolved, and the journal, copies, dirty state and original bytes must remain recoverable. The prior RC6 PASS is not transferred to this scenario.",
       "issue": 45,
       "closed_criteria": [
         "Backup действительно содержит предыдущий читаемый документ; ошибка копирования имеет явный результат.",
         "Ротация и восстановление определены; backup не обходится при внешнем конфликте записи."
       ],
       "windows_acceptance": "pass",
-      "verification": "Independent PASS on both clauses within the recorded scope. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Three saves produced readable predecessor snapshots with exact bytes, and a limit of two rotated the oldest copy. Recovery wrote a separate byte-identical file and reopened it cleanly. A forced backup-directory collision reported a write error while retaining the dirty draft and original file. An external write conflict preserved both recoverable copies and external bytes. Installed verification on main remains UNRUN. Retained QA receipt SHA-256 96da257a9c2e11c088428c774c31cca801c6e5840f268228380c84884ac2a45c. Source review at main 14df7977a4fd435e31a7c9e6df92d6dcf6bfb95a. Main shares the RC6 file-service and document-preferences test blobs. The document-preferences delta adds catalog window bounds and leaves backup, rotation and recovery logic intact.",
+      "verification": "Independent PASS on both clauses within the recorded scope. Installed RC6 76a567c808fe834e9a3c276cbca1e7ff73ece011, Windows package run 48728352461, isolated profile and synthetic models. Three saves produced readable predecessor snapshots with exact bytes, and a limit of two rotated the oldest copy. Recovery wrote a separate byte-identical file and reopened it cleanly. A forced backup-directory collision reported a write error while retaining the dirty draft and original file. An external write conflict preserved both recoverable copies and external bytes. Installed verification on main remains UNRUN. Retained QA receipt SHA-256 96da257a9c2e11c088428c774c31cca801c6e5840f268228380c84884ac2a45c. Source review at main 14df7977a4fd435e31a7c9e6df92d6dcf6bfb95a. Main shares the RC6 file-service and document-preferences test blobs. The document-preferences delta adds catalog window bounds and leaves backup, rotation and recovery logic intact. Current-main regression: PR #450 exact head f0873b5eb8e0134685345cfa3dee7a3308892385 merged as bcfd7629f929c96eb98d1e0898fe04a214a93ccb. CI 51985430333 passed Ubuntu and Windows profiles for recovery ownership, stale requests, cancellation and failure cleanup. Hosted installer verification/launch passed; installed multi-window acceptance is separate.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -9832,13 +9892,21 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#output"
+        "docs/feature-corpus/RELEASE-0.6.0.md#output",
+        "https://github.com/smart-tinker/arkita/issues/438",
+        "https://github.com/smart-tinker/arkita/pull/451",
+        "schemka-model-ui/src/app.js",
+        "schemka-model-ui/src/export-report-ui.js",
+        "schemka-model-ui/src/fragment-clipboard.js",
+        "schemka-model-ui/src/raster-export.js",
+        "schemka-model-ui/test/fragment-clipboard.test.js",
+        "schemka-model-ui/test/browser-smoke.mjs"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "Installed paste into an independent Windows consumer and mixed-DPI display behavior for a package containing #451 remain UNRUN under #18.",
       "issue": 52,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "PR #451 exact head 7f47b02af2ba98aa7c0feff0653e76c65be41038 merged as 9eb6d7d393a4fd2f41baa95ad1274cfc01c65f67. Independent review passed; CI 51988577501 passed both platforms. Chromium matched preview to PNG and simulated clipboard bytes at 100%, 150% and 200%, and covered DPR, focus, cancellation, stale state and model invariants; hosted Windows install/launch passed.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10024,13 +10092,23 @@
       "current_status": "acceptance-pending",
       "evidence": [
         "docs/feature-corpus/RELEASE-0.6.0.md#workspace",
-        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md"
+        "docs/feature-corpus/REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md",
+        "https://github.com/smart-tinker/arkita/issues/373",
+        "https://github.com/smart-tinker/arkita/pull/417",
+        "electron/help-service.mjs",
+        "electron/preload-help.cjs",
+        "schemka-model-ui/src/help-window.js",
+        "schemka-model-ui/src/workspace-ui.js",
+        "schemka-model-io/src/preferences-profile.js",
+        "schemka-model-ui/test/help-window.test.js",
+        "schemka-model-ui/test/preferences.test.js",
+        "electron/test/help-service.test.mjs"
       ],
-      "remaining": "Выбора external/internal backend и сохранённой настройки нет. Это реальная функциональная недостача; нужен отдельный scope/priority decision. Актуальная сверка кода и тестов приведена в связанном отчёте; приёмка остаётся открытой.",
+      "remaining": "Installed desktop acceptance under #373 remains UNRUN: verify built-in default and saved viewer choice after restart; direct Help and contextual F1 open the requested topic in both viewers; tutorial actions return to the owner window; refused/failed handoff falls back to the same topic with actionable feedback.",
       "issue": 43,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Текущая карта исходников и тестов привязана к public main SHA a34b405408e5bc6fb5a501e770971aa441bc41bb. Exact-main Extended CI 42984488861: Ubuntu PASS; Windows 291 PASS, 0 assertion failures, 1 timeout максимального native inventory на 1,500,000 ms, 3 SKIP. Подробности и ограничения — в REVIEW-HISTORICAL-GROUPS-40-42-43-2026-11-10.md. Критерий остаётся acceptance-pending; closed_criteria пуст.",
+      "verification": "PR #417 exact head 205579f36a08732f40836901539d9c55ab1e058f merged as a56f7c9842a0c9409ea48518ccd29eea485fd938. CI 51296065315, CodeQL 51296065302 and Dependency Review 51296065394 passed; Ubuntu Chromium passed, Windows renderer was skipped, and hosted installer verification/launch passed. Installed desktop interaction remains UNRUN.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
@@ -10186,13 +10264,24 @@
       "historical_status": "absent",
       "current_status": "acceptance-pending",
       "evidence": [
-        "docs/feature-corpus/RELEASE-0.6.0.md#extensions"
+        "docs/feature-corpus/RELEASE-0.6.0.md#extensions",
+        "https://github.com/smart-tinker/arkita/issues/321",
+        "https://github.com/smart-tinker/arkita/issues/330",
+        "https://github.com/smart-tinker/arkita/pull/328",
+        "https://github.com/smart-tinker/arkita/pull/329",
+        "docs/EXTENSIONS.md",
+        "schemka-model-io/src/extension.js",
+        "schemka-model-io/test/extension.test.js",
+        "electron/extensions.mjs",
+        "electron/test/extensions.test.mjs",
+        "schemka-model-ui/src/extensions-ui.js",
+        "schemka-model-ui/test/extensions-ui.test.js"
       ],
-      "remaining": "Сверить каждый исходный критерий с текущими source routes и проверками направления; зафиксировать точный финальный SHA, review/PR и применимую Windows-приёмку. Реальное отсутствие кода или ограничение должно быть указано в ledger, а не переименовано в GUI-проверку.",
+      "remaining": "A-ADV-172 is not closed. Installed acceptance under #321 remains UNRUN for passive help.cards: native selection/preview/cancel, compatibility and help-only capability checks before install, malformed/incompatible failure preserving the prior catalog, visibility in both Help viewers after reopen, removal/restart behavior, and unchanged model bytes/history.",
       "issue": 57,
       "closed_criteria": [],
       "windows_acceptance": "unrun",
-      "verification": "Previous inspection retained in previous_inventory. Current family-level source inventory is separate from criterion acceptance; no closed_criteria added by this documentation update.",
+      "verification": "The owner-approved 0.8.0 contribution is restricted to passive local help.cards. PR #328 head bb3347c44608dcfd253a6c3aeff01d9e839dd49f merged as 532cd82e09aa6b61e5297df0a9c337c0fdfe96ef; CI 49651985606 passed. PR #329 head 241d82de61f1544e455894efcd888f2b7cf38684 merged as 3395f3ae00acfd54eae5343d3c0f7b1d00388e7c; CI 49682073119 passed both platform profiles and security checks. Ubuntu Chromium passed; Windows Chromium was skipped. This is not an executable plugin loader.",
       "source": "docs/feature-corpus/advanced.md",
       "previous_inventory": {
         "review_base": "eb643c46facc1f9bd1adb3135c697ae96f4b3bdc",
